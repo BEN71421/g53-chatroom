@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: g5-3-chatroom
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false

@@ -1,0 +1,1449 @@
+// G5-3 聊天室 · 服务端（含管理后台）
+// 只使用 Node.js 自带模块，不需要安装任何第三方依赖。
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATA_DIR = path.join(__dirname, 'data');
+const HISTORY_FILE = path.join(DATA_DIR, 'messages.json');
+const PRIVATE_HISTORY_FILE = path.join(DATA_DIR, 'private-messages.json');
+const MODERATION_FILE = path.join(DATA_DIR, 'moderation.json');
+const ADMIN_PASSWORD_FILE = path.join(DATA_DIR, 'admin-password.txt');
+const NAMELIST_FILE = path.join(__dirname, 'doc', 'namelist.txt');
+const BLOCKED_PROFANITY_FILE = path.join(__dirname, 'doc', 'blocked-profanity.txt');
+const BLOCKED_MESSAGE = '你的消息里有不文明的用语，请换一种说法再发～';
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
+
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+
+const ROOM_NAME = 'G5-3 聊天室';
+const MAX_HISTORY = 300;          // 最多保留最近 300 条消息
+const MAX_PRIVATE_HISTORY = 500;  // 最多保留最近 500 条私聊消息
+const MAX_TEXT_LENGTH = 500;      // 单条消息最多 500 个字符
+const MAX_NAME_LENGTH = 32;       // 昵称最多 32 个字符（最终还要在班级名单里）
+const RATE_WINDOW_MS = 10_000;    // 限流窗口：10 秒
+const RATE_MAX_MESSAGES = 8;      // 10 秒内最多发 8 条
+const RECALL_WINDOW_MS = 2 * 60 * 1000;   // 发出后 2 分钟内可以撤回
+const KICK_COOLDOWN_MS = 60 * 1000;       // 被"请出"后需要等 1 分钟
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 管理员登录有效期 12 小时
+const ADMIN_COOKIE = 'g53_admin';
+const SESSION_COOKIE = 'g53_session';
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 学生登录有效期 30 天
+const MIN_PASSWORD_LENGTH = 6;
+const MAX_PASSWORD_LENGTH = 64;
+
+// 静态文件白名单：网址 -> [文件名, Content-Type]
+const STATIC_FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/admin': ['admin.html', 'text/html; charset=utf-8'],
+  '/admin.html': ['admin.html', 'text/html; charset=utf-8'],
+  '/admin.css': ['admin.css', 'text/css; charset=utf-8'],
+  '/admin.js': ['admin.js', 'text/javascript; charset=utf-8'],
+};
+
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  'Connection': 'keep-alive',
+  'X-Accel-Buffering': 'no',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+// ---------- 数据 ----------
+let history = [];
+let saveChain = Promise.resolve();
+let privateHistory = [];
+let privateSaveChain = Promise.resolve();
+
+// uid -> { name, since }
+const muted = new Map();
+const banned = new Map();
+// uid -> 解禁时间戳（被"请出"后的冷却时间，不写入磁盘）
+const kicks = new Map();
+let moderationSaveChain = Promise.resolve();
+
+async function loadHistory() {
+  try {
+    const raw = await readFile(HISTORY_FILE, 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    if (Array.isArray(parsed)) {
+      history = parsed
+        .filter(
+          (m) =>
+            m &&
+            typeof m.id === 'string' &&
+            typeof m.name === 'string' &&
+            typeof m.text === 'string' &&
+            typeof m.time === 'number',
+        )
+        .slice(-MAX_HISTORY);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.warn('⚠️ 读取历史消息失败，将使用空记录：', error.message);
+    }
+  }
+}
+
+function persistHistory() {
+  const snapshot = JSON.stringify(history, null, 2);
+  saveChain = saveChain
+    .then(() => writeFile(HISTORY_FILE, snapshot, 'utf8'))
+    .catch((error) => console.error('⚠️ 保存历史消息失败：', error.message));
+  return saveChain;
+}
+
+async function loadPrivateHistory() {
+  try {
+    const raw = await readFile(PRIVATE_HISTORY_FILE, 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    if (Array.isArray(parsed)) {
+      privateHistory = parsed
+        .filter(
+          (m) =>
+            m &&
+            typeof m.id === 'string' &&
+            typeof m.from === 'string' &&
+            typeof m.to === 'string' &&
+            typeof m.text === 'string' &&
+            typeof m.time === 'number',
+        )
+        .slice(-MAX_PRIVATE_HISTORY);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.warn('⚠️ 读取私聊记录失败，将使用空记录：', error.message);
+    }
+  }
+}
+
+function persistPrivateHistory() {
+  const snapshot = JSON.stringify(privateHistory, null, 2);
+  privateSaveChain = privateSaveChain
+    .then(() => writeFile(PRIVATE_HISTORY_FILE, snapshot, 'utf8'))
+    .catch((error) => console.error('⚠️ 保存私聊记录失败：', error.message));
+  return privateSaveChain;
+}
+
+async function loadModeration() {
+  try {
+    const raw = await readFile(MODERATION_FILE, 'utf8');
+    const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    for (const [uid, info] of Object.entries(data.muted || {})) {
+      if (uid && info && typeof info === 'object') {
+        muted.set(uid, { name: cleanName(info.name) || '未知同学', since: Number(info.since) || Date.now() });
+      }
+    }
+    for (const [uid, info] of Object.entries(data.banned || {})) {
+      if (uid && info && typeof info === 'object') {
+        banned.set(uid, { name: cleanName(info.name) || '未知同学', since: Number(info.since) || Date.now() });
+      }
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.warn('⚠️ 读取禁言/封禁记录失败，将使用空记录：', error.message);
+    }
+  }
+}
+
+function persistModeration() {
+  const snapshot = JSON.stringify(
+    {
+      muted: Object.fromEntries(muted),
+      banned: Object.fromEntries(banned),
+    },
+    null,
+    2,
+  );
+  moderationSaveChain = moderationSaveChain
+    .then(() => writeFile(MODERATION_FILE, snapshot, 'utf8'))
+    .catch((error) => console.error('⚠️ 保存禁言/封禁记录失败：', error.message));
+  return moderationSaveChain;
+}
+
+// ---------- 学生账号（Sign up / Log in） ----------
+let users = {}; // nameKey -> { name, salt, hash, createdAt }
+let sessions = {}; // token -> { name, createdAt, expiresAt }
+let usersSaveChain = Promise.resolve();
+let sessionsSaveChain = Promise.resolve();
+const studentLoginFailures = new Map(); // ip -> { count, resetAt }
+
+async function loadUsers() {
+  try {
+    const raw = await readFile(USERS_FILE, 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    const next = {};
+    if (parsed && typeof parsed === 'object') {
+      for (const [key, user] of Object.entries(parsed)) {
+        if (user && typeof user.name === 'string' && typeof user.salt === 'string' && typeof user.hash === 'string') {
+          next[key] = {
+            name: user.name,
+            salt: user.salt,
+            hash: user.hash,
+            createdAt: Number(user.createdAt) || Date.now(),
+          };
+        }
+      }
+    }
+    users = next;
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('⚠️ 读取 data/users.json 失败，将使用空账号列表：', error.message);
+  }
+}
+
+function persistUsers() {
+  const snapshot = JSON.stringify(users, null, 2);
+  usersSaveChain = usersSaveChain
+    .then(() => writeFile(USERS_FILE, snapshot, 'utf8'))
+    .catch((error) => console.error('⚠️ 保存账号失败：', error.message));
+  return usersSaveChain;
+}
+
+async function loadSessions() {
+  try {
+    const raw = await readFile(SESSIONS_FILE, 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    const next = {};
+    const now = Date.now();
+    if (parsed && typeof parsed === 'object') {
+      for (const [token, session] of Object.entries(parsed)) {
+        if (session && typeof session.name === 'string' && typeof session.expiresAt === 'number' && session.expiresAt > now) {
+          next[token] = {
+            name: session.name,
+            createdAt: Number(session.createdAt) || now,
+            expiresAt: session.expiresAt,
+          };
+        }
+      }
+    }
+    sessions = next;
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('⚠️ 读取 data/sessions.json 失败，将使用空会话列表：', error.message);
+  }
+}
+
+function persistSessions() {
+  const snapshot = JSON.stringify(sessions, null, 2);
+  sessionsSaveChain = sessionsSaveChain
+    .then(() => writeFile(SESSIONS_FILE, snapshot, 'utf8'))
+    .catch((error) => console.error('⚠️ 保存登录状态失败：', error.message));
+  return sessionsSaveChain;
+}
+
+function pruneSessions() {
+  const now = Date.now();
+  let changed = false;
+  for (const [token, session] of Object.entries(sessions)) {
+    if (!session || session.expiresAt <= now) {
+      delete sessions[token];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function sessionCookie(req, value, maxAgeSeconds) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = proto === 'https' ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+function getSessionToken(req) {
+  return parseCookies(req.headers.cookie || '')[SESSION_COOKIE] || '';
+}
+
+function getSessionFromRequest(req) {
+  const token = getSessionToken(req);
+  if (!token) return null;
+  const entry = sessions[token];
+  if (!entry) return null;
+  if (!users[normalizeNameKey(entry.name)]) {
+    delete sessions[token];
+    persistSessions();
+    return null;
+  }
+  if (entry.expiresAt <= Date.now()) {
+    delete sessions[token];
+    persistSessions();
+    return null;
+  }
+  return { token, name: entry.name };
+}
+
+async function createSession(name) {
+  pruneSessions();
+  const token = randomBytes(32).toString('hex');
+  const now = Date.now();
+  sessions[token] = { name, createdAt: now, expiresAt: now + SESSION_TTL_MS };
+  await persistSessions();
+  return token;
+}
+
+function hashStudentPassword(password, saltHex) {
+  return scryptSync(password, Buffer.from(saltHex, 'hex'), 64).toString('hex');
+}
+
+function verifyStudentPassword(password, user) {
+  try {
+    const expected = Buffer.from(user.hash, 'hex');
+    const actual = scryptSync(password, Buffer.from(user.salt, 'hex'), expected.length);
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+function getStudentLoginAttempts(req) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  let entry = studentLoginFailures.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    entry = { count: 0, resetAt: now + 5 * 60 * 1000 };
+    studentLoginFailures.set(ip, entry);
+  }
+  return entry;
+}
+
+// ---------- 班级名单（只允许名单里的真实英文名） ----------
+let allowedNames = new Map(); // 规范化后的名字 -> 名单里的写法
+let nameListEnforced = false;
+let nameListSignature = '';
+
+function normalizeNameKey(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .normalize('NFKC')
+    .toLowerCase();
+}
+
+async function refreshNameList() {
+  try {
+    const raw = await readFile(NAMELIST_FILE, 'utf8');
+    if (raw === nameListSignature) return;
+    const map = new Map();
+    for (const line of raw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+      const item = line.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+      if (!item || item.startsWith('#') || item.startsWith('//')) continue;
+      const key = normalizeNameKey(item);
+      if (key && !map.has(key)) map.set(key, item);
+    }
+    const changed =
+      map.size !== allowedNames.size || [...map].some(([key, value]) => allowedNames.get(key) !== value);
+    allowedNames = map;
+    nameListEnforced = map.size > 0;
+    nameListSignature = raw;
+    if (changed) {
+      console.log(
+        nameListEnforced
+          ? `📋 已加载班级名单：${map.size} 个名字（不在名单里的昵称无法进入）`
+          : '⚠️ doc/namelist.txt 里没有有效名字，暂时不限制昵称',
+      );
+    }
+  } catch (error) {
+    if (nameListSignature !== '__missing__') {
+      nameListSignature = '__missing__';
+      allowedNames = new Map();
+      nameListEnforced = false;
+      console.warn('⚠️ 读取 doc/namelist.txt 失败，暂时不限制昵称：', error.message);
+    }
+  }
+}
+
+async function resolveAllowedName(raw) {
+  await refreshNameList();
+  const cleaned = cleanName(raw);
+  if (!cleaned) return '';
+  if (!nameListEnforced) return cleaned;
+  return allowedNames.get(normalizeNameKey(cleaned)) || '';
+}
+
+// 把 “@英文名 消息内容” 解析成私聊对象；只认已经注册的账号
+function parsePrivateMention(rawText) {
+  const text = String(rawText ?? '').trim();
+  if (!text.startsWith('@')) return { to: '', text };
+  const lower = text.toLowerCase();
+  const candidates = Object.values(users).sort((a, b) => b.name.length - a.name.length);
+  for (const user of candidates) {
+    const prefix = `@${user.name.toLowerCase()}`;
+    if (!lower.startsWith(prefix)) continue;
+    const rest = text.slice(prefix.length);
+    if (rest && !/^\s/.test(rest)) continue;
+    return { to: user.name, text: rest.trim() };
+  }
+  return { error: '找不到要私聊的同学，请用 @ 从在线列表里选人' };
+}
+
+// ---------- 屏蔽词（脏话 / 侮辱性用语 / 首字母缩写） ----------
+const FILTER_LEET_MAP = {
+  '0': 'o',
+  '1': 'i',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '7': 't',
+  '@': 'a',
+  $: 's',
+  '!': 'i',
+};
+let blockedMatchers = []; // { raw, type: 'compact' | 'ascii', value?, regex? }
+let blockedSignature = '';
+
+function normalizeForFilter(value) {
+  return [...String(value ?? '').normalize('NFKC').toLowerCase()]
+    .filter((ch) => !/[\u200B-\u200D\uFEFF\u00AD]/.test(ch))
+    .map((ch) => FILTER_LEET_MAP[ch] || ch)
+    .join('');
+}
+
+function parseBlockedFile(raw) {
+  const terms = [];
+  for (const line of String(raw || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const item = line.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+    if (!item || item.startsWith('#') || item.startsWith('//')) continue;
+    terms.push(item);
+  }
+  return terms;
+}
+
+function buildBlockedMatchers(terms) {
+  const seen = new Set();
+  const matchers = [];
+  for (const raw of terms) {
+    const normalized = normalizeForFilter(raw).trim();
+    if (!normalized) continue;
+    const hasNonAscii = /[^a-z0-9\s]/.test(normalized);
+    if (hasNonAscii) {
+      // 中文（或中英混合）词：去掉空格和符号后按“包含”匹配
+      const value = normalized.replace(/[^\p{L}\p{N}]/gu, '');
+      if (!value) continue;
+      const key = `c:${value}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      matchers.push({ raw, type: 'compact', value });
+    } else {
+      // 纯英文 / 拼音缩写：按整词匹配，字母之间允许夹空格、点、横线等，避免误伤 husband 这类单词
+      const letters = normalized.replace(/[^a-z0-9]/g, '');
+      if (!letters) continue;
+      const key = `a:${letters}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const pattern = [...letters]
+        .map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('\\s*');
+      matchers.push({ raw, type: 'ascii', regex: new RegExp(`(?<![a-z0-9])${pattern}(?![a-z0-9])`) });
+    }
+  }
+  return matchers;
+}
+
+async function refreshBlockedTerms() {
+  let profanityRaw = '';
+  try {
+    profanityRaw = await readFile(BLOCKED_PROFANITY_FILE, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('⚠️ 读取 doc/blocked-profanity.txt 失败：', error.message);
+  }
+  const signature = profanityRaw;
+  if (signature === blockedSignature) return;
+  const profanityTerms = parseBlockedFile(profanityRaw);
+  blockedMatchers = buildBlockedMatchers(profanityTerms);
+  blockedSignature = signature;
+  console.log(`🚫 已加载屏蔽词：${profanityTerms.length} 条（脏话、侮辱性用语和首字母缩写），共 ${blockedMatchers.length} 条规则`);
+}
+
+async function findBlockedTerm(text) {
+  await refreshBlockedTerms();
+  if (blockedMatchers.length === 0) return '';
+  const normalized = normalizeForFilter(text);
+  const compact = normalized.replace(/[^\p{L}\p{N}]/gu, '');
+  const spaced = normalized.replace(/[^a-z0-9]+/g, ' ').trim();
+  for (const matcher of blockedMatchers) {
+    if (matcher.type === 'compact') {
+      if (matcher.value && compact.includes(matcher.value)) return matcher.raw;
+    } else if (matcher.regex.test(spaced)) {
+      return matcher.raw;
+    }
+  }
+  return '';
+}
+
+// ---------- 管理员密码 ----------
+mkdirSync(DATA_DIR, { recursive: true });
+
+let adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+const ADMIN_PASSWORD_FROM_ENV = Boolean(adminPassword);
+let adminPasswordGenerated = false;
+
+if (!adminPassword) {
+  try {
+    adminPassword = (await readFile(ADMIN_PASSWORD_FILE, 'utf8')).trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.warn('⚠️ 读取管理员密码文件失败：', error.message);
+    }
+  }
+  if (!adminPassword) {
+    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+    adminPassword = [...randomBytes(8)].map((byte) => alphabet[byte % alphabet.length]).join('');
+    try {
+      await writeFile(ADMIN_PASSWORD_FILE, `${adminPassword}\n`, 'utf8');
+      adminPasswordGenerated = true;
+    } catch (error) {
+      console.warn('⚠️ 保存管理员密码文件失败，请记下本次启动打印的密码：', error.message);
+    }
+  }
+}
+
+const adminTokens = new Map(); // token -> 过期时间戳
+const loginAttempts = new Map(); // ip -> { count, resetAt }
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  const first = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '';
+  return first || req.socket.remoteAddress || 'unknown';
+}
+
+function passwordMatches(input) {
+  const a = createHash('sha256').update(String(input ?? '')).digest();
+  const b = createHash('sha256').update(adminPassword).digest();
+  return timingSafeEqual(a, b);
+}
+
+function parseCookies(header) {
+  const result = {};
+  for (const part of String(header || '').split(';')) {
+    const index = part.indexOf('=');
+    if (index === -1) continue;
+    const key = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(value);
+    } catch {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function getAdminToken(req) {
+  return parseCookies(req.headers.cookie || '')[ADMIN_COOKIE] || '';
+}
+
+function isAdmin(req) {
+  const token = getAdminToken(req);
+  if (!token) return false;
+  const expires = adminTokens.get(token);
+  if (!expires) return false;
+  if (expires < Date.now()) {
+    adminTokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function adminCookie(req, value, maxAgeSeconds) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = proto === 'https' ? '; Secure' : '';
+  return `${ADMIN_COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+// ---------- 在线连接（SSE 实时推送） ----------
+// connId -> { res, name, cid, uid, joinedAt }
+const clients = new Map();
+const rateLimits = new Map(); // cid -> [时间戳...]
+
+function sendEvent(res, event, data) {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function onlineNames() {
+  return [...new Set([...clients.values()].map((c) => c.name))];
+}
+
+function onlineUsers() {
+  const map = new Map();
+  for (const client of clients.values()) {
+    const entry = map.get(client.uid) || {
+      uid: client.uid,
+      names: new Set(),
+      connections: 0,
+      joinedAt: client.joinedAt,
+    };
+    entry.names.add(client.name);
+    entry.connections += 1;
+    entry.joinedAt = Math.min(entry.joinedAt, client.joinedAt);
+    map.set(client.uid, entry);
+  }
+  return [...map.values()]
+    .map((entry) => ({
+      uid: entry.uid,
+      name: [...entry.names].join('、'),
+      connections: entry.connections,
+      joinedAt: entry.joinedAt,
+      muted: muted.has(entry.uid),
+    }))
+    .sort((a, b) => a.joinedAt - b.joinedAt);
+}
+
+function removeClient(connId) {
+  if (!clients.has(connId)) return;
+  clients.delete(connId);
+  broadcastOnline();
+}
+
+function broadcast(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const [connId, client] of clients) {
+    try {
+      client.res.write(payload);
+    } catch {
+      clients.delete(connId);
+    }
+  }
+}
+
+function sendToUsers(event, data, names) {
+  const wanted = new Set(names);
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const [connId, client] of clients) {
+    if (!wanted.has(client.name)) continue;
+    try {
+      client.res.write(payload);
+    } catch {
+      clients.delete(connId);
+    }
+  }
+}
+
+function broadcastOnline() {
+  broadcast('online', { names: onlineNames() });
+}
+
+function notifyUid(uid, event, data) {
+  for (const client of clients.values()) {
+    if (client.uid !== uid) continue;
+    try {
+      sendEvent(client.res, event, data);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function closeUid(uid, event, data) {
+  let removed = false;
+  for (const [connId, client] of [...clients]) {
+    if (client.uid !== uid) continue;
+    try {
+      sendEvent(client.res, event, data);
+      client.res.end();
+    } catch {
+      // ignore
+    }
+    clients.delete(connId);
+    removed = true;
+  }
+  if (removed) broadcastOnline();
+}
+
+function findClientByCid(cid) {
+  let found = null;
+  for (const client of clients.values()) {
+    if (client.cid === cid) found = client;
+  }
+  return found;
+}
+
+// ---------- 工具函数 ----------
+function cleanName(value) {
+  const cleaned = String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return [...cleaned].slice(0, MAX_NAME_LENGTH).join('');
+}
+
+function cleanCid(value) {
+  const cid = String(value ?? '').trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(cid) ? cid : '';
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req, limit = 10_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error('消息内容太大了'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve(text ? JSON.parse(text) : {});
+      } catch {
+        reject(Object.assign(new Error('消息格式不正确'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function isFlooding(cid) {
+  const now = Date.now();
+  const recent = (rateLimits.get(cid) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_MAX_MESSAGES) {
+    rateLimits.set(cid, recent);
+    return true;
+  }
+  recent.push(now);
+  rateLimits.set(cid, recent);
+  return false;
+}
+
+function blockReason(uid) {
+  if (banned.has(uid)) return 'ban';
+  if ((kicks.get(uid) || 0) > Date.now()) return 'kick';
+  if (muted.has(uid)) return 'mute';
+  return '';
+}
+
+function buildAdminState() {
+  return {
+    now: Date.now(),
+    room: ROOM_NAME,
+    online: onlineUsers(),
+    muted: [...muted.entries()].map(([uid, info]) => ({ uid, ...info })),
+    banned: [...banned.entries()].map(([uid, info]) => ({ uid, ...info })),
+    messages: history.slice(-200),
+    messageCount: history.length,
+    limits: {
+      maxHistory: MAX_HISTORY,
+      maxTextLength: MAX_TEXT_LENGTH,
+      recallWindowMinutes: RECALL_WINDOW_MS / 60_000,
+    },
+  };
+}
+
+async function handleAdminAction(body, res) {
+  const action = String(body.action || '');
+  const uid = cleanCid(body.uid);
+
+  if (['mute', 'unmute', 'kick', 'ban', 'unban'].includes(action) && !uid) {
+    sendJson(res, 400, { error: '缺少用户标识' });
+    return;
+  }
+
+  const nameOfUid = () => {
+    for (const client of clients.values()) {
+      if (client.uid === uid) return client.name;
+    }
+    return muted.get(uid)?.name || banned.get(uid)?.name || '未知同学';
+  };
+
+  switch (action) {
+    case 'mute': {
+      if (banned.has(uid)) {
+        sendJson(res, 400, { error: '该同学已被封禁' });
+        return;
+      }
+      muted.set(uid, { name: nameOfUid(), since: Date.now() });
+      await persistModeration();
+      notifyUid(uid, 'moderation', { muted: true });
+      break;
+    }
+    case 'unmute': {
+      muted.delete(uid);
+      await persistModeration();
+      notifyUid(uid, 'moderation', { muted: false });
+      break;
+    }
+    case 'kick': {
+      kicks.set(uid, Date.now() + KICK_COOLDOWN_MS);
+      closeUid(uid, 'kicked', { reason: '你被管理员请出了聊天室，1 分钟后再刷新页面试试吧。' });
+      break;
+    }
+    case 'ban': {
+      banned.set(uid, { name: nameOfUid(), since: Date.now() });
+      muted.delete(uid);
+      kicks.delete(uid);
+      await persistModeration();
+      closeUid(uid, 'banned', { reason: '你已被管理员移出聊天室，无法继续发言。' });
+      break;
+    }
+    case 'unban': {
+      banned.delete(uid);
+      await persistModeration();
+      break;
+    }
+    case 'deleteMessage': {
+      const id = String(body.id || '');
+      const index = history.findIndex((m) => m.id === id);
+      if (index === -1) {
+        sendJson(res, 404, { error: '消息不存在或已被删除' });
+        return;
+      }
+      history.splice(index, 1);
+      await persistHistory();
+      broadcast('delete', { id, notice: '管理员删除了一条消息' });
+      break;
+    }
+    case 'clearMessages': {
+      history = [];
+      await persistHistory();
+      broadcast('clear', { notice: '管理员清空了聊天记录' });
+      break;
+    }
+    default:
+      sendJson(res, 400, { error: '不支持的操作' });
+      return;
+  }
+
+  sendJson(res, 200, { ok: true, state: buildAdminState() });
+}
+
+// ---------- 路由 ----------
+async function handleRequest(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const { pathname } = url;
+
+  // 后台地址末尾多写了斜杠（/admin/）时跳转到 /admin，避免相对路径的资源加载失败
+  if (req.method === 'GET' && pathname === '/admin/') {
+    res.writeHead(302, { Location: `/admin${url.search}` });
+    res.end();
+    return;
+  }
+
+  // 1) 静态文件
+  if (req.method === 'GET' && STATIC_FILES[pathname]) {
+    const [file, contentType] = STATIC_FILES[pathname];
+    try {
+      const content = await readFile(path.join(PUBLIC_DIR, file));
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(content);
+    } catch {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('网页文件还没准备好，请检查 public 文件夹。');
+    }
+    return;
+  }
+
+  // 2) 健康检查
+  if (req.method === 'GET' && pathname === '/api/health') {
+    sendJson(res, 200, {
+      ok: true,
+      room: ROOM_NAME,
+      online: onlineNames().length,
+      nameListCount: allowedNames.size,
+    });
+    return;
+  }
+
+  // 2.5) 检查名字是否在班级名单里
+  if (req.method === 'GET' && pathname === '/api/name/check') {
+    const rawName = url.searchParams.get('name') || '';
+    if (!String(rawName).trim()) {
+      sendJson(res, 200, { allowed: false, error: '请输入你的真实英文名。' });
+      return;
+    }
+    const resolved = await resolveAllowedName(rawName);
+    if (!resolved) {
+      sendJson(res, 200, { allowed: false, error: '这个名字不在班级名单里，请输入你真实的英文名。' });
+      return;
+    }
+    sendJson(res, 200, { allowed: true, name: resolved });
+    return;
+  }
+
+  // 2.8) 学生账号：注册 / 登录 / 当前登录状态 / 退出
+  if (req.method === 'GET' && pathname === '/api/auth/me') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 200, { authenticated: false });
+      return;
+    }
+    sendJson(res, 200, { authenticated: true, name: session.name });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/signup') {
+    let body;
+    try {
+      body = await readJsonBody(req, 4000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+
+    const canonical = await resolveAllowedName(body.name);
+    if (!canonical) {
+      sendJson(res, 400, { error: '请输入班级名单里的真实英文名（首字母要大写，例如 Karl）。' });
+      return;
+    }
+
+    const password = typeof body.password === 'string' ? body.password : '';
+    const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      sendJson(res, 400, { error: `密码至少需要 ${MIN_PASSWORD_LENGTH} 位` });
+      return;
+    }
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      sendJson(res, 400, { error: `密码最多 ${MAX_PASSWORD_LENGTH} 位` });
+      return;
+    }
+    if (password !== confirmPassword) {
+      sendJson(res, 400, { error: '两次输入的密码不一样，请重新确认' });
+      return;
+    }
+
+    const key = normalizeNameKey(canonical);
+    if (users[key]) {
+      sendJson(res, 409, { error: '这个英文名已经注册过了，请直接 Log in' });
+      return;
+    }
+
+    const salt = randomBytes(16).toString('hex');
+    const hash = hashStudentPassword(password, salt);
+    users[key] = { name: canonical, salt, hash, createdAt: Date.now() };
+    await persistUsers();
+
+    const token = await createSession(canonical);
+    res.writeHead(201, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+    });
+    res.end(JSON.stringify({ ok: true, name: canonical }));
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/login') {
+    const attempts = getStudentLoginAttempts(req);
+    if (attempts.count >= 15) {
+      sendJson(res, 429, { error: '尝试次数太多了，请过几分钟再试' });
+      return;
+    }
+
+    let body;
+    try {
+      body = await readJsonBody(req, 4000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+
+    const canonical = await resolveAllowedName(body.name);
+    const user = canonical ? users[normalizeNameKey(canonical)] : null;
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!user || !verifyStudentPassword(password, user)) {
+      attempts.count += 1;
+      sendJson(res, 401, { error: '英文名或密码不正确，请检查后再试一次' });
+      return;
+    }
+
+    studentLoginFailures.delete(getClientIp(req));
+    const token = await createSession(user.name);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+    });
+    res.end(JSON.stringify({ ok: true, name: user.name }));
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/logout') {
+    const token = getSessionToken(req);
+    if (token) {
+      delete sessions[token];
+      await persistSessions();
+      let changed = false;
+      for (const [connId, client] of [...clients]) {
+        if (client.sessionToken !== token) continue;
+        try {
+          client.res.end();
+        } catch {
+          // ignore
+        }
+        clients.delete(connId);
+        changed = true;
+      }
+      if (changed) broadcastOnline();
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': sessionCookie(req, '', 0),
+    });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // 注销账号：删除账号、注销该账号在所有设备上的登录，并关闭它们的聊天连接
+  if (req.method === 'POST' && pathname === '/api/auth/delete-account') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const attempts = getStudentLoginAttempts(req);
+    if (attempts.count >= 15) {
+      sendJson(res, 429, { error: '尝试次数太多了，请过几分钟再试' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 2000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const user = users[key];
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!user || !verifyStudentPassword(password, user)) {
+      attempts.count += 1;
+      sendJson(res, 403, { error: '密码不正确，账号没有注销' });
+      return;
+    }
+
+    delete users[key];
+    await persistUsers();
+
+    const tokensToClose = new Set();
+    for (const [token, entry] of Object.entries(sessions)) {
+      if (normalizeNameKey(entry.name) !== key) continue;
+      delete sessions[token];
+      tokensToClose.add(token);
+    }
+    await persistSessions();
+
+    let changed = false;
+    for (const [connId, client] of [...clients]) {
+      if (!client.sessionToken || !tokensToClose.has(client.sessionToken)) continue;
+      try {
+        client.res.end();
+      } catch {
+        // ignore
+      }
+      clients.delete(connId);
+      changed = true;
+    }
+    if (changed) broadcastOnline();
+    studentLoginFailures.delete(getClientIp(req));
+
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': sessionCookie(req, '', 0),
+    });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // 3) 实时消息通道（SSE）
+  if (req.method === 'GET' && pathname === '/api/stream') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('请先登录');
+      return;
+    }
+    const name = cleanName(session.name);
+    const cid = cleanCid(url.searchParams.get('cid'));
+    const uid = cleanCid(url.searchParams.get('uid'));
+    if (!name || !cid || !uid) {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('身份标识不正确');
+      return;
+    }
+
+    res.writeHead(200, SSE_HEADERS);
+
+    // 被封禁 / 被请出的同学：用事件告诉他原因，然后关闭连接
+    if (banned.has(uid)) {
+      sendEvent(res, 'banned', { reason: '你已被管理员移出聊天室，无法继续发言。' });
+      res.end();
+      return;
+    }
+    if ((kicks.get(uid) || 0) > Date.now()) {
+      sendEvent(res, 'kicked', { reason: '你被管理员请出了聊天室，1 分钟后再刷新页面试试吧。' });
+      res.end();
+      return;
+    }
+    kicks.delete(uid);
+
+    res.write('retry: 3000\n\n');
+
+    const connId = randomUUID();
+    const client = { res, name, cid, uid, sessionToken: session.token, joinedAt: Date.now() };
+    clients.set(connId, client);
+
+    // 先把完整历史、在线名单和禁言状态发给新来的同学
+    sendEvent(res, 'init', {
+      messages: history,
+      privateMessages: privateHistory.filter((m) => m.from === name || m.to === name).slice(-200),
+      online: onlineNames(),
+      you: { name, cid, uid },
+      room: ROOM_NAME,
+      muted: muted.has(uid),
+    });
+    broadcastOnline();
+
+    let cleaned = false;
+    function cleanup() {
+      if (cleaned) return;
+      cleaned = true;
+      removeClient(connId);
+    }
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+    return;
+  }
+
+  // 4) 发送消息
+  if (req.method === 'POST' && pathname === '/api/messages') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再发言' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+
+    const cid = cleanCid(body.cid);
+    const sender = cid ? findClientByCid(cid) : null;
+    if (!sender) {
+      sendJson(res, 400, { error: '还没连接好，请稍等片刻再发送' });
+      return;
+    }
+    if (sender.sessionToken !== session.token) {
+      sendJson(res, 403, { error: '登录状态已经变化，请刷新页面后再试' });
+      return;
+    }
+
+    const block = blockReason(sender.uid);
+    if (block === 'ban') {
+      sendJson(res, 403, { error: '你已被管理员移出聊天室，无法继续发言' });
+      return;
+    }
+    if (block === 'kick') {
+      sendJson(res, 403, { error: '你被管理员请出了聊天室，稍后再来吧' });
+      return;
+    }
+    if (block === 'mute') {
+      sendJson(res, 403, { error: '你已被管理员禁言，暂时不能发言' });
+      return;
+    }
+
+    const rawText = String(body.text ?? '').replace(/\r\n/g, '\n').trim();
+    if (!rawText) {
+      sendJson(res, 400, { error: '不能发送空消息哦' });
+      return;
+    }
+    if (rawText.length > MAX_TEXT_LENGTH) {
+      sendJson(res, 400, { error: `消息太长了，最多 ${MAX_TEXT_LENGTH} 个字` });
+      return;
+    }
+
+    // 以 @英文名 开头的是私聊消息，只发给发送者和接收者
+    const mention = parsePrivateMention(rawText);
+    if (mention.error) {
+      sendJson(res, 400, { error: mention.error });
+      return;
+    }
+    const isPrivate = Boolean(mention.to);
+    const text = isPrivate ? mention.text : rawText;
+    if (isPrivate && mention.to === sender.name) {
+      sendJson(res, 400, { error: '不能私聊自己哦' });
+      return;
+    }
+    if (!text) {
+      sendJson(res, 400, { error: isPrivate ? '私聊内容不能为空哦' : '不能发送空消息哦' });
+      return;
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      sendJson(res, 400, { error: `消息太长了，最多 ${MAX_TEXT_LENGTH} 个字` });
+      return;
+    }
+    const blockedTerm = await findBlockedTerm(text);
+    if (blockedTerm) {
+      sendJson(res, 400, { error: BLOCKED_MESSAGE, blocked: true });
+      return;
+    }
+    if (isFlooding(cid)) {
+      sendJson(res, 429, { error: '发得太快啦，休息几秒再发吧～' });
+      return;
+    }
+
+    if (isPrivate) {
+      const privateMessage = {
+        id: randomUUID(),
+        type: 'private',
+        from: sender.name,
+        to: mention.to,
+        text,
+        time: Date.now(),
+      };
+      privateHistory.push(privateMessage);
+      if (privateHistory.length > MAX_PRIVATE_HISTORY) {
+        privateHistory = privateHistory.slice(-MAX_PRIVATE_HISTORY);
+      }
+      await persistPrivateHistory();
+      sendToUsers('privateMessage', privateMessage, [sender.name, mention.to]);
+      sendJson(res, 201, { ok: true, message: privateMessage, private: true });
+      return;
+    }
+
+    const message = {
+      id: randomUUID(),
+      name: sender.name,
+      cid: sender.cid,
+      uid: sender.uid,
+      text,
+      time: Date.now(),
+    };
+    history.push(message);
+    if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+    await persistHistory();
+    broadcast('message', message);
+    sendJson(res, 201, { ok: true, message });
+    return;
+  }
+
+  // 5) 撤回自己的消息（发出后 2 分钟内）
+  const recallMatch = pathname.match(/^\/api\/messages\/([A-Za-z0-9-]+)\/recall$/);
+  if (req.method === 'POST' && recallMatch) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const id = recallMatch[1];
+    let body;
+    try {
+      body = await readJsonBody(req, 2000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const cid = cleanCid(body.cid);
+    const sender = cid ? findClientByCid(cid) : null;
+    if (!sender) {
+      sendJson(res, 400, { error: '还没连接好，请稍等片刻再试' });
+      return;
+    }
+    if (sender.sessionToken !== session.token) {
+      sendJson(res, 403, { error: '登录状态已经变化，请刷新页面后再试' });
+      return;
+    }
+    const index = history.findIndex((m) => m.id === id);
+    if (index === -1) {
+      sendJson(res, 404, { error: '这条消息已经不在了' });
+      return;
+    }
+    const message = history[index];
+    if (message.cid !== cid) {
+      sendJson(res, 403, { error: '只能撤回自己的消息哦' });
+      return;
+    }
+    if (Date.now() - message.time > RECALL_WINDOW_MS) {
+      sendJson(res, 400, { error: '超过 2 分钟的消息不能撤回了' });
+      return;
+    }
+    history.splice(index, 1);
+    await persistHistory();
+    broadcast('delete', {
+      id,
+      cid: message.cid,
+      notice: `${message.name} 撤回了一条消息`,
+    });
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  // 6) 管理员登录 / 退出
+  if (req.method === 'POST' && pathname === '/api/admin/login') {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    let attempt = loginAttempts.get(ip);
+    if (!attempt || attempt.resetAt < now) {
+      attempt = { count: 0, resetAt: now + 60_000 };
+      loginAttempts.set(ip, attempt);
+    }
+    if (attempt.count >= 10) {
+      sendJson(res, 429, { error: '尝试次数太多，请 1 分钟后再试' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 2000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    attempt.count += 1;
+    if (!passwordMatches(body.password)) {
+      sendJson(res, 401, { error: '密码不对，再试一次' });
+      return;
+    }
+    loginAttempts.delete(ip);
+    const token = randomBytes(24).toString('hex');
+    adminTokens.set(token, now + ADMIN_TOKEN_TTL_MS);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': adminCookie(req, token, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)),
+    });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/logout') {
+    const token = getAdminToken(req);
+    if (token) adminTokens.delete(token);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Set-Cookie': adminCookie(req, '', 0),
+    });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // 7) 管理后台接口（需要登录）
+  if (pathname.startsWith('/api/admin/')) {
+    if (!isAdmin(req)) {
+      sendJson(res, 401, { error: '请先登录管理员账号' });
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/api/admin/state') {
+      sendJson(res, 200, buildAdminState());
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/admin/action') {
+      let body;
+      try {
+        body = await readJsonBody(req, 4000);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.message });
+        return;
+      }
+      await handleAdminAction(body, res);
+      return;
+    }
+    sendJson(res, 404, { error: '接口不存在' });
+    return;
+  }
+
+  // 8) 其他请求
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('404 找不到这个页面');
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((error) => {
+    console.error('请求处理出错：', error);
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: '服务器开小差了，请稍后再试' });
+    } else {
+      res.end();
+    }
+  });
+});
+
+mkdirSync(DATA_DIR, { recursive: true });
+await loadHistory();
+await loadPrivateHistory();
+await loadModeration();
+await loadUsers();
+await loadSessions();
+await refreshNameList();
+await refreshBlockedTerms();
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`❌ 端口 ${PORT} 已被占用。可以先关掉占用它的程序，或者换个端口启动：`);
+    console.error(`   set PORT=3001 && node server.js`);
+    process.exit(1);
+  }
+  throw error;
+});
+
+server.listen(PORT, HOST, () => {
+  console.log('\n✅ G5-3 聊天室已经启动！');
+  console.log(`   在浏览器打开：http://localhost:${PORT}`);
+  for (const nets of Object.values(os.networkInterfaces())) {
+    for (const net of nets || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        console.log(`   同一 Wi-Fi 的同学打开：http://${net.address}:${PORT}`);
+      }
+    }
+  }
+  console.log(`   历史消息保存在：${HISTORY_FILE}`);
+  console.log(`   学生账号保存在：${USERS_FILE}`);
+  console.log(`\n🛡️  管理后台：http://localhost:${PORT}/admin`);
+  if (ADMIN_PASSWORD_FROM_ENV) {
+    console.log('   管理员密码：使用环境变量 ADMIN_PASSWORD 中设置的密码');
+  } else if (adminPasswordGenerated) {
+    console.log(`   管理员密码：${adminPassword}（已自动生成并保存到 data/admin-password.txt）`);
+  } else {
+    console.log(`   管理员密码：${adminPassword}（来自 data/admin-password.txt）`);
+  }
+  console.log('   按 Ctrl + C 可以停止服务器\n');
+});
+
+// 定时心跳：防止长时间没人说话时连接被代理断开
+setInterval(() => {
+  for (const [connId, client] of clients) {
+    try {
+      client.res.write(': keep-alive\n\n');
+    } catch {
+      clients.delete(connId);
+    }
+  }
+}, 20_000).unref();

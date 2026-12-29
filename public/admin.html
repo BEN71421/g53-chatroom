@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3977b7">
+  <title>管理后台 · G5-3 聊天室</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="bg-deco" aria-hidden="true"><span class="deco-1"></span><span class="deco-2"></span></div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">G5-3</div>
+        <div>
+          <h1>聊天室管理后台</h1>
+          <p>G5-3 聊天室 · 老师 / 管理员专用</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="updated" id="updatedAt">—</span>
+        <button class="ghost-btn" id="refreshBtn" type="button">刷新</button>
+        <button class="ghost-btn danger" id="logoutBtn" type="button" hidden>退出登录</button>
+      </div>
+    </header>
+
+    <!-- 登录 -->
+    <section class="login-view" id="loginView" hidden>
+      <div class="login-card">
+        <div class="login-icon">🔐</div>
+        <h2>管理员登录</h2>
+        <p class="login-desc">请输入管理员密码。第一次运行服务器时，密码会打印在启动它的终端里（也保存在 <code>data/admin-password.txt</code>）。</p>
+        <div class="file-warning" id="fileWarning" hidden>
+          请双击 <code>tools</code> 文件夹里的 <code>管理后台.cmd</code>：它会自动启动服务器、把管理员密码复制到剪贴板，并打开后台。<br>
+          也可以手动访问 <code>http://localhost:3000/admin</code>（部署后是 <code>https://你的网址/admin</code>）。<br>
+          <a class="file-warning-link" href="http://localhost:3000/admin">服务器已经启动的话，点这里打开后台 →</a>
+        </div>
+        <form id="loginForm" novalidate>
+          <input id="passwordInput" type="password" autocomplete="current-password" placeholder="管理员密码" aria-label="管理员密码">
+          <p class="form-error" id="loginError" hidden></p>
+          <button class="primary-btn" type="submit" id="loginBtn">登录后台 →</button>
+        </form>
+        <a class="back-link" id="backLink" href="/">← 回到聊天室</a>
+      </div>
+    </section>
+
+    <!-- 控制台 -->
+    <div class="dashboard" id="dashboard" hidden>
+      <section class="stats" aria-label="数据统计">
+        <div class="stat-card"><span class="stat-label">在线同学</span><strong id="statOnline">0</strong></div>
+        <div class="stat-card"><span class="stat-label">历史消息</span><strong id="statMessages">0</strong></div>
+        <div class="stat-card"><span class="stat-label">已禁言</span><strong id="statMuted">0</strong></div>
+        <div class="stat-card"><span class="stat-label">已封禁</span><strong id="statBanned">0</strong></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>在线同学</h2>
+            <p>可以禁言、请出聊天室或封禁，操作立即生效。</p>
+          </div>
+          <button class="ghost-btn" id="reloadOnlineBtn" type="button">刷新列表</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>昵称</th><th>进入时间</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody id="onlineBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>禁言名单</h2>
+              <p>解除后，这位同学可以继续发言。</p>
+            </div>
+          </div>
+          <ul class="name-list" id="mutedList"></ul>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>封禁名单</h2>
+              <p>解除后，这位同学刷新页面即可重新进入。</p>
+            </div>
+          </div>
+          <ul class="name-list" id="bannedList"></ul>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>消息管理</h2>
+            <p>删除单条或清空全部聊天记录，所有在线同学会同步看到。</p>
+          </div>
+          <div class="panel-tools">
+            <input id="searchInput" type="search" placeholder="搜索昵称或内容…" aria-label="搜索消息">
+            <button class="ghost-btn danger" id="clearBtn" type="button">清空全部消息</button>
+          </div>
+        </div>
+        <ul class="message-admin-list" id="adminMessages"></ul>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" hidden role="status"></div>
+  <script src="admin.js" defer></script>
+</body>
+</html>

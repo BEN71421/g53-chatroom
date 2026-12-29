@@ -1,0 +1,64 @@
+// 把 HTML、CSS、JS、图标、班级名单和屏蔽词合并成一个可以直接双击打开的单文件聊天室
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (file) => readFile(path.join(root, file), 'utf8');
+
+const [html, css, js, svg, namelistRaw, blockedRaw] = await Promise.all([
+  read('public/index.html'),
+  read('public/style.css'),
+  read('public/app.js'),
+  read('public/favicon.svg'),
+  read('doc/namelist.txt').catch(() => ''),
+  read('doc/blocked-profanity.txt').catch(() => ''),
+]);
+
+const names = [];
+const seen = new Set();
+for (const line of namelistRaw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+  const item = line.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (!item || item.startsWith('#') || item.startsWith('//')) continue;
+  const key = item.normalize('NFKC').toLowerCase();
+  if (!seen.has(key)) {
+    seen.add(key);
+    names.push(item);
+  }
+}
+
+const blockedTerms = [];
+const blockedSeen = new Set();
+for (const line of blockedRaw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+  const item = line.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  if (!item || item.startsWith('#') || item.startsWith('//')) continue;
+  const key = item.normalize('NFKC').toLowerCase();
+  if (!blockedSeen.has(key)) {
+    blockedSeen.add(key);
+    blockedTerms.push(item);
+  }
+}
+
+const prelude = [
+  `window.__G53_NAMELIST__ = ${JSON.stringify(names).replace(/</g, '\\u003c')};`,
+  `window.__G53_BLOCKED_TERMS__ = ${JSON.stringify(blockedTerms).replace(/</g, '\\u003c')};`,
+  '',
+].join('\n');
+const safeJs = js.replace(/<\/script/gi, '<\\/script');
+const favicon = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+
+let out = html;
+out = out.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${favicon}">`);
+out = out.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`);
+out = out.replace(/<script src="\/app\.js"[^>]*><\/script>/, () => `<script>\n${prelude}${safeJs}\n</script>`);
+
+if (out.includes('href="/style.css"') || out.includes('src="/app.js"')) {
+  throw new Error('单文件打包失败：仍有外部文件引用');
+}
+
+const target = path.join(root, 'G5-3聊天室.html');
+await writeFile(target, out, 'utf8');
+const size = Buffer.byteLength(out, 'utf8');
+console.log(
+  `✅ 已生成单文件版：${target}（${(size / 1024).toFixed(1)} KB，内嵌 ${names.length} 个班级名单名字、${blockedTerms.length} 个屏蔽词）`,
+);

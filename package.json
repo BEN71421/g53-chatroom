@@ -1,0 +1,14 @@
+{
+  "name": "g5-3-chatroom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "G5-3 班级聊天室",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

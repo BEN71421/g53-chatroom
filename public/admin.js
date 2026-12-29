@@ -1,0 +1,381 @@
+// G5-3 聊天室 · 管理后台
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  loginView: $('loginView'),
+  loginForm: $('loginForm'),
+  passwordInput: $('passwordInput'),
+  loginError: $('loginError'),
+  loginBtn: $('loginBtn'),
+  fileWarning: $('fileWarning'),
+  backLink: $('backLink'),
+  dashboard: $('dashboard'),
+  logoutBtn: $('logoutBtn'),
+  refreshBtn: $('refreshBtn'),
+  reloadOnlineBtn: $('reloadOnlineBtn'),
+  updatedAt: $('updatedAt'),
+  statOnline: $('statOnline'),
+  statMessages: $('statMessages'),
+  statMuted: $('statMuted'),
+  statBanned: $('statBanned'),
+  onlineBody: $('onlineBody'),
+  mutedList: $('mutedList'),
+  bannedList: $('bannedList'),
+  adminMessages: $('adminMessages'),
+  searchInput: $('searchInput'),
+  clearBtn: $('clearBtn'),
+  toast: $('toast'),
+};
+
+let state = null;
+let pollTimer = null;
+let toastTimer = null;
+let loading = false;
+
+const CONFIRM_TEXTS = {
+  mute: (name) => `确定要禁言「${name}」吗？禁言后 TA 将不能发言。`,
+  unmute: (name) => `确定要解除「${name}」的禁言吗？`,
+  kick: (name) => `确定把「${name}」请出聊天室吗？TA 需要等 1 分钟并刷新页面才能再进来。`,
+  ban: (name) => `确定要封禁「${name}」吗？封禁后 TA 将无法再进入聊天室，可在封禁名单里解除。`,
+  unban: (name) => `确定要解除对「${name}」的封禁吗？`,
+  deleteMessage: (name) => `确定删除「${name}」的这条消息吗？所有同学那里都会同步删除。`,
+  clearMessages: () => '确定要清空全部聊天记录吗？此操作不可恢复。',
+};
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function toast(message) {
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.toast.hidden = true;
+  }, 2800);
+}
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function formatTime(timestamp) {
+  const d = new Date(timestamp);
+  const now = new Date();
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const day = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const today = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  if (day === today) return `今天 ${hm}`;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+}
+
+function formatClock(date) {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+async function api(path, { method = 'GET', body } = {}) {
+  const response = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || `请求失败（${response.status}）`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function showLogin() {
+  state = null;
+  els.dashboard.hidden = true;
+  els.loginView.hidden = false;
+  els.logoutBtn.hidden = true;
+  els.passwordInput.value = '';
+  els.loginError.hidden = true;
+  stopPolling();
+  setTimeout(() => els.passwordInput.focus(), 60);
+}
+
+function showDashboard() {
+  els.loginView.hidden = true;
+  els.dashboard.hidden = false;
+  els.logoutBtn.hidden = false;
+  startPolling();
+}
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(() => {
+    if (document.hidden || els.dashboard.hidden) return;
+    loadState();
+  }, 3000);
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function loadState(showError = false) {
+  if (loading) return;
+  loading = true;
+  try {
+    const data = await api('/api/admin/state');
+    state = data;
+    if (els.dashboard.hidden) showDashboard();
+    render();
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    else if (els.dashboard.hidden) {
+      // 打不开接口时不要停在空白页：回到登录框并说明原因
+      showLogin();
+      els.loginError.textContent = error.status
+        ? `${error.message}。请确认是通过聊天室服务器的地址打开后台（本机是 http://localhost:3000/admin）。`
+        : '无法连接服务器。请先在 VS Code 里启动聊天室服务器，再访问 http://localhost:3000/admin（线上则是你的网址/admin）。';
+      els.loginError.hidden = false;
+    } else if (showError) {
+      toast(error.message || '刷新失败');
+    }
+  } finally {
+    loading = false;
+  }
+}
+
+function render() {
+  if (!state) return;
+  els.updatedAt.textContent = `更新于 ${formatClock(new Date())}`;
+  els.statOnline.textContent = state.online.length;
+  els.statMessages.textContent = state.messageCount ?? state.messages.length;
+  els.statMuted.textContent = state.muted.length;
+  els.statBanned.textContent = state.banned.length;
+  renderOnline();
+  renderMuted();
+  renderBanned();
+  renderMessages();
+}
+
+function renderOnline() {
+  els.onlineBody.innerHTML = '';
+  if (!state.online.length) {
+    const tr = el('tr', 'empty-row');
+    const td = el('td', '', '现在没有人在线');
+    td.colSpan = 4;
+    tr.appendChild(td);
+    els.onlineBody.appendChild(tr);
+    return;
+  }
+
+  for (const user of state.online) {
+    const tr = el('tr');
+
+    const nameTd = el('td');
+    const nameWrap = el('div', 'user-cell');
+    const avatar = el('span', 'mini-avatar', [...String(user.name || '?')][0] || '?');
+    nameWrap.append(avatar, el('span', 'user-name', user.name));
+    if (user.connections > 1) nameWrap.appendChild(el('span', 'tiny-tag', `${user.connections} 个页面`));
+    nameTd.appendChild(nameWrap);
+
+    const timeTd = el('td', 'muted-text', formatTime(user.joinedAt));
+
+    const statusTd = el('td');
+    statusTd.appendChild(el('span', `badge ${user.muted ? 'badge-warn' : 'badge-ok'}`, user.muted ? '已禁言' : '正常'));
+
+    const actionsTd = el('td');
+    const actions = el('div', 'row-actions');
+
+    const muteBtn = el('button', `mini-btn ${user.muted ? '' : 'warn'}`, user.muted ? '解除禁言' : '禁言');
+    muteBtn.type = 'button';
+    muteBtn.dataset.action = user.muted ? 'unmute' : 'mute';
+    muteBtn.dataset.uid = user.uid;
+    muteBtn.dataset.name = user.name;
+
+    const kickBtn = el('button', 'mini-btn', '请出');
+    kickBtn.type = 'button';
+    kickBtn.dataset.action = 'kick';
+    kickBtn.dataset.uid = user.uid;
+    kickBtn.dataset.name = user.name;
+
+    const banBtn = el('button', 'mini-btn danger', '封禁');
+    banBtn.type = 'button';
+    banBtn.dataset.action = 'ban';
+    banBtn.dataset.uid = user.uid;
+    banBtn.dataset.name = user.name;
+
+    actions.append(muteBtn, kickBtn, banBtn);
+    actionsTd.appendChild(actions);
+    tr.append(nameTd, timeTd, statusTd, actionsTd);
+    els.onlineBody.appendChild(tr);
+  }
+}
+
+function renderNameList(listEl, items, emptyText, action, buttonText, sinceLabel) {
+  listEl.innerHTML = '';
+  if (!items.length) {
+    listEl.appendChild(el('li', 'name-empty', emptyText));
+    return;
+  }
+  for (const item of items) {
+    const li = el('li', 'name-item');
+    const info = el('div', 'name-info');
+    info.append(el('span', 'name-text', item.name), el('span', 'name-sub', `${sinceLabel} ${formatTime(item.since)}`));
+    const btn = el('button', 'mini-btn', buttonText);
+    btn.type = 'button';
+    btn.dataset.action = action;
+    btn.dataset.uid = item.uid;
+    btn.dataset.name = item.name;
+    li.append(info, btn);
+    listEl.appendChild(li);
+  }
+}
+
+function renderMuted() {
+  renderNameList(els.mutedList, state.muted, '目前没有人被禁言', 'unmute', '解除禁言', '禁言于');
+}
+
+function renderBanned() {
+  renderNameList(els.bannedList, state.banned, '目前没有人被封禁', 'unban', '解除封禁', '封禁于');
+}
+
+function renderMessages() {
+  const keyword = els.searchInput.value.trim().toLowerCase();
+  const list = [...state.messages]
+    .reverse()
+    .filter((msg) => {
+      if (!keyword) return true;
+      return String(msg.name).toLowerCase().includes(keyword) || String(msg.text).toLowerCase().includes(keyword);
+    });
+
+  els.adminMessages.innerHTML = '';
+  if (!list.length) {
+    els.adminMessages.appendChild(
+      el('li', 'empty-note', keyword ? '没有找到匹配的消息' : '还没有任何消息'),
+    );
+    return;
+  }
+
+  for (const msg of list) {
+    const li = el('li', 'admin-message');
+    const head = el('div', 'admin-msg-head');
+    head.append(el('span', 'admin-msg-name', msg.name), el('span', 'admin-msg-time', formatTime(msg.time)));
+    const text = el('div', 'admin-msg-text', msg.text);
+    const del = el('button', 'mini-btn danger', '删除');
+    del.type = 'button';
+    del.dataset.action = 'deleteMessage';
+    del.dataset.id = msg.id;
+    del.dataset.name = msg.name;
+    li.append(head, text, del);
+    els.adminMessages.appendChild(li);
+  }
+}
+
+async function doAction(action, options = {}) {
+  const { uid = '', id = '', name = '' } = options;
+  const confirmFn = CONFIRM_TEXTS[action];
+  const promptText = confirmFn ? confirmFn(name) : '确定执行这个操作吗？';
+  if (!window.confirm(promptText)) return;
+
+  try {
+    const data = await api('/api/admin/action', {
+      method: 'POST',
+      body: { action, uid, id },
+    });
+    if (data.state) {
+      state = data.state;
+      render();
+    } else {
+      await loadState();
+    }
+    toast('操作成功');
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      toast('登录已过期，请重新登录');
+    } else {
+      toast(error.message || '操作失败');
+      loadState();
+    }
+  }
+}
+
+function handleDelegatedClick(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  doAction(button.dataset.action, {
+    uid: button.dataset.uid || '',
+    id: button.dataset.id || '',
+    name: button.dataset.name || '这位同学',
+  });
+}
+
+function bindEvents() {
+  els.loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = els.passwordInput.value;
+    if (!password) {
+      els.loginError.textContent = '请输入管理员密码';
+      els.loginError.hidden = false;
+      return;
+    }
+    els.loginBtn.disabled = true;
+    els.loginError.hidden = true;
+    try {
+      await api('/api/admin/login', { method: 'POST', body: { password } });
+      els.passwordInput.value = '';
+      await loadState(true);
+    } catch (error) {
+      els.loginError.textContent = error.status
+        ? error.message || '登录失败'
+        : '无法连接服务器，请确认服务器已启动，并通过正确的后台地址打开本页。';
+      els.loginError.hidden = false;
+    } finally {
+      els.loginBtn.disabled = false;
+    }
+  });
+
+  els.logoutBtn.addEventListener('click', async () => {
+    try {
+      await api('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    showLogin();
+    toast('已退出登录');
+  });
+
+  els.refreshBtn.addEventListener('click', () => loadState(true));
+  els.reloadOnlineBtn.addEventListener('click', () => loadState(true));
+  els.clearBtn.addEventListener('click', () => doAction('clearMessages'));
+  els.searchInput.addEventListener('input', renderMessages);
+
+  els.onlineBody.addEventListener('click', handleDelegatedClick);
+  els.mutedList.addEventListener('click', handleDelegatedClick);
+  els.bannedList.addEventListener('click', handleDelegatedClick);
+  els.adminMessages.addEventListener('click', handleDelegatedClick);
+}
+
+function init() {
+  bindEvents();
+  if (location.protocol === 'file:') {
+    // 直接双击 admin.html：CSS/JS 能加载，但后台接口在 file:// 下不可用，给出明确提示
+    els.logoutBtn.hidden = true;
+    els.refreshBtn.hidden = true;
+    els.backLink.hidden = true;
+    showLogin();
+    els.loginForm.hidden = true;
+    els.fileWarning.hidden = false;
+    els.loginError.hidden = true;
+    return;
+  }
+  loadState();
+}
+
+init();

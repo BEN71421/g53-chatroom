@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#3977b7">
+    <title>G5-3 聊天室</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <span class="blob blob-1"></span>
+      <span class="blob blob-2"></span>
+      <span class="blob blob-3"></span>
+    </div>
+
+    <!-- 起始页：Sign up / Log in -->
+    <section class="welcome-screen" id="landingView" hidden>
+      <div class="welcome-card">
+        <div class="welcome-logo">💬</div>
+        <h1>G5-3 聊天室</h1>
+        <p class="welcome-desc">欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。</p>
+        <div class="welcome-actions">
+          <button class="primary-btn" id="showSignupBtn" type="button">Sign up</button>
+          <button class="secondary-btn" id="showLoginBtn" type="button">Log in</button>
+        </div>
+        <p class="welcome-note">🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。</p>
+      </div>
+    </section>
+
+    <!-- Sign up / Log in 表单 -->
+    <section class="auth-screen" id="authView" hidden>
+      <div class="auth-card">
+        <button class="auth-back" id="authBackBtn" type="button">← 返回起始页</button>
+        <div class="auth-logo">🔐</div>
+        <h2 id="authTitle">Sign up</h2>
+        <p class="auth-sub" id="authSub">用你的真实英文名创建一个账号</p>
+
+        <form id="signupForm" novalidate hidden>
+          <label class="field-label" for="signupName">真实英文名（首字母要大写）</label>
+          <input id="signupName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
+          <p class="field-hint">请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。</p>
+          <label class="field-label" for="signupPassword">设置密码（至少 6 位）</label>
+          <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码">
+          <label class="field-label" for="signupConfirm">确认密码</label>
+          <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码">
+          <p class="form-error" id="signupError" hidden></p>
+          <button class="primary-btn" id="signupSubmit" type="submit">Sign up →</button>
+          <p class="auth-switch">已经有账号了？<button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>
+        </form>
+
+        <form id="authLoginForm" novalidate hidden>
+          <label class="field-label" for="loginName">真实英文名（首字母要大写）</label>
+          <input id="loginName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
+          <label class="field-label" for="loginPassword">密码</label>
+          <input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-label="密码">
+          <p class="form-error" id="loginError" hidden></p>
+          <button class="primary-btn" id="loginSubmit" type="submit">Log in →</button>
+          <p class="auth-switch">还没有账号？<button class="link-inline" id="toSignupBtn" type="button">Sign up</button></p>
+        </form>
+
+        <p class="auth-hint">账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。</p>
+      </div>
+    </section>
+
+    <div class="app" id="app" hidden>
+      <aside class="sidebar" id="sidebar" aria-label="房间信息">
+        <div class="brand">
+          <div class="brand-logo">G5-3</div>
+          <div>
+            <h1 class="brand-title">G5-3 聊天室</h1>
+            <p class="brand-sub">今天也要开心聊天呀 ✨</p>
+          </div>
+        </div>
+
+        <div class="online-head">
+          <span class="pulse-dot"></span>
+          <span>在线同学</span>
+          <span class="online-count" id="onlineCount">0</span>
+        </div>
+        <ul class="online-list" id="onlineList"></ul>
+
+        <div class="me-card">
+          <div class="avatar" id="meAvatar">?</div>
+          <div class="me-info">
+            <div class="me-name" id="meName">…</div>
+            <div class="me-status">● 在线</div>
+          </div>
+          <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字">✏️</button>
+          <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" hidden>Logout</button>
+        </div>
+        <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" hidden>注销账号</button>
+      </aside>
+      <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+      <main class="chat">
+        <header class="chat-header">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="查看在线同学">
+            👥 <span id="mobileOnlineCount">0</span>
+          </button>
+          <div class="chat-title-group">
+            <h2 class="chat-title"># 全班大群聊</h2>
+            <span class="chat-sub" id="chatSub">正在连接…</span>
+          </div>
+          <div class="conn-pill offline" id="connPill">
+            <span class="conn-dot"></span><span id="connText">连接中…</span>
+          </div>
+        </header>
+
+        <div class="demo-banner" id="demoBanner" hidden>
+          🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。
+        </div>
+        <div class="mute-banner" id="muteBanner" hidden>
+          🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。
+        </div>
+
+        <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-emoji">👋</div>
+            <h3>还没有人说话</h3>
+            <p>来打个招呼，开启今天的话题吧！</p>
+          </div>
+          <div class="message-list" id="messageList"></div>
+        </section>
+
+        <button class="new-msg-btn" id="newMsgBtn" type="button" hidden>↓ 有新消息</button>
+
+        <footer class="composer">
+          <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情"></div>
+          <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
+          <div class="composer-box">
+            <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="表情" aria-label="选择表情">😊</button>
+            <textarea id="input" rows="1" maxlength="500" placeholder="说点什么吧… 输入 @ 可以私聊同学" disabled></textarea>
+            <button class="send-btn" id="sendBtn" type="button" disabled>
+              <span>发送</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+            </button>
+          </div>
+          <div class="composer-tip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
+        </footer>
+      </main>
+    </div>
+
+    <!-- 昵称弹窗 -->
+    <div class="modal-overlay" id="nameModal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-logo">💬</div>
+        <h2 id="modalTitle">欢迎来到 G5-3 聊天室</h2>
+        <p class="modal-desc">请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）</p>
+        <form id="nameForm" novalidate>
+          <input id="nameInput" type="text" maxlength="32" autocomplete="off" placeholder="请输入你的真实英文名" aria-label="你的真实英文名">
+          <p class="name-error" id="nameError" hidden></p>
+          <button type="submit" class="primary-btn">进入聊天室 →</button>
+        </form>
+        <button type="button" class="link-btn" id="cancelNameBtn" hidden>先不改了</button>
+        <p class="modal-note">🔒 请保护好自己：不要发送密码、住址、电话等个人信息。</p>
+      </div>
+    </div>
+
+    <!-- 被封禁 / 被请出时的提示 -->
+    <div class="modal-overlay" id="blockedModal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="blockedTitle">
+        <div class="modal-logo">🚫</div>
+        <h2 id="blockedTitle">你已被移出聊天室</h2>
+        <p class="modal-desc" id="blockedText">管理员已将你移出聊天室。</p>
+        <button type="button" class="primary-btn" id="blockedRefreshBtn">刷新页面再试一次</button>
+      </div>
+    </div>
+
+    <!-- 注销账号确认 -->
+    <div class="modal-overlay" id="deleteAccountModal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
+        <div class="modal-logo">🗑️</div>
+        <h2 id="deleteAccountTitle">注销账号</h2>
+        <p class="modal-desc">
+          注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>
+          你以前发过的聊天记录会保留在聊天室里。
+        </p>
+        <form id="deleteAccountForm" novalidate>
+          <label class="field-label" for="deleteAccountPassword">输入当前密码确认</label>
+          <input id="deleteAccountPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入你的密码" aria-label="当前密码">
+          <p class="form-error" id="deleteAccountError" hidden></p>
+          <button type="submit" class="primary-btn danger-primary" id="deleteAccountSubmit">确认注销账号</button>
+        </form>
+        <button type="button" class="link-btn" id="deleteAccountCancelBtn">先不注销了</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden role="status"></div>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>
