@@ -40,9 +40,9 @@ const MAX_PASSWORD_LENGTH = 64;
 
 // ---------- VIP 会员与 53 币 ----------
 const VIP_TIERS = Object.freeze({
-  white: { id: 'white', name: '白钻', rank: 1, dailyCoins: 20 },
-  gold: { id: 'gold', name: '金钻', rank: 2, dailyCoins: 50 },
-  red: { id: 'red', name: '红钻', rank: 3, dailyCoins: 200 },
+  white: { id: 'white', name: '白钻', rank: 1, dailyCoins: 20, unlockCost: 500 },
+  gold: { id: 'gold', name: '金钻', rank: 2, dailyCoins: 50, unlockCost: 2000 },
+  red: { id: 'red', name: '红钻', rank: 3, dailyCoins: 200, unlockCost: 10000 },
 });
 const VIP_INITIAL_COINS = 100;            // 每位同学初始 100 53 币
 const VIP_DAY_OFFSET_MS = 8 * 60 * 60 * 1000; // 每天按北京时间 0 点刷新
@@ -138,9 +138,28 @@ db.exec(`
     tier_since INTEGER,
     updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS vip_applications (
+    id TEXT PRIMARY KEY,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    tier TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    cost INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    reviewed_at INTEGER,
+    reviewer TEXT NOT NULL DEFAULT ''
+  );
   CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(time);
   CREATE INDEX IF NOT EXISTS idx_private_messages_time ON private_messages(time);
 `);
+try {
+  const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
+  if (!vipApplicationColumns.some((column) => column.name === 'cost')) {
+    db.exec('ALTER TABLE vip_applications ADD COLUMN cost INTEGER NOT NULL DEFAULT 0');
+  }
+} catch (error) {
+  console.warn('补充 VIP 申请费用字段失败：', error.message);
+}
 
 function getSetting(key) {
   try {
@@ -579,6 +598,84 @@ function setVipTier(key, rawTier) {
   claimVipDaily(key);
   persistVipWallet(key);
   return buildVipProfile(key);
+}
+
+function listPendingVipApplications() {
+  try {
+    return db.prepare(
+      `SELECT id, name_key, name, tier, status, cost, created_at, reviewed_at, reviewer
+       FROM vip_applications
+       WHERE status = 'pending'
+       ORDER BY created_at ASC`,
+    ).all();
+  } catch (error) {
+    console.warn('读取 VIP 申请失败：', error.message);
+    return [];
+  }
+}
+
+function submitVipApplication(key, name, rawTier) {
+  const tier = normalizeVipTier(rawTier);
+  if (!tier) return null;
+  const wallet = ensureVipWallet(key);
+  const cost = VIP_TIERS[tier].unlockCost;
+  if (wallet.coins < cost) {
+    return { insufficient: true, cost, coins: wallet.coins, tier };
+  }
+  const existing = db.prepare(
+    `SELECT id FROM vip_applications
+     WHERE name_key = ? AND tier = ? AND status = 'pending'
+     LIMIT 1`,
+  ).get(key, tier);
+  if (existing) return { id: existing.id, tier, status: 'pending', duplicate: true };
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO vip_applications
+       (id, name_key, name, tier, status, cost, created_at, reviewed_at, reviewer)
+     VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, '')`,
+  ).run(id, key, name, tier, cost, Date.now());
+  return { id, tier, cost, status: 'pending', duplicate: false };
+}
+
+function reviewVipApplication(id, approved) {
+  const row = db.prepare(
+    `SELECT id, name_key, name, tier, status, cost FROM vip_applications WHERE id = ?`,
+  ).get(String(id || ''));
+  if (!row || row.status !== 'pending') return null;
+  if (approved) {
+    const wallet = ensureVipWallet(row.name_key);
+    const cost = Number(row.cost) || VIP_TIERS[row.tier]?.unlockCost || 0;
+    if (wallet.coins < cost) {
+      db.prepare(
+        `UPDATE vip_applications
+         SET status = 'rejected', reviewed_at = ?, reviewer = 'Benjamin'
+         WHERE id = ?`,
+      ).run(Date.now(), row.id);
+      broadcast('vipApplicationStatus', {
+        id: row.id,
+        name: row.name,
+        tier: row.tier,
+        status: 'rejected',
+      });
+      return { ...row, insufficient: true };
+    }
+    wallet.coins = Math.max(0, wallet.coins - cost);
+    persistVipWallet(row.name_key);
+    setVipTier(row.name_key, row.tier);
+  }
+  db.prepare(
+    `UPDATE vip_applications
+     SET status = ?, reviewed_at = ?, reviewer = 'Benjamin'
+     WHERE id = ?`,
+  ).run(approved ? 'approved' : 'rejected', Date.now(), row.id);
+  if (approved) notifyVipChanged(row.name_key);
+  broadcast('vipApplicationStatus', {
+    id: row.id,
+    name: row.name,
+    tier: row.tier,
+    status: approved ? 'approved' : 'rejected',
+  });
+  return row;
 }
 
 function notifyVipChanged(key) {
@@ -1234,6 +1331,14 @@ function buildAdminState() {
     banned: [...banned.entries()].map(([uid, info]) => ({ uid, ...info })),
     messages: history.slice(-200),
     messageCount: history.length,
+    vipApplications: listPendingVipApplications().map((item) => ({
+      id: item.id,
+      name: item.name,
+      tier: item.tier,
+      tierName: VIP_TIERS[item.tier]?.name || item.tier,
+      cost: Number(item.cost) || VIP_TIERS[item.tier]?.unlockCost || 0,
+      createdAt: item.created_at,
+    })),
     limits: {
       maxHistory: MAX_HISTORY,
       maxTextLength: MAX_TEXT_LENGTH,
@@ -1259,6 +1364,24 @@ async function handleAdminAction(body, res) {
   };
 
   switch (action) {
+    case 'approveVip':
+    case 'rejectVip': {
+      const id = String(body.id || '');
+      if (!id) {
+        sendJson(res, 400, { error: '缺少 VIP 申请标识' });
+        return;
+      }
+      const reviewed = reviewVipApplication(id, action === 'approveVip');
+      if (!reviewed) {
+        sendJson(res, 404, { error: 'VIP 申请不存在或已处理' });
+        return;
+      }
+      if (reviewed.insufficient) {
+        sendJson(res, 409, { error: '申请者的 53 币不足，申请已拒绝，不会扣币', state: buildAdminState() });
+        return;
+      }
+      break;
+    }
     case 'mute': {
       if (banned.has(uid)) {
         sendJson(res, 400, { error: '该同学已被封禁' });
@@ -1424,7 +1547,7 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // 2.10) 申请 / 升级 VIP：所有申请由系统自动同意并立即生效
+  // 2.10) 申请 / 升级 VIP：申请进入后台审核，只有管理员批准后才生效
   if (req.method === 'POST' && pathname === '/api/vip/apply') {
     const session = getSessionFromRequest(req);
     if (!session) {
@@ -1449,18 +1572,34 @@ async function handleRequest(req, res) {
       sendJson(res, 400, { error: '请选择白钻、金钻或红钻' });
       return;
     }
-    const vip = setVipTier(key, tier);
-    if (!vip) {
-      sendJson(res, 500, { error: 'VIP 申请没有成功，请稍后再试' });
+    const application = submitVipApplication(key, user.name, tier);
+    if (application && application.insufficient) {
+      sendJson(res, 400, {
+        error: `53 币不足：解锁${VIP_TIERS[tier].name}需要 ${application.cost} 53 币，你当前还有 ${application.coins} 53 币`,
+        cost: application.cost,
+        coins: application.coins,
+      });
       return;
     }
-    notifyVipChanged(key);
+    if (!application) {
+      sendJson(res, 500, { error: 'VIP 申请没有提交成功，请稍后再试' });
+      return;
+    }
+    broadcast('vipApplicationPending', {
+      name: user.name,
+      tier,
+      id: application.id,
+    });
     sendJson(res, 200, {
       ok: true,
-      autoApproved: true,
+      pending: true,
+      duplicate: application.duplicate,
+      autoApproved: false,
       name: user.name,
-      vip,
-      message: `VIP 申请已自动通过：你已成为${vip.tierName}`,
+      vip: buildVipProfile(key),
+      message: application.duplicate
+        ? '这项 VIP 申请正在后台等待审核'
+        : 'VIP 申请已发送到后台，等待管理员批准',
     });
     return;
   }
@@ -1605,6 +1744,11 @@ async function handleRequest(req, res) {
       sendJson(res, 409, { error: '这个英文名已经注册过了，请直接 Log in' });
       return;
     }
+    const role = String(body.role || 'user').toLowerCase();
+    if (role === 'admin' && key !== 'benjamin') {
+      sendJson(res, 403, { error: '只有 Benjamin 可以使用管理员身份' });
+      return;
+    }
 
     const salt = randomBytes(16).toString('hex');
     const hash = hashStudentPassword(password, salt);
@@ -1614,13 +1758,22 @@ async function handleRequest(req, res) {
     const vip = buildVipProfile(key, { claim: true });
 
     const token = await createSession(canonical);
+    const adminCookies = [];
+    if (role === 'admin' && key === 'benjamin') {
+      const adminToken = randomBytes(24).toString('hex');
+      adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
+      adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
+    }
     res.writeHead(201, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-      'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+      'Set-Cookie': [
+        sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+        ...adminCookies,
+      ],
     });
-    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '', vip }));
+    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '', vip, admin: role === 'admin' && key === 'benjamin' }));
     return;
   }
 
@@ -1647,19 +1800,32 @@ async function handleRequest(req, res) {
       sendJson(res, 401, { error: '英文名或密码不正确，请检查后再试一次' });
       return;
     }
-
+    const role = String(body.role || 'user').toLowerCase();
+    if (role === 'admin' && normalizeNameKey(canonical) !== 'benjamin') {
+      sendJson(res, 403, { error: '只有 Benjamin 可以使用管理员身份' });
+      return;
+    }
     studentLoginFailures.delete(getClientIp(req));
     const token = await createSession(user.name);
     const key = normalizeNameKey(user.name);
     ensureVipWallet(key);
     const vip = buildVipProfile(key, { claim: true });
+    const adminCookies = [];
+    if (role === 'admin' && key === 'benjamin') {
+      const adminToken = randomBytes(24).toString('hex');
+      adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
+      adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
+    }
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-      'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+      'Set-Cookie': [
+        sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
+        ...adminCookies,
+      ],
     });
-    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user), vip }));
+    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user), vip, admin: role === 'admin' && key === 'benjamin' }));
     return;
   }
 
@@ -2027,18 +2193,35 @@ async function handleRequest(req, res) {
       return;
     }
     attempt.count += 1;
-    if (!passwordMatches(body.password)) {
+    const benjaminName = typeof body.name === 'string'
+      ? String(body.name).trim()
+      : '';
+    const benjaminKey = normalizeNameKey(benjaminName);
+    const benjaminUser = benjaminKey === 'benjamin' ? users.benjamin : null;
+    const benjaminLogin = benjaminKey === 'benjamin'
+      && benjaminUser
+      && typeof body.password === 'string'
+      && verifyStudentPassword(body.password, benjaminUser);
+    if (!passwordMatches(body.password) && !benjaminLogin) {
       sendJson(res, 401, { error: '密码不对，再试一次' });
       return;
     }
     loginAttempts.delete(ip);
     const token = randomBytes(24).toString('hex');
     adminTokens.set(token, now + ADMIN_TOKEN_TTL_MS);
+    let userCookie = '';
+    if (benjaminLogin) {
+      const sessionToken = await createSession(benjaminUser.name);
+      userCookie = sessionCookie(req, sessionToken, Math.floor(SESSION_TTL_MS / 1000));
+    }
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-      'Set-Cookie': adminCookie(req, token, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)),
+      'Set-Cookie': [
+        adminCookie(req, token, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)),
+        ...(userCookie ? [userCookie] : []),
+      ],
     });
     res.end(JSON.stringify({ ok: true }));
     return;

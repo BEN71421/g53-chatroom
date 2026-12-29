@@ -23,6 +23,7 @@
       </div>
       <div class="top-actions">
         <span class="updated" id="updatedAt">—</span>
+        <button class="ghost-btn" id="openUserModeBtn" type="button" hidden>进入用户模式</button>
         <button class="ghost-btn" id="refreshBtn" type="button">刷新</button>
         <button class="ghost-btn danger" id="logoutBtn" type="button" hidden>退出登录</button>
       </div>
@@ -40,6 +41,7 @@
           <a class="file-warning-link" href="http://localhost:3000/admin">服务器已经启动的话，点这里打开后台 →</a>
         </div>
         <form id="loginForm" novalidate>
+          <input id="nameInput" type="text" autocomplete="username" placeholder="Benjamin 的英文名（可选）" aria-label="管理员英文名">
           <input id="passwordInput" type="password" autocomplete="current-password" placeholder="管理员密码" aria-label="管理员密码">
           <p class="form-error" id="loginError" hidden></p>
           <button class="primary-btn" type="submit" id="loginBtn">登录后台 →</button>
@@ -95,6 +97,17 @@
           <ul class="name-list" id="bannedList"></ul>
         </section>
       </div>
+
+      <section class="panel" id="vipApplicationsPanel">
+        <div class="panel-head">
+          <div>
+            <h2>VIP 申请审核</h2>
+            <p>申请者提交对应 53 币；批准后扣除费用并立即解锁等级。</p>
+          </div>
+          <button class="ghost-btn" id="reloadVipBtn" type="button">刷新申请</button>
+        </div>
+        <ul class="vip-admin-list" id="vipApplicationsList"></ul>
+      </section>
 
       <section class="panel">
         <div class="panel-head">

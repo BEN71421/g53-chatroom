@@ -249,6 +249,7 @@ button {
   color: #7a4c04;
 }
 
+#nameInput,
 #passwordInput {
   width: 100%;
   padding: 13px 16px;
@@ -262,6 +263,11 @@ button {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
+#nameInput {
+  margin-bottom: 9px;
+}
+
+#nameInput:focus,
 #passwordInput:focus {
   border-color: var(--accent);
   background: #fff;
@@ -601,6 +607,46 @@ button {
   color: var(--muted);
 }
 
+.vip-admin-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.vip-admin-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(57, 119, 183, 0.10);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fafcff, #f8f5ff);
+}
+
+.vip-admin-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vip-admin-name {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.vip-admin-detail {
+  font-size: 12px;
+  color: #8a6416;
+  font-weight: 700;
+}
+
+.vip-admin-empty,
 .name-empty,
 .empty-note {
   padding: 8px 2px;

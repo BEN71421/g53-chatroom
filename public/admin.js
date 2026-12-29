@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   loginView: $('loginView'),
   loginForm: $('loginForm'),
+  nameInput: $('nameInput'),
   passwordInput: $('passwordInput'),
   loginError: $('loginError'),
   loginBtn: $('loginBtn'),
@@ -12,6 +13,9 @@ const els = {
   dashboard: $('dashboard'),
   logoutBtn: $('logoutBtn'),
   refreshBtn: $('refreshBtn'),
+  openUserModeBtn: $('openUserModeBtn'),
+  reloadVipBtn: $('reloadVipBtn'),
+  vipApplicationsList: $('vipApplicationsList'),
   reloadOnlineBtn: $('reloadOnlineBtn'),
   updatedAt: $('updatedAt'),
   statOnline: $('statOnline'),
@@ -33,6 +37,8 @@ let toastTimer = null;
 let loading = false;
 
 const CONFIRM_TEXTS = {
+  approveVip: (name) => `确定批准「${name}」的 VIP 申请并扣除解锁费用吗？`,
+  rejectVip: (name) => `确定拒绝「${name}」的 VIP 申请吗？不会扣币。`,
   mute: (name) => `确定要禁言「${name}」吗？禁言后 TA 将不能发言。`,
   unmute: (name) => `确定要解除「${name}」的禁言吗？`,
   kick: (name) => `确定把「${name}」请出聊天室吗？TA 需要等 1 分钟并刷新页面才能再进来。`,
@@ -97,6 +103,7 @@ function showLogin() {
   els.dashboard.hidden = true;
   els.loginView.hidden = false;
   els.logoutBtn.hidden = true;
+  els.openUserModeBtn.hidden = true;
   els.passwordInput.value = '';
   els.loginError.hidden = true;
   stopPolling();
@@ -107,6 +114,7 @@ function showDashboard() {
   els.loginView.hidden = true;
   els.dashboard.hidden = false;
   els.logoutBtn.hidden = false;
+  els.openUserModeBtn.hidden = false;
   startPolling();
 }
 
@@ -161,6 +169,40 @@ function render() {
   renderMuted();
   renderBanned();
   renderMessages();
+  renderVipApplications();
+}
+
+function renderVipApplications() {
+  els.vipApplicationsList.innerHTML = '';
+  const applications = state.vipApplications || [];
+  if (!applications.length) {
+    const li = el('li', 'vip-admin-empty', '目前没有待审核的 VIP 申请');
+    els.vipApplicationsList.appendChild(li);
+    return;
+  }
+  for (const application of applications) {
+    const li = el('li', 'vip-admin-item');
+    const copy = el('div', 'vip-admin-copy');
+    copy.append(
+      el('strong', 'vip-admin-name', application.name),
+      el('span', 'vip-admin-detail', `${application.tierName} · 提交 ${application.cost} 53 币`),
+      el('span', 'muted-text', `申请于 ${formatTime(application.createdAt)}`),
+    );
+    const actions = el('div', 'row-actions');
+    const approve = el('button', 'mini-btn', '批准');
+    approve.type = 'button';
+    approve.dataset.action = 'approveVip';
+    approve.dataset.id = application.id;
+    approve.dataset.name = application.name;
+    const reject = el('button', 'mini-btn danger', '拒绝');
+    reject.type = 'button';
+    reject.dataset.action = 'rejectVip';
+    reject.dataset.id = application.id;
+    reject.dataset.name = application.name;
+    actions.append(approve, reject);
+    li.append(copy, actions);
+    els.vipApplicationsList.appendChild(li);
+  }
 }
 
 function renderOnline() {
@@ -319,6 +361,7 @@ function handleDelegatedClick(event) {
 function bindEvents() {
   els.loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const name = els.nameInput.value.replace(/\s+/g, ' ').trim();
     const password = els.passwordInput.value;
     if (!password) {
       els.loginError.textContent = '请输入管理员密码';
@@ -328,7 +371,7 @@ function bindEvents() {
     els.loginBtn.disabled = true;
     els.loginError.hidden = true;
     try {
-      await api('/api/admin/login', { method: 'POST', body: { password } });
+      await api('/api/admin/login', { method: 'POST', body: { name, password } });
       els.passwordInput.value = '';
       await loadState(true);
     } catch (error) {
@@ -352,6 +395,10 @@ function bindEvents() {
   });
 
   els.refreshBtn.addEventListener('click', () => loadState(true));
+  els.openUserModeBtn.addEventListener('click', () => {
+    window.location.href = '/';
+  });
+  els.reloadVipBtn.addEventListener('click', () => loadState(true));
   els.reloadOnlineBtn.addEventListener('click', () => loadState(true));
   els.clearBtn.addEventListener('click', () => doAction('clearMessages'));
   els.searchInput.addEventListener('input', renderMessages);
@@ -360,6 +407,7 @@ function bindEvents() {
   els.mutedList.addEventListener('click', handleDelegatedClick);
   els.bannedList.addEventListener('click', handleDelegatedClick);
   els.adminMessages.addEventListener('click', handleDelegatedClick);
+  els.vipApplicationsList.addEventListener('click', handleDelegatedClick);
 }
 
 function init() {

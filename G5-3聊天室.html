@@ -1530,6 +1530,45 @@ button {
   color: var(--accent-strong);
 }
 
+.auth-role-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.auth-role-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  border: 1px solid #e4dff7;
+  border-radius: 13px;
+  background: #faf9ff;
+  color: #756d91;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.auth-role-btn.current {
+  border-color: rgba(57, 119, 183, 0.55);
+  background: linear-gradient(135deg, #edf5fb, #f3efff);
+  color: #3977b7;
+  box-shadow: 0 7px 16px rgba(57, 119, 183, 0.10);
+}
+
+.auth-role-note {
+  min-height: 18px;
+  margin: 2px 0 8px;
+  color: #958eaa;
+  font-size: 10.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .auth-hint {
   margin-top: 18px;
   font-size: 11.5px;
@@ -4032,26 +4071,26 @@ html[data-reduce-motion="true"] *::after {
             <button class="landing-tier landing-tier-white" type="button" data-landing-tier="white">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>白钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +20 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +20 53 币 · 解锁 500</span>
               <span class="landing-tier-perks" data-landing-tier-perks>专属头像框 · 专属名称</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
             <button class="landing-tier landing-tier-gold" type="button" data-landing-tier="gold">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>金钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +50 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +50 53 币 · 解锁 2000</span>
               <span class="landing-tier-perks" data-landing-tier-perks>白钻全部权益 · 专属文字颜色</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
             <button class="landing-tier landing-tier-red" type="button" data-landing-tier="red">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>红钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +200 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +200 53 币 · 解锁 10000</span>
               <span class="landing-tier-perks" data-landing-tier-perks>金钻全部权益 · 更豪华装扮</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
           </div>
-          <p class="landing-vip-auto" data-i18n="所有 VIP 申请自动通过，立即生效。每日 0:00（北京时间）发放。">所有 VIP 申请自动通过，立即生效。每日 0:00（北京时间）发放。</p>
+          <p class="landing-vip-auto" data-i18n="VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。">VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。</p>
         </aside>
       </div>
     </section>
@@ -4063,6 +4102,17 @@ html[data-reduce-motion="true"] *::after {
         <div class="auth-logo">🔐</div>
         <h2 id="authTitle">Sign up</h2>
         <p class="auth-sub" id="authSub">用你的真实英文名创建一个账号</p>
+        <div class="auth-role-choice" id="authRoleChoice" role="group" aria-label="选择登录身份">
+          <button class="auth-role-btn current" id="authRoleUser" type="button" data-auth-role="user" aria-pressed="true">
+            <span aria-hidden="true">👤</span>
+            <span>普通用户</span>
+          </button>
+          <button class="auth-role-btn" id="authRoleAdmin" type="button" data-auth-role="admin" aria-pressed="false">
+            <span aria-hidden="true">🛡️</span>
+            <span>管理员</span>
+          </button>
+        </div>
+        <p class="auth-role-note" id="authRoleNote">只有 Benjamin 可以选择管理员身份</p>
 
         <form id="signupForm" novalidate hidden>
           <label class="field-label" for="signupName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
@@ -4349,7 +4399,7 @@ html[data-reduce-motion="true"] *::after {
             <div class="vip-guest" id="vipGuest">
               <div class="vip-guest-icon" aria-hidden="true">🔒</div>
               <h3 data-i18n="登录后查看你的 53 币余额和 VIP 等级">登录后查看你的 53 币余额和 VIP 等级</h3>
-              <p data-i18n="每位同学初始获得 100 53 币；所有 VIP 申请自动通过。">每位同学初始获得 100 53 币；所有 VIP 申请自动通过。</p>
+              <p data-i18n="每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。">每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。</p>
               <div class="vip-guest-actions">
                 <button class="primary-btn" id="vipGuestLoginBtn" type="button">Log in</button>
                 <button class="secondary-btn" id="vipGuestSignupBtn" type="button">Sign up</button>
@@ -4398,7 +4448,7 @@ html[data-reduce-motion="true"] *::after {
                   <span class="vip-option-action" data-vip-action>…</span>
                 </button>
               </div>
-              <p class="vip-auto-note" data-i18n="申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。">申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。</p>
+              <p class="vip-auto-note" data-i18n="提交解锁费用后发送到后台，管理员批准才会生效。">提交解锁费用后发送到后台，管理员批准才会生效。</p>
             </div>
           </section>
         </div>
@@ -4840,6 +4890,10 @@ window.G53_EN = Object.freeze({
   '金钻权益 · 豪华装扮': 'Gold Diamond perks · Deluxe styling',
   '每位同学初始获得 100 53 币；所有 VIP 申请自动通过。':
     'Everyone starts with 100 53 Coins. All VIP applications are approved automatically.',
+  '每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。':
+    'Everyone starts with 100 53 Coins. VIP applications require the unlock cost and administrator approval.',
+  'VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。':
+    'VIP applications require the matching 53 Coins and administrator approval; rewards are granted at 00:00 (Beijing time).',
   '53 币余额': '53 Coin balance',
   '53 币': '53 Coins',
   '我的 53 币': 'My 53 Coins',
@@ -4853,6 +4907,15 @@ window.G53_EN = Object.freeze({
   '当前：{tier} · {coins} 53 币': 'Current: {tier} · {coins} 53 Coins',
   '当前：未开通 VIP · {coins} 53 币': 'Current: No VIP · {coins} 53 Coins',
   '每日 +{n} 53 币': '+{n} 53 Coins per day',
+  '每日 +{n} 53 币 · 解锁 {cost}': '+{n} 53 Coins per day · unlock cost {cost}',
+  'VIP 申请已发送到后台，等待管理员批准：{tier}':
+    'VIP application sent to admin for approval: {tier}',
+  'VIP 申请已发送到后台，等待管理员批准':
+    'VIP application sent to admin for approval',
+  '管理员身份仅 Benjamin 可用，登录后可直接进入后台':
+    'Admin identity is available only to Benjamin; opening the admin dashboard after login',
+  '普通用户身份可登录聊天室和查看个人 VIP':
+    'User identity opens the chatroom and personal VIP view',
   '每日可领取 {n} 53 币': 'Daily reward: {n} 53 Coins',
   '开通 VIP 后每天可领取 53 币': 'Become a VIP to collect 53 Coins every day',
   '距离下一次发放还有 {time}': 'Next reward in {time}',
@@ -4861,9 +4924,8 @@ window.G53_EN = Object.freeze({
   '升级': 'Upgrade',
   '申请中…': 'Applying…',
   '当前等级': 'Current tier',
-  '申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。':
-    'Applications are approved automatically and take effect immediately. Rewards are granted daily at 00:00 (Beijing time).',
-  'VIP 申请已自动通过：{tier}': 'VIP application auto-approved: {tier}',
+  '提交解锁费用后发送到后台，管理员批准才会生效。':
+    'Submit the unlock cost to send the application to the admin. It takes effect only after approval.',
   'VIP 申请失败，请稍后再试': "VIP application failed. Please try again later.",
   '请先登录后再申请 VIP': 'Please log in before applying for VIP',
   '请选择白钻、金钻或红钻': 'Please choose White, Gold or Red Diamond.',
@@ -4920,6 +4982,10 @@ const els = {
   authBackBtn: $('authBackBtn'),
   authTitle: $('authTitle'),
   authSub: $('authSub'),
+  authRoleChoice: $('authRoleChoice'),
+  authRoleUser: $('authRoleUser'),
+  authRoleAdmin: $('authRoleAdmin'),
+  authRoleNote: $('authRoleNote'),
   signupForm: $('signupForm'),
   signupName: $('signupName'),
   signupPassword: $('signupPassword'),
@@ -5022,9 +5088,9 @@ const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'ima
 
 // VIP 等级（服务端会做最终校验，这里用于界面展示和临时样式）
 const VIP_TIERS = Object.freeze({
-  white: { id: 'white', name: '白钻', dailyCoins: 20 },
-  gold: { id: 'gold', name: '金钻', dailyCoins: 50 },
-  red: { id: 'red', name: '红钻', dailyCoins: 200 },
+  white: { id: 'white', name: '白钻', dailyCoins: 20, unlockCost: 500 },
+  gold: { id: 'gold', name: '金钻', dailyCoins: 50, unlockCost: 2000 },
+  red: { id: 'red', name: '红钻', dailyCoins: 200, unlockCost: 10000 },
 });
 const VIP_TIER_ORDER = ['white', 'gold', 'red'];
 const VIP_LANDING_PERKS = Object.freeze({
@@ -5106,6 +5172,7 @@ let avatarRequestSeq = 0;
 let settings = loadSettings();
 let connectionPhase = 'connecting';
 let authMode = 'signup';
+let authRole = 'user';
 let settingsReturnFocus = null;
 let appliedLanguage = null;
 
@@ -5284,6 +5351,23 @@ function updateAuthHeading() {
   els.authSub.textContent = t(
     authMode === 'signup' ? '用你的真实英文名创建一个账号' : '用你的英文名和密码登录',
   );
+}
+
+function setAuthRole(role) {
+  authRole = role === 'admin' ? 'admin' : 'user';
+  if (els.authRoleUser) {
+    els.authRoleUser.classList.toggle('current', authRole === 'user');
+    els.authRoleUser.setAttribute('aria-pressed', String(authRole === 'user'));
+  }
+  if (els.authRoleAdmin) {
+    els.authRoleAdmin.classList.toggle('current', authRole === 'admin');
+    els.authRoleAdmin.setAttribute('aria-pressed', String(authRole === 'admin'));
+  }
+  if (els.authRoleNote) {
+    els.authRoleNote.textContent = authRole === 'admin'
+      ? t('管理员身份仅 Benjamin 可用，登录后可直接进入后台')
+      : t('普通用户身份可登录聊天室和查看个人 VIP');
+  }
 }
 
 function updateSettingsTriggers() {
@@ -5651,7 +5735,7 @@ function renderLandingVipSummary() {
     const perksEl = button.querySelector('[data-landing-tier-perks]');
     const actionEl = button.querySelector('[data-landing-tier-action]');
     if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
     if (perksEl) perksEl.textContent = t(VIP_LANDING_PERKS[optionTier]);
     const current = loggedIn && myVip.tier === optionTier;
     button.classList.toggle('current', current);
@@ -5714,7 +5798,7 @@ function renderVipModal() {
       const dailyEl = button.querySelector('[data-vip-option-daily]');
       const actionEl = button.querySelector('[data-vip-action]');
       if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
       const current = tier === optionTier;
       button.classList.toggle('current', current);
       button.disabled = current || vipBusy;
@@ -5792,7 +5876,9 @@ async function applyVipTier(tier) {
     if (!response.ok) throw new Error(localizeMessage(data.error || t('VIP 申请失败，请稍后再试')));
     if (data.vip) setMyVip(data.vip);
     const appliedTier = data.vip && data.vip.tier ? data.vip.tier : tier;
-    toast(t('VIP 申请已自动通过：{tier}', { tier: tierDisplayName(appliedTier) }));
+    toast(data.pending
+      ? t('VIP 申请已发送到后台，等待管理员批准：{tier}', { tier: tierDisplayName(appliedTier) })
+      : t('VIP 申请已发送到后台，等待管理员批准'));
   } catch (error) {
     toast(localizeMessage(error.message || t('VIP 申请失败，请稍后再试')));
   } finally {
@@ -7298,6 +7384,7 @@ function showLanding() {
 function showAuth(mode) {
   const isSignup = mode === 'signup';
   authMode = isSignup ? 'signup' : 'login';
+  setAuthRole('user');
   els.app.hidden = true;
   els.landingView.hidden = true;
   els.authView.hidden = false;
@@ -7543,7 +7630,7 @@ async function handleSignupSubmit(event) {
   }
   const data = await submitAuth(
     '/api/auth/signup',
-    { name, password, confirmPassword },
+    { name, password, confirmPassword, role: authRole },
     els.signupError,
     els.signupSubmit,
   );
@@ -7551,6 +7638,10 @@ async function handleSignupSubmit(event) {
   els.signupName.value = '';
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
+  if (data.admin) {
+    window.location.href = '/admin';
+    return;
+  }
   showLandingWithAccount(data);
   toast(t('注册成功，欢迎你，{name}！', { name: data.name || name }));
 }
@@ -7567,12 +7658,16 @@ async function handleLoginSubmit(event) {
   }
   const data = await submitAuth(
     '/api/auth/login',
-    { name, password },
+    { name, password, role: authRole },
     els.loginError,
     els.loginSubmit,
   );
   if (!data) return;
   els.loginPassword.value = '';
+  if (data.admin) {
+    window.location.href = '/admin';
+    return;
+  }
   showLandingWithAccount(data);
   toast(t('欢迎回来，{name}！', { name: data.name || name }));
 }
@@ -7649,6 +7744,10 @@ function bindEvents() {
 
   els.showSignupBtn.addEventListener('click', () => showAuth('signup'));
   els.showLoginBtn.addEventListener('click', () => showAuth('login'));
+  els.authRoleChoice?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-auth-role]');
+    if (button) setAuthRole(button.dataset.authRole);
+  });
   els.authBackBtn.addEventListener('click', showLanding);
   els.toLoginBtn.addEventListener('click', () => showAuth('login'));
   els.toSignupBtn.addEventListener('click', () => showAuth('signup'));

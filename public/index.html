@@ -95,26 +95,26 @@
             <button class="landing-tier landing-tier-white" type="button" data-landing-tier="white">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>白钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +20 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +20 53 币 · 解锁 500</span>
               <span class="landing-tier-perks" data-landing-tier-perks>专属头像框 · 专属名称</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
             <button class="landing-tier landing-tier-gold" type="button" data-landing-tier="gold">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>金钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +50 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +50 53 币 · 解锁 2000</span>
               <span class="landing-tier-perks" data-landing-tier-perks>白钻全部权益 · 专属文字颜色</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
             <button class="landing-tier landing-tier-red" type="button" data-landing-tier="red">
               <span class="landing-tier-gem" aria-hidden="true">💎</span>
               <span class="landing-tier-name" data-landing-tier-name>红钻</span>
-              <span class="landing-tier-daily" data-landing-tier-daily>每日 +200 53 币</span>
+              <span class="landing-tier-daily" data-landing-tier-daily>每日 +200 53 币 · 解锁 10000</span>
               <span class="landing-tier-perks" data-landing-tier-perks>金钻全部权益 · 更豪华装扮</span>
               <span class="landing-tier-action" data-landing-tier-action>登录后开通</span>
             </button>
           </div>
-          <p class="landing-vip-auto" data-i18n="所有 VIP 申请自动通过，立即生效。每日 0:00（北京时间）发放。">所有 VIP 申请自动通过，立即生效。每日 0:00（北京时间）发放。</p>
+          <p class="landing-vip-auto" data-i18n="VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。">VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。</p>
         </aside>
       </div>
     </section>
@@ -126,6 +126,17 @@
         <div class="auth-logo">🔐</div>
         <h2 id="authTitle">Sign up</h2>
         <p class="auth-sub" id="authSub">用你的真实英文名创建一个账号</p>
+        <div class="auth-role-choice" id="authRoleChoice" role="group" aria-label="选择登录身份">
+          <button class="auth-role-btn current" id="authRoleUser" type="button" data-auth-role="user" aria-pressed="true">
+            <span aria-hidden="true">👤</span>
+            <span>普通用户</span>
+          </button>
+          <button class="auth-role-btn" id="authRoleAdmin" type="button" data-auth-role="admin" aria-pressed="false">
+            <span aria-hidden="true">🛡️</span>
+            <span>管理员</span>
+          </button>
+        </div>
+        <p class="auth-role-note" id="authRoleNote">只有 Benjamin 可以选择管理员身份</p>
 
         <form id="signupForm" novalidate hidden>
           <label class="field-label" for="signupName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
@@ -412,7 +423,7 @@
             <div class="vip-guest" id="vipGuest">
               <div class="vip-guest-icon" aria-hidden="true">🔒</div>
               <h3 data-i18n="登录后查看你的 53 币余额和 VIP 等级">登录后查看你的 53 币余额和 VIP 等级</h3>
-              <p data-i18n="每位同学初始获得 100 53 币；所有 VIP 申请自动通过。">每位同学初始获得 100 53 币；所有 VIP 申请自动通过。</p>
+              <p data-i18n="每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。">每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。</p>
               <div class="vip-guest-actions">
                 <button class="primary-btn" id="vipGuestLoginBtn" type="button">Log in</button>
                 <button class="secondary-btn" id="vipGuestSignupBtn" type="button">Sign up</button>
@@ -461,7 +472,7 @@
                   <span class="vip-option-action" data-vip-action>…</span>
                 </button>
               </div>
-              <p class="vip-auto-note" data-i18n="申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。">申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。</p>
+              <p class="vip-auto-note" data-i18n="提交解锁费用后发送到后台，管理员批准才会生效。">提交解锁费用后发送到后台，管理员批准才会生效。</p>
             </div>
           </section>
         </div>

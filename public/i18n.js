@@ -298,6 +298,10 @@ window.G53_EN = Object.freeze({
   '金钻权益 · 豪华装扮': 'Gold Diamond perks · Deluxe styling',
   '每位同学初始获得 100 53 币；所有 VIP 申请自动通过。':
     'Everyone starts with 100 53 Coins. All VIP applications are approved automatically.',
+  '每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。':
+    'Everyone starts with 100 53 Coins. VIP applications require the unlock cost and administrator approval.',
+  'VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。':
+    'VIP applications require the matching 53 Coins and administrator approval; rewards are granted at 00:00 (Beijing time).',
   '53 币余额': '53 Coin balance',
   '53 币': '53 Coins',
   '我的 53 币': 'My 53 Coins',
@@ -311,6 +315,15 @@ window.G53_EN = Object.freeze({
   '当前：{tier} · {coins} 53 币': 'Current: {tier} · {coins} 53 Coins',
   '当前：未开通 VIP · {coins} 53 币': 'Current: No VIP · {coins} 53 Coins',
   '每日 +{n} 53 币': '+{n} 53 Coins per day',
+  '每日 +{n} 53 币 · 解锁 {cost}': '+{n} 53 Coins per day · unlock cost {cost}',
+  'VIP 申请已发送到后台，等待管理员批准：{tier}':
+    'VIP application sent to admin for approval: {tier}',
+  'VIP 申请已发送到后台，等待管理员批准':
+    'VIP application sent to admin for approval',
+  '管理员身份仅 Benjamin 可用，登录后可直接进入后台':
+    'Admin identity is available only to Benjamin; opening the admin dashboard after login',
+  '普通用户身份可登录聊天室和查看个人 VIP':
+    'User identity opens the chatroom and personal VIP view',
   '每日可领取 {n} 53 币': 'Daily reward: {n} 53 Coins',
   '开通 VIP 后每天可领取 53 币': 'Become a VIP to collect 53 Coins every day',
   '距离下一次发放还有 {time}': 'Next reward in {time}',
@@ -319,9 +332,8 @@ window.G53_EN = Object.freeze({
   '升级': 'Upgrade',
   '申请中…': 'Applying…',
   '当前等级': 'Current tier',
-  '申请后自动通过，立即生效。每日 0:00（北京时间）自动发放。':
-    'Applications are approved automatically and take effect immediately. Rewards are granted daily at 00:00 (Beijing time).',
-  'VIP 申请已自动通过：{tier}': 'VIP application auto-approved: {tier}',
+  '提交解锁费用后发送到后台，管理员批准才会生效。':
+    'Submit the unlock cost to send the application to the admin. It takes effect only after approval.',
   'VIP 申请失败，请稍后再试': "VIP application failed. Please try again later.",
   '请先登录后再申请 VIP': 'Please log in before applying for VIP',
   '请选择白钻、金钻或红钻': 'Please choose White, Gold or Red Diamond.',

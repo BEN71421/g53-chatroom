@@ -43,6 +43,10 @@ const els = {
   authBackBtn: $('authBackBtn'),
   authTitle: $('authTitle'),
   authSub: $('authSub'),
+  authRoleChoice: $('authRoleChoice'),
+  authRoleUser: $('authRoleUser'),
+  authRoleAdmin: $('authRoleAdmin'),
+  authRoleNote: $('authRoleNote'),
   signupForm: $('signupForm'),
   signupName: $('signupName'),
   signupPassword: $('signupPassword'),
@@ -145,9 +149,9 @@ const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'ima
 
 // VIP 等级（服务端会做最终校验，这里用于界面展示和临时样式）
 const VIP_TIERS = Object.freeze({
-  white: { id: 'white', name: '白钻', dailyCoins: 20 },
-  gold: { id: 'gold', name: '金钻', dailyCoins: 50 },
-  red: { id: 'red', name: '红钻', dailyCoins: 200 },
+  white: { id: 'white', name: '白钻', dailyCoins: 20, unlockCost: 500 },
+  gold: { id: 'gold', name: '金钻', dailyCoins: 50, unlockCost: 2000 },
+  red: { id: 'red', name: '红钻', dailyCoins: 200, unlockCost: 10000 },
 });
 const VIP_TIER_ORDER = ['white', 'gold', 'red'];
 const VIP_LANDING_PERKS = Object.freeze({
@@ -229,6 +233,7 @@ let avatarRequestSeq = 0;
 let settings = loadSettings();
 let connectionPhase = 'connecting';
 let authMode = 'signup';
+let authRole = 'user';
 let settingsReturnFocus = null;
 let appliedLanguage = null;
 
@@ -407,6 +412,23 @@ function updateAuthHeading() {
   els.authSub.textContent = t(
     authMode === 'signup' ? '用你的真实英文名创建一个账号' : '用你的英文名和密码登录',
   );
+}
+
+function setAuthRole(role) {
+  authRole = role === 'admin' ? 'admin' : 'user';
+  if (els.authRoleUser) {
+    els.authRoleUser.classList.toggle('current', authRole === 'user');
+    els.authRoleUser.setAttribute('aria-pressed', String(authRole === 'user'));
+  }
+  if (els.authRoleAdmin) {
+    els.authRoleAdmin.classList.toggle('current', authRole === 'admin');
+    els.authRoleAdmin.setAttribute('aria-pressed', String(authRole === 'admin'));
+  }
+  if (els.authRoleNote) {
+    els.authRoleNote.textContent = authRole === 'admin'
+      ? t('管理员身份仅 Benjamin 可用，登录后可直接进入后台')
+      : t('普通用户身份可登录聊天室和查看个人 VIP');
+  }
 }
 
 function updateSettingsTriggers() {
@@ -774,7 +796,7 @@ function renderLandingVipSummary() {
     const perksEl = button.querySelector('[data-landing-tier-perks]');
     const actionEl = button.querySelector('[data-landing-tier-action]');
     if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
     if (perksEl) perksEl.textContent = t(VIP_LANDING_PERKS[optionTier]);
     const current = loggedIn && myVip.tier === optionTier;
     button.classList.toggle('current', current);
@@ -837,7 +859,7 @@ function renderVipModal() {
       const dailyEl = button.querySelector('[data-vip-option-daily]');
       const actionEl = button.querySelector('[data-vip-action]');
       if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
       const current = tier === optionTier;
       button.classList.toggle('current', current);
       button.disabled = current || vipBusy;
@@ -915,7 +937,9 @@ async function applyVipTier(tier) {
     if (!response.ok) throw new Error(localizeMessage(data.error || t('VIP 申请失败，请稍后再试')));
     if (data.vip) setMyVip(data.vip);
     const appliedTier = data.vip && data.vip.tier ? data.vip.tier : tier;
-    toast(t('VIP 申请已自动通过：{tier}', { tier: tierDisplayName(appliedTier) }));
+    toast(data.pending
+      ? t('VIP 申请已发送到后台，等待管理员批准：{tier}', { tier: tierDisplayName(appliedTier) })
+      : t('VIP 申请已发送到后台，等待管理员批准'));
   } catch (error) {
     toast(localizeMessage(error.message || t('VIP 申请失败，请稍后再试')));
   } finally {
@@ -2421,6 +2445,7 @@ function showLanding() {
 function showAuth(mode) {
   const isSignup = mode === 'signup';
   authMode = isSignup ? 'signup' : 'login';
+  setAuthRole('user');
   els.app.hidden = true;
   els.landingView.hidden = true;
   els.authView.hidden = false;
@@ -2666,7 +2691,7 @@ async function handleSignupSubmit(event) {
   }
   const data = await submitAuth(
     '/api/auth/signup',
-    { name, password, confirmPassword },
+    { name, password, confirmPassword, role: authRole },
     els.signupError,
     els.signupSubmit,
   );
@@ -2674,6 +2699,10 @@ async function handleSignupSubmit(event) {
   els.signupName.value = '';
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
+  if (data.admin) {
+    window.location.href = '/admin';
+    return;
+  }
   showLandingWithAccount(data);
   toast(t('注册成功，欢迎你，{name}！', { name: data.name || name }));
 }
@@ -2690,12 +2719,16 @@ async function handleLoginSubmit(event) {
   }
   const data = await submitAuth(
     '/api/auth/login',
-    { name, password },
+    { name, password, role: authRole },
     els.loginError,
     els.loginSubmit,
   );
   if (!data) return;
   els.loginPassword.value = '';
+  if (data.admin) {
+    window.location.href = '/admin';
+    return;
+  }
   showLandingWithAccount(data);
   toast(t('欢迎回来，{name}！', { name: data.name || name }));
 }
@@ -2772,6 +2805,10 @@ function bindEvents() {
 
   els.showSignupBtn.addEventListener('click', () => showAuth('signup'));
   els.showLoginBtn.addEventListener('click', () => showAuth('login'));
+  els.authRoleChoice?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-auth-role]');
+    if (button) setAuthRole(button.dataset.authRole);
+  });
   els.authBackBtn.addEventListener('click', showLanding);
   els.toLoginBtn.addEventListener('click', () => showAuth('login'));
   els.toSignupBtn.addEventListener('click', () => showAuth('signup'));
