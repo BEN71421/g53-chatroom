@@ -11,3 +11,9 @@ services:
         sync: false
       - key: NODE_VERSION
         value: "22"
+      - key: DATA_DIR
+        value: "/data"
+    disk:
+      name: chatroom-data
+      mountPath: /data
+      sizeGB: 1

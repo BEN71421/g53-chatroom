@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const DB_FILE = path.join(DATA_DIR, 'chatroom.db');
 const LEGACY_BACKUP_DIR = path.join(DATA_DIR, 'legacy-json-backup');
 const NAMELIST_FILE = path.join(__dirname, 'doc', 'namelist.txt');
