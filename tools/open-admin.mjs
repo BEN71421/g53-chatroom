@@ -1,6 +1,8 @@
 // G5-3 聊天室 · 双击“管理后台.cmd”时运行：启动服务器并打开后台页面
 import { spawn } from 'node:child_process';
 import { readFile, unlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,6 +73,19 @@ async function readAdminPassword() {
   const fromEnv = (process.env.ADMIN_PASSWORD || '').trim();
   if (fromEnv) return fromEnv;
   for (let i = 0; i < 20; i += 1) {
+    const dbPath = path.join(root, 'data', 'chatroom.db');
+    if (existsSync(dbPath)) {
+      try {
+        const db = new DatabaseSync(dbPath);
+        const row = db.prepare("SELECT value FROM settings WHERE key = 'admin_password'").get();
+        db.close();
+        const value = row && row.value ? String(row.value).trim() : '';
+        if (value) return value;
+      } catch {
+        // 数据库可能还在初始化，稍后再试
+      }
+    }
+    // 兼容还没迁移到 SQLite 的旧目录
     try {
       const value = (await readFile(path.join(root, 'data', 'admin-password.txt'), 'utf8')).trim();
       if (value) return value;

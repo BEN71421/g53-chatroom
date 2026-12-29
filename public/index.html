@@ -81,6 +81,12 @@
         </div>
         <ul class="online-list" id="onlineList"></ul>
 
+        <div class="members-head" id="membersHead">
+          <span>全班同学</span>
+          <span class="members-count" id="membersCount">0</span>
+        </div>
+        <ul class="member-list" id="memberList" aria-label="全班同学"></ul>
+
         <div class="me-card">
           <div class="avatar" id="meAvatar">?</div>
           <div class="me-info">
@@ -140,6 +146,26 @@
           <div class="composer-tip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
         </footer>
       </main>
+    </div>
+
+    <!-- 和同学私聊的窗口 -->
+    <div class="private-chat-overlay" id="privateChatPanel" hidden>
+      <div class="private-chat-dialog" role="dialog" aria-modal="true" aria-labelledby="privateChatTitle">
+        <div class="private-chat-header">
+          <div class="avatar" id="privateChatAvatar">?</div>
+          <div class="private-chat-title-group">
+            <h3 id="privateChatTitle">私聊</h3>
+            <p id="privateChatStatus">…</p>
+          </div>
+          <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊">✕</button>
+        </div>
+        <div class="private-chat-messages" id="privateChatMessages"></div>
+        <div class="private-chat-notice" id="privateChatNotice" hidden></div>
+        <footer class="private-chat-composer">
+          <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…"></textarea>
+          <button class="send-btn" id="privateChatSendBtn" type="button" disabled>发送</button>
+        </footer>
+      </div>
     </div>
 
     <!-- 昵称弹窗 -->

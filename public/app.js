@@ -54,6 +54,18 @@ const els = {
   emojiBtn: $('emojiBtn'),
   emojiPanel: $('emojiPanel'),
   mentionPicker: $('mentionPicker'),
+  membersHead: $('membersHead'),
+  membersCount: $('membersCount'),
+  memberList: $('memberList'),
+  privateChatPanel: $('privateChatPanel'),
+  privateChatAvatar: $('privateChatAvatar'),
+  privateChatTitle: $('privateChatTitle'),
+  privateChatStatus: $('privateChatStatus'),
+  privateChatCloseBtn: $('privateChatCloseBtn'),
+  privateChatMessages: $('privateChatMessages'),
+  privateChatNotice: $('privateChatNotice'),
+  privateChatInput: $('privateChatInput'),
+  privateChatSendBtn: $('privateChatSendBtn'),
   nameModal: $('nameModal'),
   nameForm: $('nameForm'),
   nameInput: $('nameInput'),
@@ -110,6 +122,10 @@ let unread = 0;
 let toastTimer = null;
 let currentOnlineNames = [];
 let mentionState = null;
+let members = []; // 班级名单里的所有人：{ name, registered }
+let membersRefreshing = false;
+let myPrivateMessages = []; // 和我有关的私聊记录
+let privateChatPeer = '';
 
 // 直接双击打开 HTML 文件时（file://）启用本地预览模式
 const IS_LOCAL = location.protocol === 'file:';
@@ -210,6 +226,7 @@ function setConnected(value, phase = value ? 'online' : 'connecting') {
     els.chatSub.textContent = '正在努力连接服务器…';
   }
   updateSendButton();
+  updatePrivateChatPanelState();
 }
 
 function setMuted(value) {
@@ -222,6 +239,7 @@ function setMuted(value) {
       : '说点什么吧… 输入 @ 可以私聊同学';
   els.input.disabled = !connected || muted;
   updateSendButton();
+  updatePrivateChatPanelState();
 }
 
 function updateSendButton() {
@@ -254,6 +272,8 @@ function renderOnline(names) {
     empty.textContent = '暂时没有人在线';
     els.onlineList.appendChild(empty);
     if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
+    renderMembers();
+    updatePrivateChatPanelState();
     return;
   }
 
@@ -280,6 +300,212 @@ function renderOnline(names) {
     els.onlineList.appendChild(li);
   }
   if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
+  renderMembers();
+  updatePrivateChatPanelState();
+}
+
+// ---------- 全班同学列表 & 私聊窗口 ----------
+async function refreshMembers() {
+  if (IS_LOCAL || membersRefreshing) return;
+  membersRefreshing = true;
+  try {
+    const response = await fetch('/api/members', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && Array.isArray(data.members)) {
+      members = data.members.map((m) => ({ name: String(m.name), registered: Boolean(m.registered) }));
+      renderMembers();
+      updatePrivateChatPanelState();
+      if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
+    }
+  } catch {
+    // ignore
+  } finally {
+    membersRefreshing = false;
+  }
+}
+
+function memberStatus(member) {
+  if (member.name === me.name) return { text: '我', cls: 'tag-me' };
+  if (currentOnlineNames.includes(member.name)) return { text: '在线', cls: 'tag-online' };
+  if (member.registered) return { text: '离线', cls: 'tag-offline' };
+  return { text: '未注册', cls: 'tag-unregistered' };
+}
+
+function renderMembers() {
+  if (!els.memberList) return;
+  els.memberList.innerHTML = '';
+  if (els.membersCount) els.membersCount.textContent = String(members.length);
+  if (members.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'online-empty';
+    li.textContent = '班级名单还没加载出来';
+    els.memberList.appendChild(li);
+    return;
+  }
+  for (const member of members) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      'member-item' +
+      (member.name === me.name ? ' mine' : '') +
+      (member.registered ? '' : ' unregistered');
+    btn.title = member.name === me.name ? '这是你自己' : `点击和 ${member.name} 私聊`;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = avatarChar(member.name);
+    applyAvatar(avatar, member.name);
+    const nameEl = document.createElement('span');
+    nameEl.className = 'member-name';
+    nameEl.textContent = member.name;
+    const status = memberStatus(member);
+    const tag = document.createElement('span');
+    tag.className = 'member-tag ' + status.cls;
+    tag.textContent = status.text;
+    btn.append(avatar, nameEl, tag);
+    btn.addEventListener('click', () => {
+      if (member.name === me.name) return;
+      openPrivateChat(member.name);
+    });
+    li.appendChild(btn);
+    els.memberList.appendChild(li);
+  }
+}
+
+function addMyPrivateMessage(msg) {
+  if (!msg || !msg.id) return;
+  if (myPrivateMessages.some((m) => m.id === msg.id)) return;
+  myPrivateMessages.push(msg);
+  myPrivateMessages.sort((a, b) => a.time - b.time);
+  if (myPrivateMessages.length > 500) myPrivateMessages = myPrivateMessages.slice(-500);
+}
+
+function updatePrivateChatPanelState() {
+  if (!privateChatPeer) return;
+  const member = members.find((m) => m.name === privateChatPeer);
+  const registered = member ? Boolean(member.registered) : true;
+  const online = currentOnlineNames.includes(privateChatPeer);
+  const canType = registered && connected && !muted;
+  els.privateChatInput.disabled = !canType;
+  els.privateChatSendBtn.disabled = !canType || !els.privateChatInput.value.trim();
+  els.privateChatStatus.textContent = !registered ? '未注册' : online ? '在线' : '离线';
+  if (!registered) {
+    els.privateChatNotice.hidden = false;
+    els.privateChatNotice.textContent = `${privateChatPeer} 还没有注册账号，等 TA 完成 Sign up 后才能私聊。`;
+  } else if (muted) {
+    els.privateChatNotice.hidden = false;
+    els.privateChatNotice.textContent = '你已被管理员禁言，暂时不能发言。';
+  } else if (!connected) {
+    els.privateChatNotice.hidden = false;
+    els.privateChatNotice.textContent = '正在连接服务器，请稍等…';
+  } else if (!online) {
+    els.privateChatNotice.hidden = false;
+    els.privateChatNotice.textContent = `${privateChatPeer} 现在不在线，消息会保存下来，等 TA 上线后就能看到。`;
+  } else {
+    els.privateChatNotice.hidden = true;
+  }
+}
+
+function openPrivateChat(name) {
+  privateChatPeer = name;
+  els.privateChatTitle.textContent = `与 ${name} 的私聊`;
+  els.privateChatAvatar.textContent = avatarChar(name);
+  applyAvatar(els.privateChatAvatar, name);
+  els.privateChatInput.value = '';
+  els.privateChatPanel.hidden = false;
+  updatePrivateChatPanelState();
+  renderPrivateChatMessages();
+  closeSidebar();
+  setTimeout(() => {
+    if (!els.privateChatInput.disabled) els.privateChatInput.focus();
+  }, 50);
+}
+
+function closePrivateChat() {
+  if (!els.privateChatPanel) return;
+  els.privateChatPanel.hidden = true;
+  privateChatPeer = '';
+  els.privateChatInput.value = '';
+}
+
+function renderPrivateChatMessages() {
+  if (!privateChatPeer) return;
+  els.privateChatMessages.innerHTML = '';
+  const peer = privateChatPeer;
+  const list = myPrivateMessages.filter(
+    (m) => (m.from === me.name && m.to === peer) || (m.from === peer && m.to === me.name),
+  );
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'pm-empty';
+    empty.textContent = `还没有和 ${peer} 的私聊记录。\n发一条消息打个招呼吧！`;
+    els.privateChatMessages.appendChild(empty);
+    return;
+  }
+  for (const msg of list) {
+    const row = document.createElement('div');
+    row.className = 'pm-row' + (msg.from === me.name ? ' mine' : '');
+    const bubble = document.createElement('div');
+    bubble.className = 'pm-bubble';
+    bubble.textContent = msg.text;
+    const time = document.createElement('div');
+    time.className = 'pm-time';
+    time.textContent = formatTime(msg.time);
+    row.append(bubble, time);
+    els.privateChatMessages.appendChild(row);
+  }
+  els.privateChatMessages.scrollTop = els.privateChatMessages.scrollHeight;
+}
+
+function autoGrowPrivate() {
+  const input = els.privateChatInput;
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 100)}px`;
+}
+
+async function sendPrivateChatMessage() {
+  if (!privateChatPeer || sending) return;
+  const text = els.privateChatInput.value.replace(/\r\n/g, '\n').trim();
+  if (!text) return;
+  if (!connected || muted) {
+    toast('现在不能发送消息');
+    return;
+  }
+  const member = members.find((m) => m.name === privateChatPeer);
+  if (member && !member.registered) {
+    toast(`${privateChatPeer} 还没有注册账号，暂时不能私聊`);
+    return;
+  }
+  const fullText = `@${privateChatPeer} ${text}`;
+  if (fullText.length > MAX_TEXT_LENGTH) {
+    toast(`消息太长啦，最多 ${MAX_TEXT_LENGTH} 个字`);
+    return;
+  }
+  sending = true;
+  updateSendButton();
+  updatePrivateChatPanelState();
+  try {
+    const response = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cid: me.cid, text: fullText }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '消息没发出去，再试一次吧');
+    els.privateChatInput.value = '';
+    autoGrowPrivate();
+    if (data.message) addMyPrivateMessage(data.message);
+    renderPrivateChatMessages();
+    els.privateChatInput.focus();
+  } catch (error) {
+    const message = error.message || '发送失败，请检查网络';
+    if (message.includes('禁言')) setMuted(true);
+    toast(message);
+  } finally {
+    sending = false;
+    updateSendButton();
+    updatePrivateChatPanelState();
+  }
 }
 
 // ---------- 消息显示 ----------
@@ -558,6 +784,8 @@ function connect() {
     }
     seenIds = new Set();
     els.messageList.innerHTML = '';
+    myPrivateMessages = [];
+    (data.privateMessages || []).forEach(addMyPrivateMessage);
     const combined = [
       ...(data.messages || []).map((msg) => ({ ...msg, _kind: 'public' })),
       ...(data.privateMessages || []).map((msg) => ({ ...msg, _kind: 'private' })),
@@ -570,6 +798,7 @@ function connect() {
     setMuted(Boolean(data.muted));
     renderEmpty();
     setConnected(true);
+    refreshMembers();
     scrollToBottom(false);
     els.input.focus();
   });
@@ -581,12 +810,17 @@ function connect() {
 
   source.addEventListener('privateMessage', (event) => {
     const msg = JSON.parse(event.data);
+    addMyPrivateMessage(msg);
     appendPrivateMessage(msg, true);
+    if (!els.privateChatPanel.hidden && privateChatPeer && (msg.from === privateChatPeer || msg.to === privateChatPeer)) {
+      renderPrivateChatMessages();
+    }
   });
 
   source.addEventListener('online', (event) => {
     const data = JSON.parse(event.data);
     renderOnline(data.names || []);
+    refreshMembers();
   });
 
   source.addEventListener('moderation', (event) => {
@@ -890,7 +1124,7 @@ function renderMentionPicker() {
     label.textContent = '@' + name;
     const tag = document.createElement('span');
     tag.className = 'mention-tag';
-    tag.textContent = '私聊';
+    tag.textContent = currentOnlineNames.includes(name) ? '在线 · 私聊' : '离线 · 私聊';
     btn.append(label, tag);
     btn.addEventListener('click', () => selectMention(name));
     els.mentionPicker.appendChild(btn);
@@ -905,9 +1139,11 @@ function updateMentionPicker() {
     return;
   }
   const query = normalizeNameKey(ctx.query);
-  const candidates = currentOnlineNames
-    .filter((name) => name !== me.name)
-    .filter((name) => !query || normalizeNameKey(name).startsWith(query));
+  const pool =
+    members.length > 0
+      ? members.filter((m) => m.registered && m.name !== me.name).map((m) => m.name)
+      : currentOnlineNames.filter((name) => name !== me.name);
+  const candidates = pool.filter((name) => !query || normalizeNameKey(name).startsWith(query));
   if (candidates.length === 0) {
     hideMentionPicker();
     return;
@@ -1126,6 +1362,7 @@ function showLanding() {
   els.deleteAccountModal.hidden = true;
   els.emojiPanel.hidden = true;
   hideMentionPicker();
+  closePrivateChat();
   closeSidebar();
 }
 
@@ -1192,6 +1429,10 @@ function leaveChat() {
   els.deleteAccountBtn.hidden = true;
   me.name = '';
   hideMentionPicker();
+  closePrivateChat();
+  members = [];
+  myPrivateMessages = [];
+  renderMembers();
   closeSidebar();
 }
 
@@ -1418,6 +1659,23 @@ function bindEvents() {
 
   els.sendBtn.addEventListener('click', sendMessage);
 
+  els.privateChatCloseBtn.addEventListener('click', closePrivateChat);
+  els.privateChatPanel.addEventListener('click', (event) => {
+    if (event.target === els.privateChatPanel) closePrivateChat();
+  });
+  els.privateChatInput.addEventListener('input', () => {
+    autoGrowPrivate();
+    updatePrivateChatPanelState();
+  });
+  els.privateChatInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      sendPrivateChatMessage();
+    }
+  });
+  els.privateChatSendBtn.addEventListener('click', sendPrivateChatMessage);
+
   els.emojiBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     els.emojiPanel.hidden = !els.emojiPanel.hidden;
@@ -1456,6 +1714,7 @@ function bindEvents() {
     if (event.key === 'Escape') {
       els.emojiPanel.hidden = true;
       hideMentionPicker();
+      if (!els.privateChatPanel.hidden) closePrivateChat();
       closeSidebar();
       if (!els.deleteAccountModal.hidden) closeDeleteAccountModal();
       if (!els.nameModal.hidden && !els.cancelNameBtn.hidden) {
@@ -1510,6 +1769,9 @@ async function init() {
     els.changeNameBtn.hidden = false;
     els.logoutBtn.hidden = true;
     els.deleteAccountBtn.hidden = true;
+    els.membersHead.hidden = true;
+    els.memberList.innerHTML = '';
+    els.privateChatPanel.hidden = true;
     els.input.placeholder = '说点什么吧…';
     hideMentionPicker();
     const savedName = sessionStorage.getItem(NAME_KEY);
@@ -1540,6 +1802,7 @@ async function init() {
   els.changeNameBtn.hidden = true;
   els.logoutBtn.hidden = true;
   els.deleteAccountBtn.hidden = true;
+  els.membersHead.hidden = false;
   await restoreAuth();
 }
 

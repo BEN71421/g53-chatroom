@@ -4,22 +4,19 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync } from 'node:fs';
+import { readFile, rename, writeFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
-const HISTORY_FILE = path.join(DATA_DIR, 'messages.json');
-const PRIVATE_HISTORY_FILE = path.join(DATA_DIR, 'private-messages.json');
-const MODERATION_FILE = path.join(DATA_DIR, 'moderation.json');
-const ADMIN_PASSWORD_FILE = path.join(DATA_DIR, 'admin-password.txt');
+const DB_FILE = path.join(DATA_DIR, 'chatroom.db');
+const LEGACY_BACKUP_DIR = path.join(DATA_DIR, 'legacy-json-backup');
 const NAMELIST_FILE = path.join(__dirname, 'doc', 'namelist.txt');
 const BLOCKED_PROFANITY_FILE = path.join(__dirname, 'doc', 'blocked-profanity.txt');
 const BLOCKED_MESSAGE = '你的消息里有不文明的用语，请换一种说法再发～';
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -61,185 +58,253 @@ const SSE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+// ---------- SQLite 数据库（所有运行数据都保存在 data/chatroom.db） ----------
+mkdirSync(DATA_DIR, { recursive: true });
+const db = new DatabaseSync(DB_FILE);
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA synchronous = NORMAL;');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS users (
+    name_key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    cid TEXT NOT NULL,
+    uid TEXT NOT NULL,
+    text TEXT NOT NULL,
+    time INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS private_messages (
+    id TEXT PRIMARY KEY,
+    from_name TEXT NOT NULL,
+    to_name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    time INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS moderation (
+    uid TEXT NOT NULL,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    since INTEGER NOT NULL,
+    PRIMARY KEY (uid, type)
+  );
+  CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(time);
+  CREATE INDEX IF NOT EXISTS idx_private_messages_time ON private_messages(time);
+`);
+
+function getSetting(key) {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? String(row.value) : '';
+  } catch {
+    return '';
+  }
+}
+
+function setSetting(key, value) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  ).run(key, String(value));
+}
+
+function runInTransaction(work) {
+  db.exec('BEGIN');
+  try {
+    work();
+    db.exec('COMMIT');
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore
+    }
+    throw error;
+  }
+}
+
 // ---------- 数据 ----------
 let history = [];
-let saveChain = Promise.resolve();
 let privateHistory = [];
-let privateSaveChain = Promise.resolve();
 
 // uid -> { name, since }
 const muted = new Map();
 const banned = new Map();
 // uid -> 解禁时间戳（被"请出"后的冷却时间，不写入磁盘）
 const kicks = new Map();
-let moderationSaveChain = Promise.resolve();
 
 async function loadHistory() {
   try {
-    const raw = await readFile(HISTORY_FILE, 'utf8');
-    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
-    if (Array.isArray(parsed)) {
-      history = parsed
-        .filter(
-          (m) =>
-            m &&
-            typeof m.id === 'string' &&
-            typeof m.name === 'string' &&
-            typeof m.text === 'string' &&
-            typeof m.time === 'number',
-        )
-        .slice(-MAX_HISTORY);
-    }
+    history = db
+      .prepare('SELECT id, name, cid, uid, text, time FROM messages ORDER BY time ASC, rowid ASC')
+      .all()
+      .map((m) => ({
+        id: String(m.id),
+        name: String(m.name),
+        cid: String(m.cid),
+        uid: String(m.uid),
+        text: String(m.text),
+        time: Number(m.time),
+      }))
+      .slice(-MAX_HISTORY);
   } catch (error) {
-    if (error.code !== 'ENOENT') {
-      console.warn('⚠️ 读取历史消息失败，将使用空记录：', error.message);
-    }
+    console.warn('⚠️ 读取聊天记录失败，将使用空记录：', error.message);
   }
 }
 
 function persistHistory() {
-  const snapshot = JSON.stringify(history, null, 2);
-  saveChain = saveChain
-    .then(() => writeFile(HISTORY_FILE, snapshot, 'utf8'))
-    .catch((error) => console.error('⚠️ 保存历史消息失败：', error.message));
-  return saveChain;
+  try {
+    const insert = db.prepare('INSERT INTO messages (id, name, cid, uid, text, time) VALUES (?, ?, ?, ?, ?, ?)');
+    runInTransaction(() => {
+      db.exec('DELETE FROM messages');
+      for (const m of history) insert.run(m.id, m.name, m.cid, m.uid, m.text, m.time);
+    });
+  } catch (error) {
+    console.error('⚠️ 保存聊天记录失败：', error.message);
+  }
 }
 
 async function loadPrivateHistory() {
   try {
-    const raw = await readFile(PRIVATE_HISTORY_FILE, 'utf8');
-    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
-    if (Array.isArray(parsed)) {
-      privateHistory = parsed
-        .filter(
-          (m) =>
-            m &&
-            typeof m.id === 'string' &&
-            typeof m.from === 'string' &&
-            typeof m.to === 'string' &&
-            typeof m.text === 'string' &&
-            typeof m.time === 'number',
-        )
-        .slice(-MAX_PRIVATE_HISTORY);
-    }
+    privateHistory = db
+      .prepare('SELECT id, from_name, to_name, text, time FROM private_messages ORDER BY time ASC, rowid ASC')
+      .all()
+      .map((m) => ({
+        id: String(m.id),
+        type: 'private',
+        from: String(m.from_name),
+        to: String(m.to_name),
+        text: String(m.text),
+        time: Number(m.time),
+      }))
+      .slice(-MAX_PRIVATE_HISTORY);
   } catch (error) {
-    if (error.code !== 'ENOENT') {
-      console.warn('⚠️ 读取私聊记录失败，将使用空记录：', error.message);
-    }
+    console.warn('⚠️ 读取私聊记录失败，将使用空记录：', error.message);
   }
 }
 
 function persistPrivateHistory() {
-  const snapshot = JSON.stringify(privateHistory, null, 2);
-  privateSaveChain = privateSaveChain
-    .then(() => writeFile(PRIVATE_HISTORY_FILE, snapshot, 'utf8'))
-    .catch((error) => console.error('⚠️ 保存私聊记录失败：', error.message));
-  return privateSaveChain;
+  try {
+    const insert = db.prepare('INSERT INTO private_messages (id, from_name, to_name, text, time) VALUES (?, ?, ?, ?, ?)');
+    runInTransaction(() => {
+      db.exec('DELETE FROM private_messages');
+      for (const m of privateHistory) insert.run(m.id, m.from, m.to, m.text, m.time);
+    });
+  } catch (error) {
+    console.error('⚠️ 保存私聊记录失败：', error.message);
+  }
 }
 
 async function loadModeration() {
   try {
-    const raw = await readFile(MODERATION_FILE, 'utf8');
-    const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
-    for (const [uid, info] of Object.entries(data.muted || {})) {
-      if (uid && info && typeof info === 'object') {
-        muted.set(uid, { name: cleanName(info.name) || '未知同学', since: Number(info.since) || Date.now() });
-      }
-    }
-    for (const [uid, info] of Object.entries(data.banned || {})) {
-      if (uid && info && typeof info === 'object') {
-        banned.set(uid, { name: cleanName(info.name) || '未知同学', since: Number(info.since) || Date.now() });
-      }
+    muted.clear();
+    banned.clear();
+    const rows = db.prepare('SELECT uid, type, name, since FROM moderation').all();
+    for (const row of rows) {
+      const info = { name: cleanName(row.name) || '未知同学', since: Number(row.since) || Date.now() };
+      if (row.type === 'mute') muted.set(String(row.uid), info);
+      else if (row.type === 'ban') banned.set(String(row.uid), info);
     }
   } catch (error) {
-    if (error.code !== 'ENOENT') {
-      console.warn('⚠️ 读取禁言/封禁记录失败，将使用空记录：', error.message);
-    }
+    console.warn('⚠️ 读取禁言/封禁记录失败，将使用空记录：', error.message);
   }
 }
 
 function persistModeration() {
-  const snapshot = JSON.stringify(
-    {
-      muted: Object.fromEntries(muted),
-      banned: Object.fromEntries(banned),
-    },
-    null,
-    2,
-  );
-  moderationSaveChain = moderationSaveChain
-    .then(() => writeFile(MODERATION_FILE, snapshot, 'utf8'))
-    .catch((error) => console.error('⚠️ 保存禁言/封禁记录失败：', error.message));
-  return moderationSaveChain;
+  try {
+    const insert = db.prepare('INSERT INTO moderation (uid, type, name, since) VALUES (?, ?, ?, ?)');
+    runInTransaction(() => {
+      db.exec('DELETE FROM moderation');
+      for (const [uid, info] of muted) insert.run(uid, 'mute', info.name, info.since);
+      for (const [uid, info] of banned) insert.run(uid, 'ban', info.name, info.since);
+    });
+  } catch (error) {
+    console.error('⚠️ 保存禁言/封禁记录失败：', error.message);
+  }
 }
 
 // ---------- 学生账号（Sign up / Log in） ----------
 let users = {}; // nameKey -> { name, salt, hash, createdAt }
 let sessions = {}; // token -> { name, createdAt, expiresAt }
-let usersSaveChain = Promise.resolve();
-let sessionsSaveChain = Promise.resolve();
 const studentLoginFailures = new Map(); // ip -> { count, resetAt }
 
 async function loadUsers() {
   try {
-    const raw = await readFile(USERS_FILE, 'utf8');
-    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
     const next = {};
-    if (parsed && typeof parsed === 'object') {
-      for (const [key, user] of Object.entries(parsed)) {
-        if (user && typeof user.name === 'string' && typeof user.salt === 'string' && typeof user.hash === 'string') {
-          next[key] = {
-            name: user.name,
-            salt: user.salt,
-            hash: user.hash,
-            createdAt: Number(user.createdAt) || Date.now(),
-          };
-        }
-      }
+    const rows = db.prepare('SELECT name_key, name, salt, hash, created_at FROM users').all();
+    for (const row of rows) {
+      next[String(row.name_key)] = {
+        name: String(row.name),
+        salt: String(row.salt),
+        hash: String(row.hash),
+        createdAt: Number(row.created_at) || Date.now(),
+      };
     }
     users = next;
   } catch (error) {
-    if (error.code !== 'ENOENT') console.warn('⚠️ 读取 data/users.json 失败，将使用空账号列表：', error.message);
+    console.warn('⚠️ 读取账号数据失败，将使用空账号列表：', error.message);
   }
 }
 
 function persistUsers() {
-  const snapshot = JSON.stringify(users, null, 2);
-  usersSaveChain = usersSaveChain
-    .then(() => writeFile(USERS_FILE, snapshot, 'utf8'))
-    .catch((error) => console.error('⚠️ 保存账号失败：', error.message));
-  return usersSaveChain;
+  try {
+    const insert = db.prepare('INSERT INTO users (name_key, name, salt, hash, created_at) VALUES (?, ?, ?, ?, ?)');
+    runInTransaction(() => {
+      db.exec('DELETE FROM users');
+      for (const [key, u] of Object.entries(users)) insert.run(key, u.name, u.salt, u.hash, u.createdAt || Date.now());
+    });
+  } catch (error) {
+    console.error('⚠️ 保存账号失败：', error.message);
+  }
 }
 
 async function loadSessions() {
   try {
-    const raw = await readFile(SESSIONS_FILE, 'utf8');
-    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
     const next = {};
     const now = Date.now();
-    if (parsed && typeof parsed === 'object') {
-      for (const [token, session] of Object.entries(parsed)) {
-        if (session && typeof session.name === 'string' && typeof session.expiresAt === 'number' && session.expiresAt > now) {
-          next[token] = {
-            name: session.name,
-            createdAt: Number(session.createdAt) || now,
-            expiresAt: session.expiresAt,
-          };
-        }
-      }
+    const rows = db.prepare('SELECT token, name, created_at, expires_at FROM sessions WHERE expires_at > ?').all(now);
+    for (const row of rows) {
+      next[String(row.token)] = {
+        name: String(row.name),
+        createdAt: Number(row.created_at) || now,
+        expiresAt: Number(row.expires_at),
+      };
     }
     sessions = next;
+    try {
+      db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+    } catch {
+      // ignore
+    }
   } catch (error) {
-    if (error.code !== 'ENOENT') console.warn('⚠️ 读取 data/sessions.json 失败，将使用空会话列表：', error.message);
+    console.warn('⚠️ 读取登录状态失败，将使用空会话列表：', error.message);
   }
 }
 
 function persistSessions() {
-  const snapshot = JSON.stringify(sessions, null, 2);
-  sessionsSaveChain = sessionsSaveChain
-    .then(() => writeFile(SESSIONS_FILE, snapshot, 'utf8'))
-    .catch((error) => console.error('⚠️ 保存登录状态失败：', error.message));
-  return sessionsSaveChain;
+  try {
+    const insert = db.prepare('INSERT INTO sessions (token, name, created_at, expires_at) VALUES (?, ?, ?, ?)');
+    runInTransaction(() => {
+      db.exec('DELETE FROM sessions');
+      for (const [token, s] of Object.entries(sessions)) insert.run(token, s.name, s.createdAt || Date.now(), s.expiresAt);
+    });
+  } catch (error) {
+    console.error('⚠️ 保存登录状态失败：', error.message);
+  }
 }
 
 function pruneSessions() {
@@ -481,30 +546,148 @@ async function findBlockedTerm(text) {
   return '';
 }
 
-// ---------- 管理员密码 ----------
-mkdirSync(DATA_DIR, { recursive: true });
+// ---------- 旧版 JSON / TXT 数据迁移到 SQLite ----------
+async function migrateLegacyFiles() {
+  const backupDir = LEGACY_BACKUP_DIR;
+  let backedUp = false;
+  const archive = async (name) => {
+    const src = path.join(DATA_DIR, name);
+    if (!existsSync(src)) return;
+    mkdirSync(backupDir, { recursive: true });
+    let dest = path.join(backupDir, name);
+    if (existsSync(dest)) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      dest = path.join(backupDir, `${name}.${stamp}`);
+    }
+    await rename(src, dest);
+    backedUp = true;
+  };
 
+  try {
+    const src = path.join(DATA_DIR, 'users.json');
+    if (existsSync(src)) {
+      const parsed = JSON.parse((await readFile(src, 'utf8')).replace(/^\uFEFF/, ''));
+      const insert = db.prepare('INSERT OR IGNORE INTO users (name_key, name, salt, hash, created_at) VALUES (?, ?, ?, ?, ?)');
+      runInTransaction(() => {
+        for (const [key, u] of Object.entries(parsed || {})) {
+          if (u && typeof u.name === 'string' && typeof u.salt === 'string' && typeof u.hash === 'string') {
+            insert.run(key, u.name, u.salt, u.hash, Number(u.createdAt) || Date.now());
+          }
+        }
+      });
+      await archive('users.json');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 users.json 失败（旧文件保留）：', error.message);
+  }
+
+  try {
+    const src = path.join(DATA_DIR, 'sessions.json');
+    if (existsSync(src)) {
+      const parsed = JSON.parse((await readFile(src, 'utf8')).replace(/^\uFEFF/, ''));
+      const insert = db.prepare('INSERT OR IGNORE INTO sessions (token, name, created_at, expires_at) VALUES (?, ?, ?, ?)');
+      runInTransaction(() => {
+        for (const [token, s] of Object.entries(parsed || {})) {
+          if (s && typeof s.name === 'string' && typeof s.expiresAt === 'number') {
+            insert.run(token, s.name, Number(s.createdAt) || Date.now(), s.expiresAt);
+          }
+        }
+      });
+      await archive('sessions.json');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 sessions.json 失败（旧文件保留）：', error.message);
+  }
+
+  try {
+    const src = path.join(DATA_DIR, 'messages.json');
+    if (existsSync(src)) {
+      const parsed = JSON.parse((await readFile(src, 'utf8')).replace(/^\uFEFF/, ''));
+      const insert = db.prepare('INSERT OR IGNORE INTO messages (id, name, cid, uid, text, time) VALUES (?, ?, ?, ?, ?, ?)');
+      if (Array.isArray(parsed)) {
+        runInTransaction(() => {
+          for (const m of parsed) {
+            if (m && typeof m.id === 'string' && typeof m.name === 'string' && typeof m.text === 'string' && typeof m.time === 'number') {
+              insert.run(m.id, m.name, String(m.cid ?? ''), String(m.uid ?? ''), m.text, m.time);
+            }
+          }
+        });
+      }
+      await archive('messages.json');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 messages.json 失败（旧文件保留）：', error.message);
+  }
+
+  try {
+    const src = path.join(DATA_DIR, 'private-messages.json');
+    if (existsSync(src)) {
+      const parsed = JSON.parse((await readFile(src, 'utf8')).replace(/^\uFEFF/, ''));
+      const insert = db.prepare('INSERT OR IGNORE INTO private_messages (id, from_name, to_name, text, time) VALUES (?, ?, ?, ?, ?)');
+      if (Array.isArray(parsed)) {
+        runInTransaction(() => {
+          for (const m of parsed) {
+            if (m && typeof m.id === 'string' && typeof m.from === 'string' && typeof m.to === 'string' && typeof m.text === 'string' && typeof m.time === 'number') {
+              insert.run(m.id, m.from, m.to, m.text, m.time);
+            }
+          }
+        });
+      }
+      await archive('private-messages.json');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 private-messages.json 失败（旧文件保留）：', error.message);
+  }
+
+  try {
+    const src = path.join(DATA_DIR, 'moderation.json');
+    if (existsSync(src)) {
+      const data = JSON.parse((await readFile(src, 'utf8')).replace(/^\uFEFF/, ''));
+      const insert = db.prepare('INSERT OR REPLACE INTO moderation (uid, type, name, since) VALUES (?, ?, ?, ?)');
+      runInTransaction(() => {
+        for (const [uid, info] of Object.entries(data.muted || {})) {
+          if (uid && info && typeof info === 'object') insert.run(uid, 'mute', cleanName(info.name) || '未知同学', Number(info.since) || Date.now());
+        }
+        for (const [uid, info] of Object.entries(data.banned || {})) {
+          if (uid && info && typeof info === 'object') insert.run(uid, 'ban', cleanName(info.name) || '未知同学', Number(info.since) || Date.now());
+        }
+      });
+      await archive('moderation.json');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 moderation.json 失败（旧文件保留）：', error.message);
+  }
+
+  try {
+    const src = path.join(DATA_DIR, 'admin-password.txt');
+    if (existsSync(src)) {
+      const value = (await readFile(src, 'utf8')).trim();
+      if (value && !getSetting('admin_password')) setSetting('admin_password', value);
+      await archive('admin-password.txt');
+    }
+  } catch (error) {
+    console.warn('⚠️ 迁移 admin-password.txt 失败（旧文件保留）：', error.message);
+  }
+
+  if (backedUp) {
+    console.log(`📦 旧版 JSON 数据已经迁移到 SQLite；旧文件已备份到 ${backupDir}`);
+  }
+}
+
+await migrateLegacyFiles();
+
+// ---------- 管理员密码 ----------
 let adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
 const ADMIN_PASSWORD_FROM_ENV = Boolean(adminPassword);
 let adminPasswordGenerated = false;
 
 if (!adminPassword) {
-  try {
-    adminPassword = (await readFile(ADMIN_PASSWORD_FILE, 'utf8')).trim();
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      console.warn('⚠️ 读取管理员密码文件失败：', error.message);
-    }
-  }
+  adminPassword = getSetting('admin_password').trim();
   if (!adminPassword) {
     const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
     adminPassword = [...randomBytes(8)].map((byte) => alphabet[byte % alphabet.length]).join('');
-    try {
-      await writeFile(ADMIN_PASSWORD_FILE, `${adminPassword}\n`, 'utf8');
-      adminPasswordGenerated = true;
-    } catch (error) {
-      console.warn('⚠️ 保存管理员密码文件失败，请记下本次启动打印的密码：', error.message);
-    }
+    setSetting('admin_password', adminPassword);
+    adminPasswordGenerated = true;
   }
 }
 
@@ -598,6 +781,26 @@ function onlineUsers() {
       muted: muted.has(entry.uid),
     }))
     .sort((a, b) => a.joinedAt - b.joinedAt);
+}
+
+// 班级名单里的所有人（用于前端“全班同学”列表和 @ 选人）
+async function getMemberList() {
+  await refreshNameList();
+  const online = new Set(onlineNames());
+  const members = [];
+  const seen = new Set();
+  for (const name of allowedNames.values()) {
+    const key = normalizeNameKey(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    members.push({ name, registered: Boolean(users[key]), online: online.has(name) });
+  }
+  if (members.length === 0) {
+    for (const user of Object.values(users)) {
+      members.push({ name: user.name, registered: true, online: online.has(user.name) });
+    }
+  }
+  return members;
 }
 
 function removeClient(connId) {
@@ -895,6 +1098,16 @@ async function handleRequest(req, res) {
       return;
     }
     sendJson(res, 200, { authenticated: true, name: session.name });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/members') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    sendJson(res, 200, { members: await getMemberList() });
     return;
   }
 
@@ -1424,15 +1637,14 @@ server.listen(PORT, HOST, () => {
       }
     }
   }
-  console.log(`   历史消息保存在：${HISTORY_FILE}`);
-  console.log(`   学生账号保存在：${USERS_FILE}`);
+  console.log(`   数据库文件（SQLite）：${DB_FILE}`);
   console.log(`\n🛡️  管理后台：http://localhost:${PORT}/admin`);
   if (ADMIN_PASSWORD_FROM_ENV) {
     console.log('   管理员密码：使用环境变量 ADMIN_PASSWORD 中设置的密码');
   } else if (adminPasswordGenerated) {
-    console.log(`   管理员密码：${adminPassword}（已自动生成并保存到 data/admin-password.txt）`);
+    console.log(`   管理员密码：${adminPassword}（已自动生成并保存到 data/chatroom.db）`);
   } else {
-    console.log(`   管理员密码：${adminPassword}（来自 data/admin-password.txt）`);
+    console.log(`   管理员密码：${adminPassword}（来自 data/chatroom.db）`);
   }
   console.log('   按 Ctrl + C 可以停止服务器\n');
 });
