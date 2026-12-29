@@ -1070,6 +1070,8 @@ async function handleRequest(req, res) {
       room: ROOM_NAME,
       online: onlineNames().length,
       nameListCount: allowedNames.size,
+      storage: process.env.DATA_DIR ? 'persistent-volume' : 'project-directory',
+      dataDir: DATA_DIR,
     });
     return;
   }
