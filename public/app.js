@@ -6,6 +6,36 @@ const els = {
   landingView: $('landingView'),
   showSignupBtn: $('showSignupBtn'),
   showLoginBtn: $('showLoginBtn'),
+  welcomeAccount: $('welcomeAccount'),
+  welcomeAccountName: $('welcomeAccountName'),
+  welcomeAccountTier: $('welcomeAccountTier'),
+  welcomeAccountCoins: $('welcomeAccountCoins'),
+  welcomeActions: $('welcomeActions'),
+  welcomeNote: $('welcomeNote'),
+  enterChatBtn: $('enterChatBtn'),
+  landingLogoutBtn: $('landingLogoutBtn'),
+  landingVipBtn: $('landingVipBtn'),
+  landingVipStatus: $('landingVipStatus'),
+  landingTierList: $('landingTierList'),
+  goHomeBtn: $('goHomeBtn'),
+  vipChip: $('vipChip'),
+  vipChipTier: $('vipChipTier'),
+  vipChipCoins: $('vipChipCoins'),
+  meVipBtn: $('meVipBtn'),
+  meVipTier: $('meVipTier'),
+  meVipCoins: $('meVipCoins'),
+  vipModal: $('vipModal'),
+  vipCloseBtn: $('vipCloseBtn'),
+  vipGuest: $('vipGuest'),
+  vipMember: $('vipMember'),
+  vipGuestLoginBtn: $('vipGuestLoginBtn'),
+  vipGuestSignupBtn: $('vipGuestSignupBtn'),
+  vipName: $('vipName'),
+  vipTierBadge: $('vipTierBadge'),
+  vipCoins: $('vipCoins'),
+  vipDaily: $('vipDaily'),
+  vipNext: $('vipNext'),
+  vipTierOptions: $('vipTierOptions'),
   authView: $('authView'),
   authBackBtn: $('authBackBtn'),
   authTitle: $('authTitle'),
@@ -110,6 +140,19 @@ const AVATAR_MAX_FILE_BYTES = 8 * 1024 * 1024;
 const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
 
+// VIP 等级（服务端会做最终校验，这里用于界面展示和临时样式）
+const VIP_TIERS = Object.freeze({
+  white: { id: 'white', name: '白钻', dailyCoins: 20 },
+  gold: { id: 'gold', name: '金钻', dailyCoins: 50 },
+  red: { id: 'red', name: '红钻', dailyCoins: 200 },
+});
+const VIP_TIER_ORDER = ['white', 'gold', 'red'];
+const VIP_LANDING_PERKS = Object.freeze({
+  white: '专属头像框 · 专属名称',
+  gold: '白钻全部权益 · 专属文字颜色',
+  red: '金钻全部权益 · 更豪华装扮',
+});
+
 const DEFAULT_SETTINGS = Object.freeze({
   language: 'zh',
   theme: 'ocean',
@@ -169,6 +212,11 @@ let currentOnlineNames = [];
 let mentionState = null;
 let members = []; // 班级名单里的所有人：{ name, registered }
 let membersRefreshing = false;
+let myVip = null; // 当前登录用户的 VIP 资料：{ tier, coins, dailyCoins, nextRewardAt }
+let vipTiers = new Map(); // 其他同学的 VIP 等级：名字 -> white / gold / red
+let landingLoggedIn = false; // 从 VIP 窗口登录后停留在起始页查看余额
+let vipBusy = false;
+let vipCountdownTimer = null;
 let myPrivateMessages = []; // 和我有关的私聊记录
 let privateChatPeer = '';
 let notifyAudio = null;
@@ -380,6 +428,9 @@ function applyStaticTranslations() {
   document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
     el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
   });
+  document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+    el.setAttribute('alt', t(el.getAttribute('data-i18n-alt')));
+  });
 }
 
 function renderSettingsUI() {
@@ -429,6 +480,8 @@ function refreshLocalizedUI() {
     }
     updateAvatarControls();
   }
+  refreshVipDecorations();
+  updateVipUI();
   updateSettingsTriggers();
   renderSettingsUI();
 }
@@ -523,6 +576,8 @@ function avatarUrlForName(name) {
 
 function applyAvatar(el, name, urlOverride) {
   if (!el) return;
+  el.dataset.avatarFor = name || '';
+  applyVipFrame(el, vipTierOf(name));
   const [a, b] = AVATAR_GRADIENTS[hashName(String(name || '')) % AVATAR_GRADIENTS.length];
   el.style.background = `linear-gradient(135deg, ${a}, ${b})`;
   const url = urlOverride !== undefined ? urlOverride : avatarUrlForName(name);
@@ -569,6 +624,309 @@ function toast(message) {
   toastTimer = setTimeout(() => {
     els.toast.hidden = true;
   }, 2800);
+}
+
+// ---------- VIP 会员与 53 币界面 ----------
+function tierDisplayName(tier) {
+  const info = VIP_TIERS[tier];
+  return info ? t(info.name) : '';
+}
+
+function tierDailyCoins(tier) {
+  const info = VIP_TIERS[tier];
+  return info ? info.dailyCoins : 0;
+}
+
+function normalizeVipProfile(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const tier = VIP_TIERS[source.tier] ? source.tier : '';
+  const coins = Number(source.coins);
+  const daily = Number(source.dailyCoins);
+  const next = Number(source.nextRewardAt);
+  return {
+    tier,
+    coins: Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0,
+    dailyCoins: tier
+      ? Number.isFinite(daily) && daily > 0
+        ? daily
+        : tierDailyCoins(tier)
+      : 0,
+    nextRewardAt: Number.isFinite(next) && next > 0 ? next : 0,
+    tierSince: Number(source.tierSince) || 0,
+  };
+}
+
+function vipTierOf(name) {
+  if (!name) return '';
+  if (name === me.name && myVip) return myVip.tier || '';
+  const tier = vipTiers.get(name) || '';
+  return VIP_TIERS[tier] ? tier : '';
+}
+
+function applyVipFrame(el, tier) {
+  if (!el) return;
+  for (const id of VIP_TIER_ORDER) el.classList.toggle(`vip-frame-${id}`, tier === id);
+  el.classList.toggle('vip-frame', Boolean(VIP_TIERS[tier]));
+}
+
+// 把普通名字渲染成带 VIP 渐变文字（必要时附带钻石徽章）的名字
+function renderVipName(el, showBadge) {
+  if (!el) return;
+  const textValue = el.dataset.vipText ?? '';
+  const tier = vipTierOf(el.dataset.vipName || '');
+  el.textContent = '';
+  const textSpan = document.createElement('span');
+  textSpan.className = 'vip-name-text';
+  textSpan.textContent = textValue;
+  el.appendChild(textSpan);
+  for (const id of VIP_TIER_ORDER) el.classList.toggle(`vip-name-${id}`, tier === id);
+  el.classList.toggle('vip-named', Boolean(tier));
+  if (showBadge && tier) {
+    const badge = document.createElement('span');
+    badge.className = `vip-name-badge vip-name-badge-${tier}`;
+    badge.textContent = tierDisplayName(tier);
+    el.appendChild(badge);
+  }
+}
+
+function setDisplayName(el, textValue, vipName, options = {}) {
+  if (!el) return;
+  el.dataset.vipText = String(textValue ?? '');
+  el.dataset.vipName = vipName !== undefined ? String(vipName ?? '') : '';
+  el.dataset.vipBadge = options.badge ? '1' : '0';
+  renderVipName(el, Boolean(options.badge));
+}
+
+function refreshVipDecorations() {
+  document
+    .querySelectorAll('.avatar[data-avatar-for]')
+    .forEach((el) => applyVipFrame(el, vipTierOf(el.dataset.avatarFor)));
+  document
+    .querySelectorAll('[data-vip-name]')
+    .forEach((el) => renderVipName(el, el.dataset.vipBadge === '1'));
+  document.querySelectorAll('[data-vip-sender]').forEach((row) => {
+    row.dataset.vip = vipTierOf(row.dataset.vipSender);
+  });
+}
+
+function formatVipCountdown(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = String(Math.floor(total / 3600)).padStart(2, '0');
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+  const s = String(total % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+function renderLandingAccount() {
+  const loggedIn = landingLoggedIn && Boolean(me.name);
+  if (els.welcomeAccount) els.welcomeAccount.hidden = !loggedIn;
+  if (els.welcomeActions) els.welcomeActions.hidden = loggedIn;
+  if (els.welcomeNote) els.welcomeNote.hidden = loggedIn;
+  if (!loggedIn) return;
+  if (els.welcomeAccountName) els.welcomeAccountName.textContent = me.name;
+  const tier = myVip ? myVip.tier : '';
+  if (els.welcomeAccountTier) {
+    els.welcomeAccountTier.textContent = tier ? tierDisplayName(tier) : t('未开通 VIP');
+    els.welcomeAccountTier.className = `vip-tier-badge ${tier ? `vip-tier-badge-${tier}` : 'vip-tier-badge-none'}`;
+  }
+  if (els.welcomeAccountCoins) {
+    els.welcomeAccountCoins.textContent = String(myVip ? myVip.coins : 0);
+  }
+}
+
+function renderLandingVipSummary() {
+  const loggedIn = landingLoggedIn && Boolean(me.name) && Boolean(myVip);
+  if (els.landingVipStatus) {
+    if (!loggedIn) {
+      els.landingVipStatus.textContent = t('登录后查看你的 53 币余额和 VIP 等级');
+    } else if (myVip.tier) {
+      els.landingVipStatus.textContent = t('当前 {tier} · 每日可领取 {n} 53 币', {
+        tier: tierDisplayName(myVip.tier),
+        n: myVip.dailyCoins,
+      });
+    } else {
+      els.landingVipStatus.textContent = t('当前未开通 VIP · 剩余 {coins} 53 币', {
+        coins: myVip.coins,
+      });
+    }
+  }
+  if (!els.landingTierList) return;
+  els.landingTierList.querySelectorAll('[data-landing-tier]').forEach((button) => {
+    const optionTier = button.dataset.landingTier;
+    const info = VIP_TIERS[optionTier];
+    if (!info) return;
+    const nameEl = button.querySelector('[data-landing-tier-name]');
+    const dailyEl = button.querySelector('[data-landing-tier-daily]');
+    const perksEl = button.querySelector('[data-landing-tier-perks]');
+    const actionEl = button.querySelector('[data-landing-tier-action]');
+    if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
+    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+    if (perksEl) perksEl.textContent = t(VIP_LANDING_PERKS[optionTier]);
+    const current = loggedIn && myVip.tier === optionTier;
+    button.classList.toggle('current', current);
+    button.disabled = loggedIn && (current || vipBusy);
+    button.setAttribute('aria-pressed', String(current));
+    if (actionEl) {
+      actionEl.textContent = !loggedIn
+        ? t('登录后开通')
+        : current
+          ? t('当前等级')
+          : vipBusy
+            ? t('申请中…')
+            : myVip.tier
+              ? t('升级')
+              : t('申请开通');
+    }
+  });
+}
+
+function updateVipCountdown() {
+  if (!els.vipNext || !myVip || !myVip.tier) return;
+  let target = myVip.nextRewardAt;
+  if (!target) {
+    // 以北京时间 0 点为一天的分界
+    const dayKey = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    target = Date.parse(`${dayKey}T00:00:00.000Z`) - 8 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000;
+  }
+  els.vipNext.textContent = t('距离下一次发放还有 {time}', {
+    time: formatVipCountdown(target - Date.now()),
+  });
+}
+
+function renderVipModal() {
+  if (!els.vipModal) return;
+  const loggedIn = Boolean(me.name) && Boolean(myVip);
+  if (els.vipGuest) els.vipGuest.hidden = loggedIn;
+  if (els.vipMember) els.vipMember.hidden = !loggedIn;
+  if (!loggedIn) return;
+
+  if (els.vipName) els.vipName.textContent = me.name;
+  const tier = myVip.tier;
+  if (els.vipTierBadge) {
+    els.vipTierBadge.textContent = tier ? tierDisplayName(tier) : t('未开通 VIP');
+    els.vipTierBadge.className = `vip-tier-badge ${tier ? `vip-tier-badge-${tier}` : 'vip-tier-badge-none'}`;
+  }
+  if (els.vipCoins) els.vipCoins.textContent = String(myVip.coins);
+  if (els.vipDaily) {
+    els.vipDaily.textContent = tier
+      ? t('每日可领取 {n} 53 币', { n: myVip.dailyCoins })
+      : t('开通 VIP 后每天可领取 53 币');
+  }
+  if (els.vipNext) els.vipNext.hidden = !tier;
+
+  if (els.vipTierOptions) {
+    els.vipTierOptions.querySelectorAll('[data-vip-tier]').forEach((button) => {
+      const optionTier = button.dataset.vipTier;
+      const info = VIP_TIERS[optionTier];
+      if (!info) return;
+      const nameEl = button.querySelector('[data-vip-option-name]');
+      const dailyEl = button.querySelector('[data-vip-option-daily]');
+      const actionEl = button.querySelector('[data-vip-action]');
+      if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
+      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币', { n: info.dailyCoins });
+      const current = tier === optionTier;
+      button.classList.toggle('current', current);
+      button.disabled = current || vipBusy;
+      button.setAttribute('aria-pressed', String(current));
+      if (actionEl) {
+        actionEl.textContent = current
+          ? t('当前等级')
+          : vipBusy
+            ? t('申请中…')
+            : tier
+              ? t('升级')
+              : t('申请开通');
+      }
+    });
+  }
+  updateVipCountdown();
+}
+
+function updateVipUI() {
+  const hasProfile = Boolean(me.name) && Boolean(myVip);
+  if (els.vipChip) {
+    els.vipChip.hidden = IS_LOCAL || !hasProfile;
+    if (hasProfile) {
+      els.vipChipTier.textContent = myVip.tier ? tierDisplayName(myVip.tier) : t('未开通 VIP');
+      els.vipChip.dataset.tier = myVip.tier || 'none';
+      els.vipChipCoins.textContent = String(myVip.coins);
+      els.vipChip.title = t('VIP 会员中心');
+    }
+  }
+  if (els.meVipBtn) {
+    els.meVipBtn.hidden = IS_LOCAL || !hasProfile;
+    if (hasProfile) {
+      els.meVipTier.textContent = myVip.tier ? tierDisplayName(myVip.tier) : t('未开通 VIP');
+      els.meVipCoins.textContent = String(myVip.coins);
+    }
+  }
+  renderLandingAccount();
+  renderLandingVipSummary();
+  if (els.vipModal && !els.vipModal.hidden) renderVipModal();
+}
+
+function setMyVip(raw) {
+  myVip = normalizeVipProfile(raw);
+  if (me.name) {
+    if (myVip.tier) vipTiers.set(me.name, myVip.tier);
+    else vipTiers.delete(me.name);
+  }
+  updateVipUI();
+  refreshVipDecorations();
+}
+
+async function refreshMyVip() {
+  if (IS_LOCAL || !me.name) return;
+  try {
+    const response = await fetch('/api/vip/me', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.vip) return;
+    setMyVip(data.vip);
+  } catch {
+    // 静默失败：余额保留上一次显示，不打断聊天
+  }
+}
+
+async function applyVipTier(tier) {
+  if (vipBusy || !VIP_TIERS[tier] || !me.name) return;
+  vipBusy = true;
+  updateVipUI();
+  try {
+    const response = await fetch('/api/vip/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tier }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('VIP 申请失败，请稍后再试')));
+    if (data.vip) setMyVip(data.vip);
+    const appliedTier = data.vip && data.vip.tier ? data.vip.tier : tier;
+    toast(t('VIP 申请已自动通过：{tier}', { tier: tierDisplayName(appliedTier) }));
+  } catch (error) {
+    toast(localizeMessage(error.message || t('VIP 申请失败，请稍后再试')));
+  } finally {
+    vipBusy = false;
+    updateVipUI();
+  }
+}
+
+function openVipModal() {
+  if (!els.vipModal) return;
+  els.vipModal.hidden = false;
+  renderVipModal();
+  if (me.name && !IS_LOCAL) refreshMyVip();
+  clearInterval(vipCountdownTimer);
+  vipCountdownTimer = setInterval(() => {
+    if (els.vipModal.hidden || !myVip || !myVip.tier) return;
+    updateVipCountdown();
+  }, 1000);
+}
+
+function closeVipModal() {
+  if (!els.vipModal) return;
+  els.vipModal.hidden = true;
+  clearInterval(vipCountdownTimer);
+  vipCountdownTimer = null;
 }
 
 function makeRandomId(prefix) {
@@ -642,10 +1000,11 @@ function updateSendButton() {
 }
 
 function updateMeUI() {
-  els.meName.textContent = me.name || '…';
+  setDisplayName(els.meName, me.name || '…', me.name || '', { badge: Boolean(me.name) });
   els.meAvatar.textContent = avatarChar(me.name);
   applyAvatar(els.meAvatar, me.name);
   updateAvatarControls();
+  updateVipUI();
 }
 
 function renderEmpty() {
@@ -684,7 +1043,7 @@ function renderOnline(names) {
 
     const nameEl = document.createElement('span');
     nameEl.className = 'online-name';
-    nameEl.textContent = name;
+    setDisplayName(nameEl, name, name);
 
     li.append(avatar, nameEl);
     if (name === me.name) {
@@ -712,10 +1071,16 @@ async function refreshMembers() {
         name: String(m.name),
         registered: Boolean(m.registered),
         avatar: typeof m.avatar === 'string' ? m.avatar : '',
+        vip: typeof m.vip === 'string' && VIP_TIERS[m.vip] ? m.vip : '',
       }));
+      for (const member of members) {
+        if (member.vip) vipTiers.set(member.name, member.vip);
+        else vipTiers.delete(member.name);
+      }
       renderMembers();
       updateMeUI();
       refreshMessageAvatars();
+      refreshVipDecorations();
       if (privateChatPeer) applyAvatar(els.privateChatAvatar, privateChatPeer);
       updatePrivateChatPanelState();
       if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
@@ -763,7 +1128,7 @@ function renderMembers() {
     applyAvatar(avatar, member.name);
     const nameEl = document.createElement('span');
     nameEl.className = 'member-name';
-    nameEl.textContent = member.name;
+    setDisplayName(nameEl, member.name, member.name);
     const status = memberStatus(member);
     const tag = document.createElement('span');
     tag.className = 'member-tag ' + status.cls;
@@ -855,6 +1220,8 @@ function renderPrivateChatMessages() {
   for (const msg of list) {
     const row = document.createElement('div');
     row.className = 'pm-row' + (msg.from === me.name ? ' mine' : '');
+    row.dataset.vipSender = msg.from;
+    row.dataset.vip = vipTierOf(msg.from);
     const bubble = document.createElement('div');
     bubble.className = 'pm-bubble';
     bubble.textContent = msg.text;
@@ -970,6 +1337,8 @@ function appendMessage(msg, animate) {
   row.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' new' : '');
   row.dataset.id = msg.id;
   row.dataset.avatarName = msg.name;
+  row.dataset.vipSender = msg.name;
+  row.dataset.vip = vipTierOf(msg.name);
 
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
@@ -983,7 +1352,7 @@ function appendMessage(msg, animate) {
   meta.className = 'msg-meta';
   const nameEl = document.createElement('span');
   nameEl.className = 'msg-name';
-  nameEl.textContent = msg.name;
+  setDisplayName(nameEl, msg.name, msg.name, { badge: true });
   const timeEl = document.createElement('span');
   timeEl.className = 'msg-time';
   timeEl.textContent = formatTime(msg.time);
@@ -1037,6 +1406,8 @@ function appendPrivateMessage(msg, animate) {
   row.dataset.id = msg.id;
   row.dataset.kind = 'private';
   row.dataset.avatarName = msg.from;
+  row.dataset.vipSender = msg.from;
+  row.dataset.vip = vipTierOf(msg.from);
 
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
@@ -1050,7 +1421,7 @@ function appendPrivateMessage(msg, animate) {
   meta.className = 'msg-meta';
   const nameEl = document.createElement('span');
   nameEl.className = 'msg-name';
-  nameEl.textContent = mine ? t('你 → {name}', { name: msg.to }) : msg.from;
+  setDisplayName(nameEl, mine ? t('你 → {name}', { name: msg.to }) : msg.from, msg.from, { badge: true });
   const badge = document.createElement('span');
   badge.className = 'msg-badge';
   badge.textContent = t('私聊');
@@ -1221,10 +1592,16 @@ function connect() {
 
   source.addEventListener('init', (event) => {
     const data = JSON.parse(event.data);
+    if (data.vipTiers && typeof data.vipTiers === 'object') {
+      vipTiers = new Map(
+        Object.entries(data.vipTiers).filter(([, tier]) => Boolean(VIP_TIERS[tier])),
+      );
+    }
     // 服务器会把名字统一成班级名单里的写法（例如 karl -> Karl）
     if (data.you) {
       if (data.you.name) me.name = data.you.name;
       if (typeof data.you.avatar === 'string') me.avatar = data.you.avatar;
+      if (data.you.vip) setMyVip(data.you.vip);
       updateMeUI();
     }
     seenIds = new Set();
@@ -1245,6 +1622,7 @@ function connect() {
     setConnected(true);
     if (privateChatPeer && !els.privateChatPanel.hidden) renderPrivateChatMessages();
     refreshMembers();
+    refreshVipDecorations();
     scrollToBottom(false);
     els.input.focus();
   });
@@ -1273,6 +1651,28 @@ function connect() {
     const data = JSON.parse(event.data);
     if (!data || !data.name) return;
     setAvatarForMember(data.name, data.avatar || '');
+  });
+
+  source.addEventListener('vip', (event) => {
+    const data = JSON.parse(event.data);
+    if (!data || !data.name) return;
+    if (VIP_TIERS[data.tier]) vipTiers.set(data.name, data.tier);
+    else vipTiers.delete(data.name);
+    if (data.name === me.name && myVip && myVip.tier !== (data.tier || '')) {
+      myVip.tier = data.tier || '';
+      myVip.dailyCoins = myVip.tier ? tierDailyCoins(myVip.tier) : 0;
+      updateVipUI();
+    }
+    renderOnline(currentOnlineNames);
+    refreshMessageAvatars();
+    refreshVipDecorations();
+    if (privateChatPeer) applyAvatar(els.privateChatAvatar, privateChatPeer);
+    if (els.vipModal && !els.vipModal.hidden) renderVipModal();
+  });
+
+  source.addEventListener('vipSelf', (event) => {
+    const data = JSON.parse(event.data);
+    if (data && data.vip) setMyVip(data.vip);
   });
 
   source.addEventListener('moderation', (event) => {
@@ -1987,6 +2387,8 @@ async function handleNameSubmit(event) {
 
 // ---------- 学生账号：起始页 / Sign up / Log in / Logout ----------
 function showLanding() {
+  landingLoggedIn = false;
+  closeVipModal();
   els.app.hidden = true;
   els.authView.hidden = true;
   els.landingView.hidden = false;
@@ -1997,6 +2399,8 @@ function showLanding() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  renderLandingAccount();
+  renderLandingVipSummary();
   updateSettingsTriggers();
 }
 
@@ -2022,9 +2426,11 @@ function showAuth(mode) {
   updateSettingsTriggers();
 }
 
-async function enterChat(name, avatar = '') {
+async function enterChat(name, avatar = '', vip) {
+  landingLoggedIn = false;
   me.name = name;
   me.avatar = avatar || '';
+  if (vip !== undefined) setMyVip(vip);
   updateMeUI();
   els.app.hidden = false;
   els.landingView.hidden = true;
@@ -2038,7 +2444,68 @@ async function enterChat(name, avatar = '') {
   connect();
 }
 
+// 登录 / 注册后先留在起始页：直接显示剩余的 53 币和可申请的 VIP 分类
+function showLandingWithAccount(data) {
+  landingLoggedIn = true;
+  closeVipModal();
+  me.name = data.name || '';
+  me.avatar = data.avatar || '';
+  setMyVip(data.vip);
+  els.app.hidden = true;
+  els.authView.hidden = true;
+  els.landingView.hidden = false;
+  els.nameModal.hidden = true;
+  els.blockedModal.hidden = true;
+  els.deleteAccountModal.hidden = true;
+  els.emojiPanel.hidden = true;
+  hideMentionPicker();
+  closePrivateChat();
+  closeSidebar();
+  updateMeUI();
+  updateSettingsTriggers();
+}
+
+// 从聊天室返回起始页（保持登录）：仍然能看到自己的 53 币余额与 VIP 分类
+function goHome() {
+  if (IS_LOCAL || !me.name || !myVip) {
+    showLanding();
+    return;
+  }
+  closeVipModal();
+  if (source) {
+    source.close();
+    source = null;
+  }
+  cleanupLocal();
+  blocked = false;
+  setMuted(false);
+  setConnected(false, 'connecting');
+  seenIds = new Set();
+  recallButtons.clear();
+  els.messageList.innerHTML = '';
+  hideNewMsgButton();
+  renderEmpty();
+  renderOnline([]);
+  els.input.value = '';
+  hideMentionPicker();
+  closePrivateChat();
+  closeSidebar();
+  els.blockedModal.hidden = true;
+  els.emojiPanel.hidden = true;
+  landingLoggedIn = true;
+  els.app.hidden = true;
+  els.authView.hidden = true;
+  els.landingView.hidden = false;
+  els.nameModal.hidden = true;
+  els.deleteAccountModal.hidden = true;
+  updateMeUI();
+  updateSettingsTriggers();
+  refreshMyVip();
+}
+
 function leaveChat() {
+  landingLoggedIn = false;
+  closeVipModal();
   if (source) {
     source.close();
     source = null;
@@ -2065,6 +2532,8 @@ function leaveChat() {
   els.deleteAccountBtn.hidden = true;
   me.name = '';
   me.avatar = '';
+  myVip = null;
+  vipTiers = new Map();
   avatarRequestSeq += 1;
   avatarBusy = false;
   if (els.avatarFileInput) els.avatarFileInput.value = '';
@@ -2076,6 +2545,9 @@ function leaveChat() {
   myPrivateMessages = [];
   renderMembers();
   closeSidebar();
+  updateVipUI();
+  renderLandingAccount();
+  renderLandingVipSummary();
   updateSettingsTriggers();
 }
 
@@ -2188,7 +2660,7 @@ async function handleSignupSubmit(event) {
   els.signupName.value = '';
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
-  await enterChat(data.name || name, data.avatar || '');
+  showLandingWithAccount(data);
   toast(t('注册成功，欢迎你，{name}！', { name: data.name || name }));
 }
 
@@ -2210,7 +2682,7 @@ async function handleLoginSubmit(event) {
   );
   if (!data) return;
   els.loginPassword.value = '';
-  await enterChat(data.name || name, data.avatar || '');
+  showLandingWithAccount(data);
   toast(t('欢迎回来，{name}！', { name: data.name || name }));
 }
 
@@ -2231,7 +2703,7 @@ async function restoreAuth() {
     const response = await fetch('/api/auth/me', { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (data.authenticated && data.name) {
-      await enterChat(data.name, data.avatar || '');
+      await enterChat(data.name, data.avatar || '', data.vip);
       return;
     }
   } catch {
@@ -2289,6 +2761,42 @@ function bindEvents() {
   els.authBackBtn.addEventListener('click', showLanding);
   els.toLoginBtn.addEventListener('click', () => showAuth('login'));
   els.toSignupBtn.addEventListener('click', () => showAuth('signup'));
+  els.landingVipBtn.addEventListener('click', openVipModal);
+  els.landingTierList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-landing-tier]');
+    if (!button || button.disabled) return;
+    if (!landingLoggedIn || !me.name || !myVip) {
+      openVipModal();
+      return;
+    }
+    applyVipTier(button.dataset.landingTier);
+  });
+  els.vipChip.addEventListener('click', openVipModal);
+  els.meVipBtn.addEventListener('click', () => {
+    openVipModal();
+    closeSidebar();
+  });
+  els.vipCloseBtn.addEventListener('click', closeVipModal);
+  els.vipModal.addEventListener('click', (event) => {
+    if (event.target === els.vipModal) closeVipModal();
+  });
+  els.vipGuestLoginBtn.addEventListener('click', () => {
+    closeVipModal();
+    showAuth('login');
+  });
+  els.vipGuestSignupBtn.addEventListener('click', () => {
+    closeVipModal();
+    showAuth('signup');
+  });
+  els.vipTierOptions.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-vip-tier]');
+    if (button && !button.disabled) applyVipTier(button.dataset.vipTier);
+  });
+  els.enterChatBtn.addEventListener('click', () => {
+    if (me.name) enterChat(me.name, me.avatar);
+  });
+  els.goHomeBtn.addEventListener('click', goHome);
+  els.landingLogoutBtn.addEventListener('click', handleLogout);
   els.signupForm.addEventListener('submit', handleSignupSubmit);
   els.authLoginForm.addEventListener('submit', handleLoginSubmit);
   els.logoutBtn.addEventListener('click', handleLogout);
@@ -2404,6 +2912,10 @@ function bindEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (!els.vipModal.hidden) {
+        closeVipModal();
+        return;
+      }
       if (!els.settingsModal.hidden) {
         closeSettings();
         return;
@@ -2472,6 +2984,7 @@ async function init() {
     els.logoutBtn.hidden = true;
     els.deleteAccountBtn.hidden = true;
     els.avatarEditBtn.hidden = true;
+    els.goHomeBtn.hidden = true;
     els.membersHead.hidden = true;
     els.memberList.innerHTML = '';
     els.privateChatPanel.hidden = true;

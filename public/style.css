@@ -2538,3 +2538,1337 @@ html[data-reduce-motion="true"] *::after {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ============================================================
+   VIP 会员与 53 币
+   ============================================================ */
+
+/* ---------- 起始页：VIP 入口与已登录余额 ---------- */
+.welcome-account {
+  margin-bottom: 4px;
+  padding: 14px 16px 14px;
+  border: 1px solid #eadfc8;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fffaf0, #f7f2ff);
+  text-align: left;
+  box-shadow: 0 10px 24px rgba(96, 74, 26, 0.08);
+}
+
+.welcome-account-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-account-coin {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff2c9, #f0c75e);
+  font-size: 20px;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(166, 112, 20, 0.2);
+}
+
+.welcome-account-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-account-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #2c3044;
+}
+
+.welcome-account-label {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #93866c;
+}
+
+.welcome-account-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 10px;
+  color: #8a6416;
+}
+
+.welcome-account-balance strong {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
+  color: #8a5b00;
+}
+
+.welcome-account-balance span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.welcome-account .primary-btn {
+  margin-top: 2px;
+}
+
+.welcome-logout {
+  display: block;
+  margin: 6px auto 0;
+  padding: 4px 10px;
+  color: #8b86a0;
+  font-size: 12px;
+}
+
+.vip-entry {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(154, 136, 96, 0.32);
+}
+
+.vip-entry-title {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 7px;
+  text-indent: 7px;
+  color: #b18735;
+  background: linear-gradient(135deg, #9a6e1c, #e0a93a 55%, #8f5d12);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.vip-entry-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 218, 140, 0.25);
+  border-radius: 15px;
+  background: linear-gradient(135deg, #141a36, #33213f 56%, #5b2036);
+  color: #ffe7b0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(24, 20, 50, 0.26);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.vip-entry-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 14px 26px rgba(24, 20, 50, 0.32);
+}
+
+.vip-entry-btn:active {
+  transform: scale(0.985);
+}
+
+.vip-entry-btn:focus-visible {
+  outline: 2px solid #d8a53c;
+  outline-offset: 3px;
+}
+
+.vip-entry-gem {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.vip-entry-arrow {
+  opacity: 0.8;
+  font-weight: 700;
+}
+
+.vip-entry-sub {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #8b8aa0;
+}
+
+/* ---------- 钻石等级徽章 ---------- */
+.vip-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.vip-tier-badge-white {
+  border-color: #a9cbe8;
+  background: linear-gradient(135deg, #e8f4ff, #c5dff5);
+  color: #2f6690;
+}
+
+.vip-tier-badge-gold {
+  border-color: #d7a43d;
+  background: linear-gradient(135deg, #fff0c2, #f0c04e);
+  color: #6b4500;
+}
+
+.vip-tier-badge-red {
+  border-color: #ff9db0;
+  background: linear-gradient(135deg, #ff5d7c, #c2173f);
+  color: #fff;
+}
+
+.vip-tier-badge-none {
+  border-color: #dbe1ea;
+  background: #f1f3f7;
+  color: #7a8698;
+}
+
+/* ---------- 聊天页顶部余额入口 ---------- */
+.vip-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid rgba(180, 140, 60, 0.35);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fffaf0, #f7f0ff);
+  color: #6a4a12;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.vip-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(180, 140, 60, 0.6);
+  box-shadow: 0 6px 16px rgba(96, 74, 26, 0.14);
+}
+
+.vip-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vip-chip[data-tier="white"] {
+  border-color: rgba(124, 170, 208, 0.55);
+  background: linear-gradient(135deg, #f7fcff, #e6f2fd);
+  color: #2f6690;
+}
+
+.vip-chip[data-tier="gold"] {
+  border-color: rgba(200, 150, 30, 0.55);
+  background: linear-gradient(135deg, #fff8e2, #ffeec0);
+  color: #7a4d00;
+}
+
+.vip-chip[data-tier="red"] {
+  border-color: rgba(220, 40, 70, 0.45);
+  background: linear-gradient(135deg, #fff0f4, #ffd9e2);
+  color: #9b1031;
+}
+
+.vip-chip-gem {
+  line-height: 1;
+}
+
+.vip-chip-coins {
+  padding-left: 6px;
+  border-left: 1px solid currentColor;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 侧栏我的 VIP 信息 ---------- */
+.me-vip-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border: 1px solid rgba(190, 154, 80, 0.32);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffaf0, #faf4ff);
+  color: #7a5a14;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.me-vip-btn:hover {
+  border-color: rgba(190, 154, 80, 0.55);
+  background: linear-gradient(135deg, #fff4da, #f3e9ff);
+}
+
+.me-vip-btn:active {
+  transform: scale(0.985);
+}
+
+.me-vip-gem {
+  line-height: 1;
+}
+
+.me-vip-sep {
+  opacity: 0.45;
+}
+
+.me-vip-coins {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- VIP 会员中心弹窗 ---------- */
+.vip-overlay {
+  z-index: 110;
+  padding: 18px;
+}
+
+.vip-panel {
+  width: min(980px, 100%);
+  max-height: calc(100dvh - 36px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 36px 100px rgba(8, 12, 34, 0.5);
+  animation: modal-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.vip-panel-header {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 26px 16px;
+  background: linear-gradient(135deg, #0c1228, #1e1836 56%, #3a1730);
+  color: #fff;
+}
+
+.vip-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 2.6px;
+  color: #c9b27c;
+}
+
+.vip-panel-heading h2 {
+  margin-top: 2px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #ffe3a6;
+}
+
+.vip-panel-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #d5c9e6;
+}
+
+.vip-close {
+  color: #e8dcc0;
+}
+
+.vip-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.vip-panel-body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  background: #f7f8fc;
+  scrollbar-width: thin;
+}
+
+.vip-benefits-figure {
+  margin: 0 0 16px;
+}
+
+.vip-benefits-link {
+  display: block;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0d1228;
+  box-shadow: 0 10px 28px rgba(19, 24, 52, 0.2);
+  cursor: zoom-in;
+}
+
+.vip-benefits-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 46vh;
+  margin: 0 auto;
+}
+
+.vip-account-card {
+  padding: 18px 20px;
+  border: 1px solid #e8e3f2;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(38, 42, 84, 0.06);
+}
+
+.vip-guest {
+  padding: 8px 6px 4px;
+  text-align: center;
+}
+
+.vip-guest-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eef3ff, #f7edff);
+  font-size: 25px;
+  line-height: 1;
+}
+
+.vip-guest h3 {
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #2b314e;
+}
+
+.vip-guest p {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #7b8199;
+}
+
+.vip-guest-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.vip-guest-actions .primary-btn,
+.vip-guest-actions .secondary-btn {
+  margin-top: 0;
+}
+
+.vip-member-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.vip-member-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vip-member-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #252b45;
+}
+
+.vip-balance {
+  text-align: right;
+}
+
+.vip-balance-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8f8aa6;
+}
+
+.vip-balance-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #8a5b00;
+  font-variant-numeric: tabular-nums;
+}
+
+.vip-balance-number > span:first-child {
+  font-size: 20px;
+}
+
+.vip-reward-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #faf6ec;
+  color: #7d6630;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.vip-reward-line #vipNext {
+  color: #8f8aa6;
+  font-variant-numeric: tabular-nums;
+}
+
+.vip-options-title {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #343a54;
+}
+
+.vip-tier-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vip-tier-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1.5px solid #e3e5ef;
+  border-radius: 15px;
+  background: #fbfbfe;
+  color: #3b4058;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.vip-tier-option:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(45, 40, 90, 0.12);
+}
+
+.vip-tier-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vip-tier-option:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.vip-tier-option-white {
+  border-color: #d5e6f4;
+}
+
+.vip-tier-option-gold {
+  border-color: #efd79a;
+}
+
+.vip-tier-option-red {
+  border-color: #f3bcc9;
+}
+
+.vip-tier-option.current {
+  border-color: #d1a640;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 1px rgba(209, 166, 64, 0.25);
+  opacity: 1;
+}
+
+.vip-option-gem {
+  flex: none;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.vip-tier-option-white .vip-option-gem {
+  filter: saturate(0.6) brightness(1.15);
+}
+
+.vip-option-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.vip-option-name {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.vip-option-daily {
+  font-size: 10.5px;
+  color: #8d8aa2;
+  white-space: nowrap;
+}
+
+.vip-option-action {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.vip-tier-option.current .vip-option-action {
+  background: #f1e4c3;
+  color: #7a5a10;
+}
+
+.vip-tier-option:disabled:not(.current) .vip-option-action {
+  background: #eceef4;
+  color: #9aa1b3;
+}
+
+.vip-auto-note {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #9693a8;
+}
+
+/* ---------- VIP 头像框 ---------- */
+.avatar.vip-frame-white {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px #9cc9ea,
+    0 0 12px rgba(126, 183, 228, 0.75);
+}
+
+.avatar.vip-frame-gold {
+  box-shadow:
+    0 0 0 2px #fff8e3,
+    0 0 0 4px #f0b429,
+    0 0 16px rgba(240, 180, 41, 0.7);
+}
+
+.avatar.vip-frame-red {
+  box-shadow:
+    0 0 0 2px #fff0f4,
+    0 0 0 4px #e0244a,
+    0 0 20px rgba(224, 36, 74, 0.65);
+  animation: vip-red-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes vip-red-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px #fff0f4,
+      0 0 0 4px #e0244a,
+      0 0 16px rgba(224, 36, 74, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px #fff0f4,
+      0 0 0 5px #ff5676,
+      0 0 26px rgba(255, 70, 110, 0.85);
+  }
+}
+
+/* ---------- VIP 专属名称 ---------- */
+.vip-name-text {
+  display: inline;
+}
+
+.vip-name-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  line-height: 1.6;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.vip-name-badge-white {
+  background: linear-gradient(135deg, #6ea6cf, #bcd7e9);
+  color: #203d56;
+}
+
+.vip-name-badge-gold {
+  background: linear-gradient(135deg, #c98a12, #f3c64f);
+  color: #4a2f00;
+}
+
+.vip-name-badge-red {
+  background: linear-gradient(135deg, #c2173f, #f25b7c);
+  color: #ffffff;
+}
+
+.vip-name-white .vip-name-text {
+  color: #3d769f;
+  background: linear-gradient(135deg, #346b92, #8fc1e2 50%, #4f86ac);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+.vip-name-gold .vip-name-text {
+  color: #a06a03;
+  background: linear-gradient(135deg, #8f5d00, #e2a51f 48%, #a56d00);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+.vip-name-red .vip-name-text {
+  color: #b01236;
+  background: linear-gradient(135deg, #9d0d2e, #ef466a 50%, #b01236);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+/* ---------- 金钻 / 红钻专属文字颜色 ---------- */
+.msg[data-vip="gold"] .bubble {
+  border-color: rgba(212, 160, 40, 0.55);
+  background: linear-gradient(135deg, #fffdf5, #fff3d6);
+  color: #8a5a00;
+  box-shadow: 0 3px 12px rgba(201, 150, 30, 0.16);
+}
+
+.msg[data-vip="gold"].mine .bubble {
+  border-color: rgba(212, 160, 40, 0.6);
+  background: linear-gradient(135deg, #fff8e4, #ffecb9);
+  color: #7a4d00;
+  box-shadow: 0 5px 16px rgba(201, 150, 30, 0.28);
+}
+
+.msg[data-vip="red"] .bubble {
+  border-color: rgba(224, 36, 74, 0.5);
+  background: linear-gradient(135deg, #fff6f8, #ffe0e8);
+  color: #a80f33;
+  box-shadow: 0 3px 14px rgba(224, 36, 74, 0.18);
+}
+
+.msg[data-vip="red"].mine .bubble {
+  border-color: rgba(224, 36, 74, 0.6);
+  background: linear-gradient(135deg, #ffeef3, #ffd4de);
+  color: #8f0a2a;
+  box-shadow:
+    0 6px 20px rgba(224, 36, 74, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.msg.private[data-vip="gold"] .private-bubble {
+  border-color: rgba(212, 160, 40, 0.55);
+  background: linear-gradient(135deg, #fffdf5, #fff3d6);
+  box-shadow: 0 3px 12px rgba(201, 150, 30, 0.16);
+}
+
+.msg.private[data-vip="gold"] .private-label,
+.msg.private[data-vip="gold"] .private-text {
+  color: #7a4d00;
+}
+
+.msg.private[data-vip="gold"] .private-text {
+  border-top-color: rgba(201, 150, 30, 0.2);
+}
+
+.msg.private[data-vip="red"] .private-bubble {
+  border-color: rgba(224, 36, 74, 0.5);
+  background: linear-gradient(135deg, #fff6f8, #ffe0e8);
+  box-shadow: 0 3px 14px rgba(224, 36, 74, 0.18);
+}
+
+.msg.private[data-vip="red"] .private-label,
+.msg.private[data-vip="red"] .private-text {
+  color: #a80f33;
+}
+
+.msg.private[data-vip="red"] .private-text {
+  border-top-color: rgba(224, 36, 74, 0.2);
+}
+
+.pm-row[data-vip="gold"] .pm-bubble {
+  border-color: rgba(212, 160, 40, 0.4);
+  background: linear-gradient(135deg, #fffdf5, #fff3d6);
+  color: #7a4d00;
+}
+
+.pm-row[data-vip="red"] .pm-bubble {
+  border-color: rgba(224, 36, 74, 0.4);
+  background: linear-gradient(135deg, #fff6f8, #ffe0e8);
+  color: #a80f33;
+}
+
+/* ---------- VIP 响应式 ---------- */
+@media (max-width: 720px) {
+  .vip-overlay {
+    padding: 0;
+  }
+
+  .vip-panel {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .vip-panel-header {
+    padding: 16px 18px 12px;
+  }
+
+  .vip-panel-body {
+    padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .vip-account-card {
+    padding: 14px;
+  }
+
+  .vip-tier-options {
+    grid-template-columns: 1fr;
+  }
+
+  .vip-member-head {
+    align-items: flex-start;
+  }
+
+  .vip-balance {
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .vip-chip {
+    gap: 4px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .vip-chip-tier {
+    display: none;
+  }
+
+  .vip-chip-coins {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .chat-header {
+    gap: 6px;
+  }
+
+  .chat-header .conn-pill {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 420px) {
+  .chat-header .conn-pill {
+    display: none;
+  }
+}
+
+/* ============================================================
+   起始页：剩余 53 币 + VIP 分类直接展示
+   ============================================================ */
+.welcome-card.landing-card {
+  width: min(960px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: 26px;
+  padding: 30px 30px 28px;
+}
+
+.landing-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.landing-main .welcome-desc {
+  margin-bottom: 16px;
+}
+
+.landing-main .welcome-account {
+  width: 100%;
+}
+
+.landing-vip-panel {
+  min-width: 0;
+  padding: 18px 18px 14px;
+  border: 1px solid rgba(255, 220, 160, 0.16);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(106, 169, 255, 0.22), transparent 44%),
+    radial-gradient(circle at 100% 100%, rgba(255, 67, 104, 0.2), transparent 46%),
+    linear-gradient(140deg, #0c1227, #221636 58%, #3c1429);
+  color: #f4ecff;
+  text-align: left;
+  box-shadow: 0 18px 40px rgba(18, 14, 48, 0.28);
+}
+
+.landing-vip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.landing-vip-head .vip-eyebrow {
+  font-size: 9.5px;
+  letter-spacing: 2.2px;
+  color: #c9b27c;
+}
+
+.landing-vip-title {
+  margin: 2px 0 1px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: #ffd77a;
+  background: linear-gradient(135deg, #fff2c8, #f3b64b 55%, #ff8fa5);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.landing-vip-sub {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #cfc3e6;
+}
+
+.landing-vip-image-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 220, 150, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffe3a6;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.landing-vip-image-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 220, 150, 0.6);
+  transform: translateY(-1px);
+}
+
+.landing-vip-image-btn:focus-visible {
+  outline: 2px solid #ffd77a;
+  outline-offset: 2px;
+}
+
+.landing-vip-status {
+  margin: 12px 0 10px;
+  padding: 8px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e9def7;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.landing-vip-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.landing-tier {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 11px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #f5f0ff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.landing-tier:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow: 0 8px 18px rgba(4, 6, 20, 0.3);
+}
+
+.landing-tier:focus-visible {
+  outline: 2px solid #ffd77a;
+  outline-offset: 2px;
+}
+
+.landing-tier:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.landing-tier.current {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 1.5px #ffd77a,
+    0 0 18px rgba(255, 200, 100, 0.16);
+}
+
+.landing-tier-white {
+  border-color: rgba(160, 205, 240, 0.45);
+  background: linear-gradient(160deg, rgba(197, 229, 255, 0.16), rgba(255, 255, 255, 0.03));
+}
+
+.landing-tier-gold {
+  border-color: rgba(243, 190, 90, 0.5);
+  background: linear-gradient(160deg, rgba(255, 205, 100, 0.15), rgba(255, 255, 255, 0.03));
+}
+
+.landing-tier-red {
+  border-color: rgba(255, 120, 146, 0.5);
+  background: linear-gradient(160deg, rgba(255, 90, 120, 0.18), rgba(255, 255, 255, 0.03));
+}
+
+.landing-tier-gem {
+  font-size: 14px;
+  line-height: 1.1;
+  transition: transform 0.15s ease;
+}
+
+.landing-tier:hover:not(:disabled) .landing-tier-gem {
+  transform: scale(1.12);
+}
+
+.landing-tier-white .landing-tier-gem {
+  filter: saturate(0.45) brightness(1.25);
+}
+
+.landing-tier-name {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.landing-tier-white .landing-tier-name {
+  color: #e3f3ff;
+}
+
+.landing-tier-gold .landing-tier-name {
+  color: #ffe3a6;
+}
+
+.landing-tier-red .landing-tier-name {
+  color: #ffd0da;
+}
+
+.landing-tier-daily {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.landing-tier-white .landing-tier-daily {
+  color: #b9dcf7;
+}
+
+.landing-tier-gold .landing-tier-daily {
+  color: #ffd77a;
+}
+
+.landing-tier-red .landing-tier-daily {
+  color: #ffb3c2;
+}
+
+.landing-tier-perks {
+  min-height: 30px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #c9c1dd;
+}
+
+.landing-tier-action {
+  width: 100%;
+  margin-top: 3px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.landing-tier-white .landing-tier-action {
+  background: rgba(160, 205, 240, 0.2);
+  color: #e3f3ff;
+}
+
+.landing-tier-gold .landing-tier-action {
+  background: rgba(255, 215, 122, 0.16);
+  color: #ffe3a6;
+}
+
+.landing-tier-red .landing-tier-action {
+  background: rgba(255, 150, 170, 0.16);
+  color: #ffd0da;
+}
+
+.landing-tier.current .landing-tier-action {
+  background: #ffe3a6;
+  color: #4a3100;
+}
+
+.landing-vip-auto {
+  margin-top: 9px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #a99fc2;
+}
+
+/* 注册 / 登录表单底部的 VIP 分类预览 */
+.auth-vip-preview {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(154, 136, 96, 0.3);
+  text-align: left;
+}
+
+.auth-vip-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #7f7b93;
+}
+
+.auth-vip-preview-title {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #b18735;
+}
+
+.auth-vip-preview-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.auth-vip-balance {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  border: 1px solid #eadfc8;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffaf0, #f7f2ff);
+}
+
+.auth-vip-balance-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fff2c9, #f0c75e);
+  font-size: 15px;
+}
+
+.auth-vip-balance span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.auth-vip-balance small {
+  font-size: 9.5px;
+  color: #93866c;
+}
+
+.auth-vip-balance strong {
+  font-size: 12.5px;
+  color: #6b4500;
+}
+
+.auth-vip-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 4px 6px;
+  border: 1px solid #e5e5ef;
+  border-radius: 11px;
+  background: #fafafd;
+}
+
+.auth-vip-pill b {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.auth-vip-pill small {
+  font-size: 10px;
+  color: #8d8aa2;
+}
+
+.auth-vip-pill em {
+  min-height: 24px;
+  margin-top: 2px;
+  font-size: 9px;
+  line-height: 1.25;
+  font-style: normal;
+  text-align: center;
+  color: #8d8aa2;
+}
+
+.auth-vip-pill-white {
+  border-color: #d5e6f4;
+  background: linear-gradient(160deg, #f4fbff, #eaf4fd);
+}
+
+.auth-vip-pill-white b {
+  color: #2f6690;
+}
+
+.auth-vip-pill-gold {
+  border-color: #efd79a;
+  background: linear-gradient(160deg, #fffaf0, #fff1cf);
+}
+
+.auth-vip-pill-gold b {
+  color: #8a5a00;
+}
+
+.auth-vip-pill-red {
+  border-color: #f3bcc9;
+  background: linear-gradient(160deg, #fff5f7, #ffe3ea);
+}
+
+.auth-vip-pill-red b {
+  color: #a80f33;
+}
+
+/* 侧栏返回起始页按钮 */
+.go-home-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.go-home-btn:hover {
+  background: var(--accent-soft);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+
+.go-home-btn:active {
+  transform: scale(0.985);
+}
+
+.go-home-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .welcome-card.landing-card {
+    width: min(540px, 100%);
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 26px 22px 22px;
+  }
+
+  .landing-main .welcome-desc {
+    margin-bottom: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .welcome-card.landing-card {
+    padding: 24px 16px 18px;
+  }
+
+  .landing-vip-panel {
+    padding: 15px 12px 12px;
+  }
+
+  .landing-vip-tiers {
+    gap: 6px;
+  }
+
+  .landing-tier {
+    padding: 9px 7px 8px;
+  }
+
+  .landing-tier-perks {
+    font-size: 9.5px;
+  }
+
+  .landing-tier-action {
+    padding: 4px;
+    font-size: 10px;
+  }
+
+  .landing-vip-image-btn {
+    padding: 6px 8px;
+    font-size: 10.5px;
+  }
+}

@@ -38,6 +38,16 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 学生登录有效期 30 天
 const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 64;
 
+// ---------- VIP 会员与 53 币 ----------
+const VIP_TIERS = Object.freeze({
+  white: { id: 'white', name: '白钻', rank: 1, dailyCoins: 20 },
+  gold: { id: 'gold', name: '金钻', rank: 2, dailyCoins: 50 },
+  red: { id: 'red', name: '红钻', rank: 3, dailyCoins: 200 },
+});
+const VIP_INITIAL_COINS = 100;            // 每位同学初始 100 53 币
+const VIP_DAY_OFFSET_MS = 8 * 60 * 60 * 1000; // 每天按北京时间 0 点刷新
+const VIP_LEGACY_RED_NAMES = new Set(['jack']); // 以前就获得红钻的同学（Jack）
+
 // 静态文件白名单：网址 -> [文件名, Content-Type]
 const STATIC_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -56,6 +66,7 @@ const STATIC_FILES = {
   '/apps.html': ['apps.html', 'text/html; charset=utf-8'],
   '/apps.css': ['apps.css', 'text/css; charset=utf-8'],
   '/apps.js': ['apps.js', 'text/javascript; charset=utf-8'],
+  '/vip/vip-tiers.png': ['vip/vip-tiers.png', 'image/png'],
   '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
 
@@ -117,6 +128,15 @@ db.exec(`
     name TEXT NOT NULL,
     since INTEGER NOT NULL,
     PRIMARY KEY (uid, type)
+  );
+  CREATE TABLE IF NOT EXISTS vip_wallets (
+    name_key TEXT PRIMARY KEY,
+    tier TEXT NOT NULL DEFAULT '',
+    coins INTEGER NOT NULL DEFAULT 100,
+    last_daily_day TEXT,
+    last_daily_amount INTEGER NOT NULL DEFAULT 0,
+    tier_since INTEGER,
+    updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(time);
   CREATE INDEX IF NOT EXISTS idx_private_messages_time ON private_messages(time);
@@ -395,6 +415,188 @@ function verifyStudentPassword(password, user) {
   } catch {
     return false;
   }
+}
+
+// ---------- VIP 钱包（53 币） ----------
+let vipWallets = new Map(); // nameKey -> { tier, coins, lastDailyDay, lastDailyAmount, tierSince }
+
+function normalizeVipTier(value) {
+  const tier = String(value ?? '').toLowerCase();
+  return VIP_TIERS[tier] ? tier : '';
+}
+
+function vipDayKey(ts = Date.now()) {
+  return new Date(ts + VIP_DAY_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function nextVipRewardAt(ts = Date.now()) {
+  const dayKey = vipDayKey(ts);
+  const startOfDayUtc = Date.parse(`${dayKey}T00:00:00.000Z`) - VIP_DAY_OFFSET_MS;
+  return startOfDayUtc + 24 * 60 * 60 * 1000;
+}
+
+function persistVipWallet(key) {
+  const wallet = vipWallets.get(key);
+  if (!wallet) return;
+  try {
+    db.prepare(
+      `INSERT INTO vip_wallets
+         (name_key, tier, coins, last_daily_day, last_daily_amount, tier_since, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(name_key) DO UPDATE SET
+         tier = excluded.tier,
+         coins = excluded.coins,
+         last_daily_day = excluded.last_daily_day,
+         last_daily_amount = excluded.last_daily_amount,
+         tier_since = excluded.tier_since,
+         updated_at = excluded.updated_at`,
+    ).run(
+      key,
+      wallet.tier || '',
+      Math.max(0, Math.floor(Number(wallet.coins) || 0)),
+      wallet.lastDailyDay || null,
+      Math.max(0, Math.floor(Number(wallet.lastDailyAmount) || 0)),
+      wallet.tierSince || null,
+      Date.now(),
+    );
+  } catch (error) {
+    console.error('⚠️ 保存 VIP 钱包失败：', error.message);
+  }
+}
+
+function createVipWallet(key) {
+  const now = Date.now();
+  const wallet = {
+    tier: VIP_LEGACY_RED_NAMES.has(key) ? 'red' : '',
+    coins: VIP_INITIAL_COINS,
+    lastDailyDay: null,
+    lastDailyAmount: 0,
+    tierSince: VIP_LEGACY_RED_NAMES.has(key) ? now : null,
+  };
+  vipWallets.set(key, wallet);
+  persistVipWallet(key);
+  return wallet;
+}
+
+function ensureVipWallet(key) {
+  return vipWallets.get(key) || createVipWallet(key);
+}
+
+async function loadVipWallets() {
+  try {
+    const rows = db
+      .prepare(
+        'SELECT name_key, tier, coins, last_daily_day, last_daily_amount, tier_since FROM vip_wallets',
+      )
+      .all();
+    const next = new Map();
+    for (const row of rows) {
+      const tier = normalizeVipTier(row.tier);
+      next.set(String(row.name_key), {
+        tier,
+        coins: Math.max(0, Number(row.coins) || 0),
+        lastDailyDay: row.last_daily_day ? String(row.last_daily_day) : null,
+        lastDailyAmount: Math.max(0, Number(row.last_daily_amount) || 0),
+        tierSince: tier ? Number(row.tier_since) || null : null,
+      });
+    }
+    vipWallets = next;
+    // 旧版本已经注册的同学，第一次启动时补发初始 100 53 币
+    for (const key of Object.keys(users)) ensureVipWallet(key);
+    // Jack 以前就获得了红钻，直接在数据库里补上；即使他还没注册也会在注册后生效
+    for (const key of VIP_LEGACY_RED_NAMES) {
+      const wallet = ensureVipWallet(key);
+      if (!wallet.tier) {
+        wallet.tier = 'red';
+        wallet.tierSince = wallet.tierSince || Date.now();
+        persistVipWallet(key);
+      }
+    }
+  } catch (error) {
+    console.warn('⚠️ 读取 VIP 钱包失败，将使用空钱包列表：', error.message);
+  }
+}
+
+function vipTierFor(key) {
+  const wallet = vipWallets.get(String(key || ''));
+  return wallet && VIP_TIERS[wallet.tier] ? wallet.tier : '';
+}
+
+function vipTierMap() {
+  const map = {};
+  for (const key of Object.keys(users)) {
+    const tier = vipTierFor(key);
+    if (tier) map[users[key].name] = tier;
+  }
+  return map;
+}
+
+// 每天第一次访问时领取当天的 VIP 奖励；当天升级会补足到新等级的每日额度
+function claimVipDaily(key, now = Date.now()) {
+  const wallet = vipWallets.get(key);
+  const info = wallet && VIP_TIERS[wallet.tier];
+  if (!info) return 0;
+  const day = vipDayKey(now);
+  let gained = 0;
+  if (wallet.lastDailyDay !== day) {
+    gained = info.dailyCoins;
+    wallet.lastDailyDay = day;
+    wallet.lastDailyAmount = info.dailyCoins;
+  } else if ((wallet.lastDailyAmount || 0) < info.dailyCoins) {
+    gained = info.dailyCoins - (wallet.lastDailyAmount || 0);
+    wallet.lastDailyAmount = info.dailyCoins;
+  }
+  if (gained > 0) {
+    wallet.coins = Math.max(0, Number(wallet.coins) || 0) + gained;
+    persistVipWallet(key);
+  }
+  return gained;
+}
+
+function buildVipProfile(key, options = {}) {
+  const wallet = ensureVipWallet(key);
+  if (options.claim) claimVipDaily(key);
+  const info = VIP_TIERS[wallet.tier] || null;
+  return {
+    tier: info ? info.id : '',
+    tierName: info ? info.name : '',
+    coins: Math.max(0, Number(wallet.coins) || 0),
+    dailyCoins: info ? info.dailyCoins : 0,
+    nextRewardAt: nextVipRewardAt(),
+    tierSince: info ? wallet.tierSince || 0 : 0,
+  };
+}
+
+function setVipTier(key, rawTier) {
+  const tier = normalizeVipTier(rawTier);
+  if (!tier) return null;
+  const wallet = ensureVipWallet(key);
+  if (wallet.tier !== tier) {
+    wallet.tier = tier;
+    wallet.tierSince = Date.now();
+  }
+  // 等级变化后立刻结算：新开通领取今天额度；当天升级补足差价
+  claimVipDaily(key);
+  persistVipWallet(key);
+  return buildVipProfile(key);
+}
+
+function notifyVipChanged(key) {
+  const user = users[key];
+  if (!user) return;
+  broadcast('vip', { name: user.name, tier: vipTierFor(key) });
+  sendToUsers('vipSelf', { name: user.name, vip: buildVipProfile(key) }, [user.name]);
+}
+
+function claimAllVipRewards(now = Date.now()) {
+  let changed = 0;
+  for (const key of Object.keys(users)) {
+    if (claimVipDaily(key, now) > 0) {
+      notifyVipChanged(key);
+      changed += 1;
+    }
+  }
+  return changed;
 }
 
 function getStudentLoginAttempts(req) {
@@ -826,15 +1028,18 @@ async function getMemberList() {
       registered: Boolean(user),
       online: online.has(name),
       avatar: user ? avatarUrlFor(user) : '',
+      vip: user ? vipTierFor(key) : '',
     });
   }
   if (members.length === 0) {
     for (const user of Object.values(users)) {
+      const key = normalizeNameKey(user.name);
       members.push({
         name: user.name,
         registered: true,
         online: online.has(user.name),
         avatar: avatarUrlFor(user),
+        vip: vipTierFor(key),
       });
     }
   }
@@ -1188,7 +1393,75 @@ async function handleRequest(req, res) {
       return;
     }
     const user = users[normalizeNameKey(session.name)];
-    sendJson(res, 200, { authenticated: true, name: session.name, avatar: avatarUrlFor(user) });
+    const key = normalizeNameKey(session.name);
+    sendJson(res, 200, {
+      authenticated: true,
+      name: session.name,
+      avatar: avatarUrlFor(user),
+      vip: buildVipProfile(key, { claim: true }),
+    });
+    return;
+  }
+
+  // 2.9) VIP 会员中心：查看自己的 VIP 等级和 53 币余额
+  if (req.method === 'GET' && pathname === '/api/vip/me') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    if (!users[key]) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      name: session.name,
+      tiers: Object.values(VIP_TIERS).map((info) => ({ ...info })),
+      vip: buildVipProfile(key, { claim: true }),
+    });
+    return;
+  }
+
+  // 2.10) 申请 / 升级 VIP：所有申请由系统自动同意并立即生效
+  if (req.method === 'POST' && pathname === '/api/vip/apply') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再申请 VIP' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const user = users[key];
+    if (!user) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 1000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const tier = normalizeVipTier(body && body.tier);
+    if (!tier) {
+      sendJson(res, 400, { error: '请选择白钻、金钻或红钻' });
+      return;
+    }
+    const vip = setVipTier(key, tier);
+    if (!vip) {
+      sendJson(res, 500, { error: 'VIP 申请没有成功，请稍后再试' });
+      return;
+    }
+    notifyVipChanged(key);
+    sendJson(res, 200, {
+      ok: true,
+      autoApproved: true,
+      name: user.name,
+      vip,
+      message: `VIP 申请已自动通过：你已成为${vip.tierName}`,
+    });
     return;
   }
 
@@ -1337,6 +1610,8 @@ async function handleRequest(req, res) {
     const hash = hashStudentPassword(password, salt);
     users[key] = { name: canonical, salt, hash, createdAt: Date.now() };
     await persistUsers();
+    ensureVipWallet(key);
+    const vip = buildVipProfile(key, { claim: true });
 
     const token = await createSession(canonical);
     res.writeHead(201, {
@@ -1345,7 +1620,7 @@ async function handleRequest(req, res) {
       'X-Content-Type-Options': 'nosniff',
       'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
     });
-    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '' }));
+    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '', vip }));
     return;
   }
 
@@ -1375,13 +1650,16 @@ async function handleRequest(req, res) {
 
     studentLoginFailures.delete(getClientIp(req));
     const token = await createSession(user.name);
+    const key = normalizeNameKey(user.name);
+    ensureVipWallet(key);
+    const vip = buildVipProfile(key, { claim: true });
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
     });
-    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user) }));
+    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user), vip }));
     return;
   }
 
@@ -1447,6 +1725,15 @@ async function handleRequest(req, res) {
       db.prepare('DELETE FROM avatars WHERE name_key = ?').run(key);
     } catch (error) {
       console.warn('⚠️ 删除账号时清理头像失败：', error.message);
+    }
+    // Jack 以前获得的红钻保留；其他账号注销后钱包也一起删除
+    if (!VIP_LEGACY_RED_NAMES.has(key)) {
+      vipWallets.delete(key);
+      try {
+        db.prepare('DELETE FROM vip_wallets WHERE name_key = ?').run(key);
+      } catch (error) {
+        console.warn('⚠️ 删除账号时清理 VIP 钱包失败：', error.message);
+      }
     }
 
     const tokensToClose = new Set();
@@ -1520,11 +1807,20 @@ async function handleRequest(req, res) {
     clients.set(connId, client);
 
     // 先把完整历史、在线名单和禁言状态发给新来的同学
+    const selfKey = normalizeNameKey(name);
+    ensureVipWallet(selfKey);
     sendEvent(res, 'init', {
       messages: history,
       privateMessages: privateHistory.filter((m) => m.from === name || m.to === name).slice(-200),
       online: onlineNames(),
-      you: { name, cid, uid, avatar: avatarUrlFor(users[normalizeNameKey(name)]) },
+      you: {
+        name,
+        cid,
+        uid,
+        avatar: avatarUrlFor(users[selfKey]),
+        vip: buildVipProfile(selfKey, { claim: true }),
+      },
+      vipTiers: vipTierMap(),
       room: ROOM_NAME,
       muted: muted.has(uid),
     });
@@ -1630,6 +1926,7 @@ async function handleRequest(req, res) {
         to: mention.to,
         text,
         time: Date.now(),
+        vip: vipTierFor(normalizeNameKey(sender.name)),
       };
       privateHistory.push(privateMessage);
       if (privateHistory.length > MAX_PRIVATE_HISTORY) {
@@ -1648,6 +1945,7 @@ async function handleRequest(req, res) {
       uid: sender.uid,
       text,
       time: Date.now(),
+      vip: vipTierFor(normalizeNameKey(sender.name)),
     };
     history.push(message);
     if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
@@ -1805,9 +2103,11 @@ await loadHistory();
 await loadPrivateHistory();
 await loadModeration();
 await loadUsers();
+await loadVipWallets();
 await loadSessions();
 await refreshNameList();
 await refreshBlockedTerms();
+claimAllVipRewards();
 
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
@@ -1850,3 +2150,12 @@ setInterval(() => {
     }
   }
 }, 20_000).unref();
+
+// 定时检查每日 VIP 奖励：到北京时间 0 点后，在线和离线的同学都会自动到账
+setInterval(() => {
+  try {
+    claimAllVipRewards();
+  } catch (error) {
+    console.warn('⚠️ 发放每日 VIP 奖励失败：', error.message);
+  }
+}, 30_000).unref();

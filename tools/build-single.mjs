@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
 
-const [html, css, js, i18n, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw] = await Promise.all([
+const [html, css, js, i18n, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw, vipImageRaw] = await Promise.all([
   read('public/index.html'),
   read('public/style.css'),
   read('public/app.js'),
@@ -16,6 +16,7 @@ const [html, css, js, i18n, svg, namelistRaw, blockedRaw, notifySound, companyLo
   read('doc/blocked-profanity.txt').catch(() => ''),
   readFile(path.join(root, 'public/sounds/notify.wav')).catch(() => Buffer.alloc(0)),
   read('public/branding/53-logo-primary.svg'),
+  readFile(path.join(root, 'public/vip/vip-tiers.png')),
 ]);
 
 const names = [];
@@ -55,6 +56,7 @@ const safeJs = js.replace(/<\/script/gi, '<\\/script');
 const safeI18n = i18n.replace(/<\/script/gi, '<\\/script');
 const favicon = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 const companyLogo = `data:image/svg+xml;base64,${Buffer.from(companyLogoRaw, 'utf8').toString('base64')}`;
+const vipImage = `data:image/png;base64,${vipImageRaw.toString('base64')}`;
 
 let out = html;
 out = out.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${favicon}">`);
@@ -63,12 +65,16 @@ out = out.replace(/<script src="\/i18n\.js"[^>]*><\/script>/, () => `<script>\n$
 out = out.replace(/<script src="\/app\.js"[^>]*><\/script>/, () => `<script>\n${prelude}${safeJs}\n</script>`);
 out = out.replace(/src="\/branding\/53-logo-primary\.svg"/g, () => `src="${companyLogo}"`);
 out = out.replace(/\s*<a class="company-apps-link"[\s\S]*?<\/a>/, '');
+out = out.replace(/src="\/vip\/vip-tiers\.png"/g, () => `src="${vipImage}"`);
+out = out.replace(/href="\/vip\/vip-tiers\.png"/g, () => `href="${vipImage}"`);
 
 if (
   out.includes('href="/style.css"') ||
   out.includes('src="/i18n.js"') ||
   out.includes('src="/app.js"') ||
   out.includes('src="/branding/53-logo-primary.svg"') ||
+  out.includes('src="/vip/vip-tiers.png"') ||
+  out.includes('href="/vip/vip-tiers.png"') ||
   out.includes('class="company-apps-link"')
 ) {
   throw new Error('单文件打包失败：仍有外部文件引用');
