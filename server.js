@@ -26,6 +26,7 @@ const MAX_HISTORY = 300;          // 最多保留最近 300 条消息
 const MAX_PRIVATE_HISTORY = 500;  // 最多保留最近 500 条私聊消息
 const MAX_TEXT_LENGTH = 500;      // 单条消息最多 500 个字符
 const MAX_NAME_LENGTH = 32;       // 昵称最多 32 个字符（最终还要在班级名单里）
+const AVATAR_MAX_BYTES = 512 * 1024; // 自定义头像图片最大 512 KB
 const RATE_WINDOW_MS = 10_000;    // 限流窗口：10 秒
 const RATE_MAX_MESSAGES = 8;      // 10 秒内最多发 8 条
 const RECALL_WINDOW_MS = 2 * 60 * 1000;   // 发出后 2 分钟内可以撤回
@@ -44,6 +45,7 @@ const STATIC_FILES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/sounds/notify.wav': ['sounds/notify.wav', 'audio/wav'],
   '/admin': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.html': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.css': ['admin.css', 'text/css; charset=utf-8'],
@@ -74,6 +76,12 @@ db.exec(`
     salt TEXT NOT NULL,
     hash TEXT NOT NULL,
     created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS avatars (
+    name_key TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
@@ -246,13 +254,25 @@ async function loadUsers() {
   try {
     const next = {};
     const rows = db.prepare('SELECT name_key, name, salt, hash, created_at FROM users').all();
+    const avatarRows = db.prepare('SELECT name_key, data, updated_at FROM avatars').all();
+    const avatars = new Map(avatarRows.map((row) => [String(row.name_key), row]));
     for (const row of rows) {
-      next[String(row.name_key)] = {
+      const key = String(row.name_key);
+      const entry = {
         name: String(row.name),
         salt: String(row.salt),
         hash: String(row.hash),
         createdAt: Number(row.created_at) || Date.now(),
       };
+      const avatarRow = avatars.get(key);
+      if (avatarRow) {
+        const data = Buffer.from(avatarRow.data);
+        const mime = detectAvatarMime(data);
+        if (data.length > 0 && data.length <= AVATAR_MAX_BYTES && mime) {
+          entry.avatar = { mime, data, updatedAt: Number(avatarRow.updated_at) || 0 };
+        }
+      }
+      next[key] = entry;
     }
     users = next;
   } catch (error) {
@@ -793,11 +813,22 @@ async function getMemberList() {
     const key = normalizeNameKey(name);
     if (seen.has(key)) continue;
     seen.add(key);
-    members.push({ name, registered: Boolean(users[key]), online: online.has(name) });
+    const user = users[key];
+    members.push({
+      name,
+      registered: Boolean(user),
+      online: online.has(name),
+      avatar: user ? avatarUrlFor(user) : '',
+    });
   }
   if (members.length === 0) {
     for (const user of Object.values(users)) {
-      members.push({ name: user.name, registered: true, online: online.has(user.name) });
+      members.push({
+        name: user.name,
+        registered: true,
+        online: online.has(user.name),
+        avatar: avatarUrlFor(user),
+      });
     }
   }
   return members;
@@ -884,6 +915,49 @@ function cleanName(value) {
 function cleanCid(value) {
   const cid = String(value ?? '').trim();
   return /^[A-Za-z0-9_-]{1,64}$/.test(cid) ? cid : '';
+}
+
+// ---------- 自定义头像 ----------
+function avatarUrlFor(user) {
+  if (!user || !user.avatar) return '';
+  return `/api/avatar?name=${encodeURIComponent(user.name)}&v=${Number(user.avatar.updatedAt) || 0}`;
+}
+
+// 只根据图片文件头识别真实格式，不信任浏览器声明的类型
+function detectAvatarMime(data) {
+  if (!Buffer.isBuffer(data)) return '';
+  if (
+    data.length >= 8 &&
+    data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47 &&
+    data[4] === 0x0d && data[5] === 0x0a && data[6] === 0x1a && data[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    data.length >= 12 &&
+    data.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    data.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return '';
+}
+
+function parseAvatarDataUrl(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return null;
+  const base64 = match[2];
+  if (base64.length % 4 !== 0) return null;
+  if (base64.length > Math.ceil(AVATAR_MAX_BYTES / 3) * 4) return null;
+  const data = Buffer.from(base64, 'base64');
+  if (data.length < 1 || data.length > AVATAR_MAX_BYTES) return null;
+  const mime = detectAvatarMime(data);
+  if (!mime || mime !== match[1]) return null;
+  return { mime, data };
 }
 
 function sendJson(res, status, data) {
@@ -1099,7 +1173,31 @@ async function handleRequest(req, res) {
       sendJson(res, 200, { authenticated: false });
       return;
     }
-    sendJson(res, 200, { authenticated: true, name: session.name });
+    const user = users[normalizeNameKey(session.name)];
+    sendJson(res, 200, { authenticated: true, name: session.name, avatar: avatarUrlFor(user) });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/avatar') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('请先登录');
+      return;
+    }
+    const user = users[normalizeNameKey(url.searchParams.get('name') || '')];
+    if (!user || !user.avatar) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('没有头像');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': user.avatar.mime,
+      'Content-Length': user.avatar.data.length,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(user.avatar.data);
     return;
   }
 
@@ -1110,6 +1208,78 @@ async function handleRequest(req, res) {
       return;
     }
     sendJson(res, 200, { members: await getMemberList() });
+    return;
+  }
+
+  // 设置自定义头像：保存到 SQLite，并通知所有在线同学更新
+  if (req.method === 'PUT' && pathname === '/api/profile/avatar') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const user = users[key];
+    if (!user) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 800_000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const parsed = parseAvatarDataUrl(body.image);
+    if (!parsed) {
+      sendJson(res, 400, {
+        error: '头像图片格式不支持或太大，请选择 512 KB 以内的 JPG、PNG 或 WebP 图片',
+      });
+      return;
+    }
+    const updatedAt = Math.max(Date.now(), (Number(user.avatar && user.avatar.updatedAt) || 0) + 1);
+    try {
+      db.prepare(
+        `INSERT INTO avatars (name_key, mime, data, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(name_key) DO UPDATE SET
+           mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`,
+      ).run(key, parsed.mime, parsed.data, updatedAt);
+    } catch (error) {
+      console.error('⚠️ 保存自定义头像失败：', error.message);
+      sendJson(res, 500, { error: '头像没有保存成功，请稍后再试' });
+      return;
+    }
+    user.avatar = { mime: parsed.mime, data: parsed.data, updatedAt };
+    const avatar = avatarUrlFor(user);
+    broadcast('avatar', { name: user.name, avatar });
+    sendJson(res, 200, { ok: true, avatar });
+    return;
+  }
+
+  // 移除自定义头像：恢复为名字首字母头像
+  if (req.method === 'DELETE' && pathname === '/api/profile/avatar') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const user = users[key];
+    if (!user) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    try {
+      db.prepare('DELETE FROM avatars WHERE name_key = ?').run(key);
+    } catch (error) {
+      console.error('⚠️ 移除自定义头像失败：', error.message);
+      sendJson(res, 500, { error: '头像没有移除成功，请稍后再试' });
+      return;
+    }
+    user.avatar = null;
+    broadcast('avatar', { name: user.name, avatar: '' });
+    sendJson(res, 200, { ok: true, avatar: '' });
     return;
   }
 
@@ -1161,7 +1331,7 @@ async function handleRequest(req, res) {
       'X-Content-Type-Options': 'nosniff',
       'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
     });
-    res.end(JSON.stringify({ ok: true, name: canonical }));
+    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '' }));
     return;
   }
 
@@ -1197,7 +1367,7 @@ async function handleRequest(req, res) {
       'X-Content-Type-Options': 'nosniff',
       'Set-Cookie': sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)),
     });
-    res.end(JSON.stringify({ ok: true, name: user.name }));
+    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user) }));
     return;
   }
 
@@ -1259,6 +1429,11 @@ async function handleRequest(req, res) {
 
     delete users[key];
     await persistUsers();
+    try {
+      db.prepare('DELETE FROM avatars WHERE name_key = ?').run(key);
+    } catch (error) {
+      console.warn('⚠️ 删除账号时清理头像失败：', error.message);
+    }
 
     const tokensToClose = new Set();
     for (const [token, entry] of Object.entries(sessions)) {
@@ -1335,7 +1510,7 @@ async function handleRequest(req, res) {
       messages: history,
       privateMessages: privateHistory.filter((m) => m.from === name || m.to === name).slice(-200),
       online: onlineNames(),
-      you: { name, cid, uid },
+      you: { name, cid, uid, avatar: avatarUrlFor(users[normalizeNameKey(name)]) },
       room: ROOM_NAME,
       muted: muted.has(uid),
     });

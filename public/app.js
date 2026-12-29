@@ -38,6 +38,7 @@ const els = {
   mobileOnlineCount: $('mobileOnlineCount'),
   onlineList: $('onlineList'),
   meAvatar: $('meAvatar'),
+  avatarEditBtn: $('avatarEditBtn'),
   meName: $('meName'),
   changeNameBtn: $('changeNameBtn'),
   connPill: $('connPill'),
@@ -75,6 +76,8 @@ const els = {
   blockedTitle: $('blockedTitle'),
   blockedText: $('blockedText'),
   blockedRefreshBtn: $('blockedRefreshBtn'),
+  avatarFileInput: $('avatarFileInput'),
+  avatarRemoveBtn: $('avatarRemoveBtn'),
   toast: $('toast'),
 };
 
@@ -85,6 +88,11 @@ const MAX_NAME_LENGTH = 32;
 const MAX_TEXT_LENGTH = 500;
 const RECALL_LIMIT_MS = 2 * 60 * 1000;
 const BLOCKED_MESSAGE = '你的消息里有不文明的用语，请换一种说法再发～';
+const NOTIFY_MIN_INTERVAL_MS = 250; // 短时间内连续来消息时，只播放一次提示音
+const AVATAR_SIZE = 256; // 自定义头像统一裁剪成 256 × 256
+const AVATAR_MAX_FILE_BYTES = 8 * 1024 * 1024;
+const AVATAR_MAX_BYTES = 512 * 1024;
+const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
 
 const EMOJIS = [
   '😀', '😄', '😂', '🤣', '😊', '😍', '😎', '🤔',
@@ -106,7 +114,7 @@ const AVATAR_GRADIENTS = [
   ['#607f9d', '#88a5bd'],
 ];
 
-let me = { name: '', cid: '', uid: '' };
+let me = { name: '', cid: '', uid: '', avatar: '' };
 let source = null;
 let connected = false;
 let muted = false;
@@ -126,6 +134,10 @@ let members = []; // 班级名单里的所有人：{ name, registered }
 let membersRefreshing = false;
 let myPrivateMessages = []; // 和我有关的私聊记录
 let privateChatPeer = '';
+let notifyAudio = null;
+let lastNotifyAt = 0;
+let avatarBusy = false;
+let avatarRequestSeq = 0;
 
 // 直接双击打开 HTML 文件时（file://）启用本地预览模式
 const IS_LOCAL = location.protocol === 'file:';
@@ -149,9 +161,31 @@ function avatarChar(name) {
   return [...String(name || '').trim()][0]?.toUpperCase() || '?';
 }
 
-function applyAvatar(el, name) {
+function avatarUrlForName(name) {
+  const member = members.find((entry) => entry.name === name);
+  if (member && member.avatar) return member.avatar;
+  if (name === me.name && me.avatar) return me.avatar;
+  return '';
+}
+
+function applyAvatar(el, name, urlOverride) {
+  if (!el) return;
   const [a, b] = AVATAR_GRADIENTS[hashName(String(name || '')) % AVATAR_GRADIENTS.length];
   el.style.background = `linear-gradient(135deg, ${a}, ${b})`;
+  const url = urlOverride !== undefined ? urlOverride : avatarUrlForName(name);
+  el.classList.toggle('has-image', Boolean(url));
+  el.textContent = url ? '' : avatarChar(name);
+  if (!url) return;
+  const img = document.createElement('img');
+  img.src = url;
+  img.alt = '';
+  img.draggable = false;
+  img.addEventListener('error', () => {
+    if (img.parentNode !== el) return;
+    el.classList.remove('has-image');
+    el.textContent = avatarChar(name);
+  });
+  el.appendChild(img);
 }
 
 function formatTime(timestamp) {
@@ -250,6 +284,7 @@ function updateMeUI() {
   els.meName.textContent = me.name || '…';
   els.meAvatar.textContent = avatarChar(me.name);
   applyAvatar(els.meAvatar, me.name);
+  updateAvatarControls();
 }
 
 function renderEmpty() {
@@ -312,8 +347,15 @@ async function refreshMembers() {
     const response = await fetch('/api/members', { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (response.ok && Array.isArray(data.members)) {
-      members = data.members.map((m) => ({ name: String(m.name), registered: Boolean(m.registered) }));
+      members = data.members.map((m) => ({
+        name: String(m.name),
+        registered: Boolean(m.registered),
+        avatar: typeof m.avatar === 'string' ? m.avatar : '',
+      }));
       renderMembers();
+      updateMeUI();
+      refreshMessageAvatars();
+      if (privateChatPeer) applyAvatar(els.privateChatAvatar, privateChatPeer);
       updatePrivateChatPanelState();
       if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
     }
@@ -525,6 +567,30 @@ function hideNewMsgButton() {
   els.newMsgBtn.hidden = true;
 }
 
+// ---------- 收到新消息的提示音（清泉叮咚） ----------
+function playNotifySound() {
+  const now = Date.now();
+  if (now - lastNotifyAt < NOTIFY_MIN_INTERVAL_MS) return;
+  lastNotifyAt = now;
+  try {
+    if (!notifyAudio) {
+      // 单文件预览版使用内嵌的提示音；服务器模式加载 public/sounds/notify.wav
+      const src = window.__G53_NOTIFY_SOUND__ || '/sounds/notify.wav';
+      notifyAudio = new window.Audio(src);
+      notifyAudio.preload = 'auto';
+    }
+    try {
+      notifyAudio.currentTime = 0;
+    } catch {
+      // 音频还没准备好时直接播放即可
+    }
+    const played = notifyAudio.play();
+    if (played && typeof played.catch === 'function') played.catch(() => {});
+  } catch {
+    // 浏览器禁止播放或设备没有声音时，不影响正常聊天
+  }
+}
+
 function appendMessage(msg, animate) {
   if (!msg || seenIds.has(msg.id)) return;
   seenIds.add(msg.id);
@@ -534,6 +600,7 @@ function appendMessage(msg, animate) {
   const row = document.createElement('div');
   row.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' new' : '');
   row.dataset.id = msg.id;
+  row.dataset.avatarName = msg.name;
 
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
@@ -585,6 +652,8 @@ function appendMessage(msg, animate) {
       els.newMsgBtn.hidden = false;
     }
   }
+  // 只有实时收到别人发的公开消息才响；自己发的和历史记录不响
+  if (animate && !mine) playNotifySound();
 }
 
 function appendPrivateMessage(msg, animate) {
@@ -598,6 +667,7 @@ function appendPrivateMessage(msg, animate) {
   row.className = 'msg private' + (mine ? ' mine' : '') + (animate ? ' new' : '');
   row.dataset.id = msg.id;
   row.dataset.kind = 'private';
+  row.dataset.avatarName = msg.from;
 
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
@@ -667,6 +737,8 @@ function appendPrivateMessage(msg, animate) {
     }
     if (recipientMe && !mine) toast(`🔒 ${msg.from} 私聊了你`);
   }
+  // 只有收到别人私聊给自己的实时消息才响
+  if (animate && recipientMe && !mine) playNotifySound();
 }
 
 function removeMessage(id) {
@@ -778,8 +850,9 @@ function connect() {
   source.addEventListener('init', (event) => {
     const data = JSON.parse(event.data);
     // 服务器会把名字统一成班级名单里的写法（例如 karl -> Karl）
-    if (data.you && data.you.name && data.you.name !== me.name) {
-      me.name = data.you.name;
+    if (data.you) {
+      if (data.you.name) me.name = data.you.name;
+      if (typeof data.you.avatar === 'string') me.avatar = data.you.avatar;
       updateMeUI();
     }
     seenIds = new Set();
@@ -821,6 +894,12 @@ function connect() {
     const data = JSON.parse(event.data);
     renderOnline(data.names || []);
     refreshMembers();
+  });
+
+  source.addEventListener('avatar', (event) => {
+    const data = JSON.parse(event.data);
+    if (!data || !data.name) return;
+    setAvatarForMember(data.name, data.avatar || '');
   });
 
   source.addEventListener('moderation', (event) => {
@@ -1167,6 +1246,178 @@ function selectMention(name) {
   updateSendButton();
 }
 
+// ---------- 自定义头像 ----------
+function refreshMessageAvatars() {
+  for (const row of els.messageList.children) {
+    const name = row.dataset && row.dataset.avatarName;
+    if (!name) continue;
+    const avatar = row.children && row.children[0];
+    if (avatar) applyAvatar(avatar, name);
+  }
+}
+
+function refreshAllAvatarViews() {
+  updateMeUI();
+  renderOnline(currentOnlineNames);
+  refreshMessageAvatars();
+  if (privateChatPeer) applyAvatar(els.privateChatAvatar, privateChatPeer);
+}
+
+function setAvatarForMember(name, avatar) {
+  const value = typeof avatar === 'string' ? avatar : '';
+  const member = members.find((entry) => entry.name === name);
+  if (!member && name !== me.name) return;
+  if (member) member.avatar = value;
+  if (name === me.name) me.avatar = value;
+  refreshAllAvatarViews();
+}
+
+function updateAvatarControls() {
+  if (!els.avatarEditBtn) return;
+  const busy = avatarBusy;
+  const label = busy ? '正在更换头像…' : '点击更换头像';
+  els.avatarEditBtn.disabled = busy || IS_LOCAL;
+  els.avatarEditBtn.title = label;
+  els.avatarEditBtn.setAttribute('aria-label', label);
+  els.avatarEditBtn.classList.toggle('busy', busy);
+  if (els.avatarFileInput) els.avatarFileInput.disabled = busy || IS_LOCAL;
+  if (els.avatarRemoveBtn) {
+    els.avatarRemoveBtn.hidden = IS_LOCAL || !me.avatar || busy;
+    els.avatarRemoveBtn.disabled = busy;
+  }
+}
+
+function openAvatarPicker() {
+  if (IS_LOCAL || avatarBusy) return;
+  // 先清空，保证连续两次选同一张图片也能触发 change
+  els.avatarFileInput.value = '';
+  els.avatarFileInput.click();
+}
+
+function loadAvatarImage(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = window.URL.createObjectURL(file);
+    const img = new window.Image();
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      window.URL.revokeObjectURL(objectUrl);
+    };
+    img.onload = () => {
+      cleanup();
+      resolve(img);
+    };
+    img.onerror = () => {
+      cleanup();
+      reject(new Error('这张图片打不开，请换一张 JPG、PNG、WebP 或 GIF 图片'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function prepareAvatarFile(file) {
+  if (!file) throw new Error('没有选择图片');
+  if (!AVATAR_TYPES.includes(String(file.type || '').toLowerCase())) {
+    throw new Error('请选择 JPG、PNG、WebP 或 GIF 图片');
+  }
+  if (file.size > AVATAR_MAX_FILE_BYTES) {
+    throw new Error('图片太大了，请选 8 MB 以内的图片');
+  }
+  const img = await loadAvatarImage(file);
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  if (!width || !height) throw new Error('这张图片的尺寸不对，请换一张试试');
+  const canvas = document.createElement('canvas');
+  canvas.width = AVATAR_SIZE;
+  canvas.height = AVATAR_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('这个浏览器暂时不能处理头像，请换一个浏览器试试');
+  const side = Math.min(width, height);
+  const sx = (width - side) / 2;
+  const sy = (height - side) / 2;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+  let dataUrl = canvas.toDataURL('image/webp', 0.86);
+  if (!dataUrl.startsWith('data:image/webp;base64,')) {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+  }
+  if (!/^data:image\/(webp|jpeg);base64,/.test(dataUrl)) {
+    throw new Error('头像处理失败，请换一张图片试试');
+  }
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  if (base64.length > Math.ceil(AVATAR_MAX_BYTES / 3) * 4) {
+    throw new Error('处理后的头像还是太大，请换一张更小的图片');
+  }
+  return dataUrl;
+}
+
+async function handleAvatarFile(file) {
+  if (!file || avatarBusy) return;
+  const uploaderName = me.name;
+  const seq = ++avatarRequestSeq;
+  avatarBusy = true;
+  updateAvatarControls();
+  try {
+    const prepared = await prepareAvatarFile(file);
+    const response = await fetch('/api/profile/avatar', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: prepared }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '头像没有更换成功，请再试一次');
+    if (me.name === uploaderName) {
+      setAvatarForMember(uploaderName, data.avatar || '');
+      toast('已更换头像');
+    }
+  } catch (error) {
+    if (me.name === uploaderName) {
+      toast(avatarRequestError(error, '连接不上服务器，头像没有更换成功，请稍后再试'));
+    }
+  } finally {
+    if (seq === avatarRequestSeq) {
+      avatarBusy = false;
+      els.avatarFileInput.value = '';
+      updateAvatarControls();
+    }
+  }
+}
+
+function avatarRequestError(error, fallback) {
+  const message = String((error && error.message) || '');
+  if (!message || /failed to fetch|networkerror|load failed/i.test(message)) return fallback;
+  return message;
+}
+
+async function removeAvatar() {
+  if (!me.avatar || avatarBusy) return;
+  const removerName = me.name;
+  const seq = ++avatarRequestSeq;
+  avatarBusy = true;
+  updateAvatarControls();
+  try {
+    const response = await fetch('/api/profile/avatar', { method: 'DELETE' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || '头像没有移除成功，请再试一次');
+    if (me.name === removerName) {
+      setAvatarForMember(removerName, '');
+      toast('已移除自定义头像');
+    }
+  } catch (error) {
+    if (me.name === removerName) {
+      toast(avatarRequestError(error, '连接不上服务器，头像没有移除成功，请稍后再试'));
+    }
+  } finally {
+    if (seq === avatarRequestSeq) {
+      avatarBusy = false;
+      updateAvatarControls();
+    }
+  }
+}
+
 // ---------- 发送消息 ----------
 async function sendMessage() {
   if (!connected || sending || muted) return;
@@ -1387,8 +1638,9 @@ function showAuth(mode) {
   }
 }
 
-async function enterChat(name) {
+async function enterChat(name, avatar = '') {
   me.name = name;
+  me.avatar = avatar || '';
   updateMeUI();
   els.app.hidden = false;
   els.landingView.hidden = true;
@@ -1423,11 +1675,16 @@ function leaveChat() {
   els.loginName.value = '';
   els.loginPassword.value = '';
   els.meName.textContent = '…';
-  els.meAvatar.textContent = '?';
   els.blockedModal.hidden = true;
   els.logoutBtn.hidden = true;
   els.deleteAccountBtn.hidden = true;
   me.name = '';
+  me.avatar = '';
+  avatarRequestSeq += 1;
+  avatarBusy = false;
+  if (els.avatarFileInput) els.avatarFileInput.value = '';
+  applyAvatar(els.meAvatar, '');
+  updateAvatarControls();
   hideMentionPicker();
   closePrivateChat();
   members = [];
@@ -1545,7 +1802,7 @@ async function handleSignupSubmit(event) {
   els.signupName.value = '';
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
-  await enterChat(data.name || name);
+  await enterChat(data.name || name, data.avatar || '');
   toast(`注册成功，欢迎你，${data.name || name}！`);
 }
 
@@ -1567,7 +1824,7 @@ async function handleLoginSubmit(event) {
   );
   if (!data) return;
   els.loginPassword.value = '';
-  await enterChat(data.name || name);
+  await enterChat(data.name || name, data.avatar || '');
   toast(`欢迎回来，${data.name || name}！`);
 }
 
@@ -1588,7 +1845,7 @@ async function restoreAuth() {
     const response = await fetch('/api/auth/me', { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (data.authenticated && data.name) {
-      await enterChat(data.name);
+      await enterChat(data.name, data.avatar || '');
       return;
     }
   } catch {
@@ -1621,6 +1878,13 @@ function bindEvents() {
     closeSidebar();
   });
   els.blockedRefreshBtn.addEventListener('click', () => location.reload());
+
+  els.avatarEditBtn.addEventListener('click', openAvatarPicker);
+  els.avatarFileInput.addEventListener('change', () => {
+    const file = els.avatarFileInput.files && els.avatarFileInput.files[0];
+    if (file) handleAvatarFile(file);
+  });
+  els.avatarRemoveBtn.addEventListener('click', removeAvatar);
 
   els.input.addEventListener('input', () => {
     autoGrow();
@@ -1769,6 +2033,7 @@ async function init() {
     els.changeNameBtn.hidden = false;
     els.logoutBtn.hidden = true;
     els.deleteAccountBtn.hidden = true;
+    els.avatarEditBtn.hidden = true;
     els.membersHead.hidden = true;
     els.memberList.innerHTML = '';
     els.privateChatPanel.hidden = true;

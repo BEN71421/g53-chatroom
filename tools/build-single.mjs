@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
 
-const [html, css, js, svg, namelistRaw, blockedRaw] = await Promise.all([
+const [html, css, js, svg, namelistRaw, blockedRaw, notifySound] = await Promise.all([
   read('public/index.html'),
   read('public/style.css'),
   read('public/app.js'),
   read('public/favicon.svg'),
   read('doc/namelist.txt').catch(() => ''),
   read('doc/blocked-profanity.txt').catch(() => ''),
+  readFile(path.join(root, 'public/sounds/notify.wav')).catch(() => Buffer.alloc(0)),
 ]);
 
 const names = [];
@@ -39,9 +40,13 @@ for (const line of blockedRaw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
   }
 }
 
+const notifySoundUri = notifySound.length
+  ? `data:audio/wav;base64,${notifySound.toString('base64')}`
+  : '';
 const prelude = [
   `window.__G53_NAMELIST__ = ${JSON.stringify(names).replace(/</g, '\\u003c')};`,
   `window.__G53_BLOCKED_TERMS__ = ${JSON.stringify(blockedTerms).replace(/</g, '\\u003c')};`,
+  `window.__G53_NOTIFY_SOUND__ = ${JSON.stringify(notifySoundUri)};`,
   '',
 ].join('\n');
 const safeJs = js.replace(/<\/script/gi, '<\\/script');
@@ -60,5 +65,5 @@ const target = path.join(root, 'G5-3聊天室.html');
 await writeFile(target, out, 'utf8');
 const size = Buffer.byteLength(out, 'utf8');
 console.log(
-  `✅ 已生成单文件版：${target}（${(size / 1024).toFixed(1)} KB，内嵌 ${names.length} 个班级名单名字、${blockedTerms.length} 个屏蔽词）`,
+  `✅ 已生成单文件版：${target}（${(size / 1024).toFixed(1)} KB，内嵌 ${names.length} 个班级名单名字、${blockedTerms.length} 个屏蔽词${notifySound.length ? '、清泉叮咚提示音' : ''}）`,
 );

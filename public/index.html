@@ -88,7 +88,10 @@
         <ul class="member-list" id="memberList" aria-label="全班同学"></ul>
 
         <div class="me-card">
-          <div class="avatar" id="meAvatar">?</div>
+          <button class="avatar-edit-btn" id="avatarEditBtn" type="button" title="点击更换头像" aria-label="点击更换头像">
+            <div class="avatar" id="meAvatar">?</div>
+            <span class="avatar-edit-badge" aria-hidden="true">📷</span>
+          </button>
           <div class="me-info">
             <div class="me-name" id="meName">…</div>
             <div class="me-status">● 在线</div>
@@ -96,6 +99,7 @@
           <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字">✏️</button>
           <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" hidden>Logout</button>
         </div>
+        <button class="avatar-remove-btn" id="avatarRemoveBtn" type="button" title="移除自定义头像，恢复名字首字母" hidden>移除自定义头像</button>
         <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" hidden>注销账号</button>
       </aside>
       <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -212,6 +216,9 @@
         <button type="button" class="link-btn" id="deleteAccountCancelBtn">先不注销了</button>
       </div>
     </div>
+
+    <!-- 头像文件选择器：点自己的头像时直接打开 -->
+    <input id="avatarFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
     <div class="toast" id="toast" hidden role="status"></div>
 
