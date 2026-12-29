@@ -3429,6 +3429,76 @@ html[data-reduce-motion="true"] *::after {
   margin-bottom: 16px;
 }
 
+.landing-vip-quick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(207, 166, 86, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffaf0, #f3efff);
+  color: #4c3a16;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(96, 74, 26, 0.08);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.landing-vip-quick:hover {
+  transform: translateY(-1px);
+  border-color: rgba(180, 132, 42, 0.72);
+  box-shadow: 0 12px 22px rgba(96, 74, 26, 0.13);
+}
+
+.landing-vip-quick:focus-visible {
+  outline: 3px solid rgba(216, 165, 60, 0.42);
+  outline-offset: 2px;
+}
+
+.landing-vip-quick-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #141a36, #4b2342);
+  font-size: 17px;
+  box-shadow: 0 7px 14px rgba(24, 20, 50, 0.18);
+}
+
+.landing-vip-quick-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.landing-vip-quick-copy strong {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.landing-vip-quick-copy small {
+  overflow: hidden;
+  color: #81775f;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-vip-quick-arrow {
+  flex: none;
+  color: #a47a32;
+  font-size: 24px;
+  line-height: 1;
+}
+
 .landing-main .welcome-account {
   width: 100%;
 }
@@ -3929,6 +3999,14 @@ html[data-reduce-motion="true"] *::after {
             <button class="primary-btn" id="enterChatBtn" type="button" data-i18n="进入聊天室">进入聊天室</button>
             <button class="link-btn welcome-logout" id="landingLogoutBtn" type="button">Logout</button>
           </div>
+          <button class="landing-vip-quick" id="landingVipQuickBtn" type="button" aria-haspopup="dialog">
+            <span class="landing-vip-quick-icon" aria-hidden="true">💎</span>
+            <span class="landing-vip-quick-copy">
+              <strong id="landingVipQuickTitle" data-i18n="查看 VIP 与 53 币">查看 VIP 与 53 币</strong>
+              <small id="landingVipQuickValue" data-i18n="登录后查看余额和 VIP 分类">登录后查看余额和 VIP 分类</small>
+            </span>
+            <span class="landing-vip-quick-arrow" aria-hidden="true">›</span>
+          </button>
           <div class="welcome-actions" id="welcomeActions">
             <button class="primary-btn" id="showSignupBtn" type="button">Sign up</button>
             <button class="secondary-btn" id="showLoginBtn" type="button">Log in</button>
@@ -4753,6 +4831,9 @@ window.G53_EN = Object.freeze({
     'VIP benefits: White Diamond earns 20 53 Coins per day, Gold Diamond 50, Red Diamond 200.',
   '登录后查看你的 53 币余额和 VIP 等级': 'Log in to view your 53 Coin balance and VIP tier',
   '登录后查看剩余 53 币额度和 VIP 等级': 'Log in to view your remaining 53 Coin balance and VIP tier',
+  '查看 VIP 与 53 币': 'View VIP & 53 Coins',
+  '登录后查看余额和 VIP 分类': 'Log in to view balance and VIP tiers',
+  '剩余 {coins} 53 币 · {tier}': '{coins} 53 Coins remaining · {tier}',
   '初始 100 53 币': 'Starts with 100 53 Coins',
   '头像框 · 名称': 'Avatar frame · Name',
   '白钻权益 · 文字色': 'White Diamond perks · Text color',
@@ -4811,6 +4892,9 @@ const els = {
   enterChatBtn: $('enterChatBtn'),
   landingLogoutBtn: $('landingLogoutBtn'),
   landingVipBtn: $('landingVipBtn'),
+  landingVipQuickBtn: $('landingVipQuickBtn'),
+  landingVipQuickTitle: $('landingVipQuickTitle'),
+  landingVipQuickValue: $('landingVipQuickValue'),
   landingVipStatus: $('landingVipStatus'),
   landingTierList: $('landingTierList'),
   goHomeBtn: $('goHomeBtn'),
@@ -5518,7 +5602,12 @@ function renderLandingAccount() {
   if (els.welcomeAccount) els.welcomeAccount.hidden = !loggedIn;
   if (els.welcomeActions) els.welcomeActions.hidden = loggedIn;
   if (els.welcomeNote) els.welcomeNote.hidden = loggedIn;
-  if (!loggedIn) return;
+  if (!loggedIn) {
+    if (els.landingVipQuickValue) {
+      els.landingVipQuickValue.textContent = t('登录后查看余额和 VIP 分类');
+    }
+    return;
+  }
   if (els.welcomeAccountName) els.welcomeAccountName.textContent = me.name;
   const tier = myVip ? myVip.tier : '';
   if (els.welcomeAccountTier) {
@@ -5527,6 +5616,12 @@ function renderLandingAccount() {
   }
   if (els.welcomeAccountCoins) {
     els.welcomeAccountCoins.textContent = String(myVip ? myVip.coins : 0);
+  }
+  if (els.landingVipQuickValue) {
+    els.landingVipQuickValue.textContent = t('剩余 {coins} 53 币 · {tier}', {
+      coins: myVip ? myVip.coins : 0,
+      tier: tier ? tierDisplayName(tier) : t('未开通 VIP'),
+    });
   }
 }
 
@@ -7499,7 +7594,7 @@ async function restoreAuth() {
     const response = await fetch('/api/auth/me', { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (data.authenticated && data.name) {
-      await enterChat(data.name, data.avatar || '', data.vip);
+      showLandingWithAccount(data);
       return;
     }
   } catch {
@@ -7558,6 +7653,7 @@ function bindEvents() {
   els.toLoginBtn.addEventListener('click', () => showAuth('login'));
   els.toSignupBtn.addEventListener('click', () => showAuth('signup'));
   els.landingVipBtn.addEventListener('click', openVipModal);
+  els.landingVipQuickBtn.addEventListener('click', openVipModal);
   els.landingTierList.addEventListener('click', (event) => {
     const button = event.target.closest('[data-landing-tier]');
     if (!button || button.disabled) return;

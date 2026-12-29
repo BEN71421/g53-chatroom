@@ -15,6 +15,9 @@ const els = {
   enterChatBtn: $('enterChatBtn'),
   landingLogoutBtn: $('landingLogoutBtn'),
   landingVipBtn: $('landingVipBtn'),
+  landingVipQuickBtn: $('landingVipQuickBtn'),
+  landingVipQuickTitle: $('landingVipQuickTitle'),
+  landingVipQuickValue: $('landingVipQuickValue'),
   landingVipStatus: $('landingVipStatus'),
   landingTierList: $('landingTierList'),
   goHomeBtn: $('goHomeBtn'),
@@ -722,7 +725,12 @@ function renderLandingAccount() {
   if (els.welcomeAccount) els.welcomeAccount.hidden = !loggedIn;
   if (els.welcomeActions) els.welcomeActions.hidden = loggedIn;
   if (els.welcomeNote) els.welcomeNote.hidden = loggedIn;
-  if (!loggedIn) return;
+  if (!loggedIn) {
+    if (els.landingVipQuickValue) {
+      els.landingVipQuickValue.textContent = t('登录后查看余额和 VIP 分类');
+    }
+    return;
+  }
   if (els.welcomeAccountName) els.welcomeAccountName.textContent = me.name;
   const tier = myVip ? myVip.tier : '';
   if (els.welcomeAccountTier) {
@@ -731,6 +739,12 @@ function renderLandingAccount() {
   }
   if (els.welcomeAccountCoins) {
     els.welcomeAccountCoins.textContent = String(myVip ? myVip.coins : 0);
+  }
+  if (els.landingVipQuickValue) {
+    els.landingVipQuickValue.textContent = t('剩余 {coins} 53 币 · {tier}', {
+      coins: myVip ? myVip.coins : 0,
+      tier: tier ? tierDisplayName(tier) : t('未开通 VIP'),
+    });
   }
 }
 
@@ -2703,7 +2717,7 @@ async function restoreAuth() {
     const response = await fetch('/api/auth/me', { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (data.authenticated && data.name) {
-      await enterChat(data.name, data.avatar || '', data.vip);
+      showLandingWithAccount(data);
       return;
     }
   } catch {
@@ -2762,6 +2776,7 @@ function bindEvents() {
   els.toLoginBtn.addEventListener('click', () => showAuth('login'));
   els.toSignupBtn.addEventListener('click', () => showAuth('signup'));
   els.landingVipBtn.addEventListener('click', openVipModal);
+  els.landingVipQuickBtn.addEventListener('click', openVipModal);
   els.landingTierList.addEventListener('click', (event) => {
     const button = event.target.closest('[data-landing-tier]');
     if (!button || button.disabled) return;

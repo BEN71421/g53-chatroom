@@ -3420,6 +3420,76 @@ html[data-reduce-motion="true"] *::after {
   margin-bottom: 16px;
 }
 
+.landing-vip-quick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(207, 166, 86, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffaf0, #f3efff);
+  color: #4c3a16;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(96, 74, 26, 0.08);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.landing-vip-quick:hover {
+  transform: translateY(-1px);
+  border-color: rgba(180, 132, 42, 0.72);
+  box-shadow: 0 12px 22px rgba(96, 74, 26, 0.13);
+}
+
+.landing-vip-quick:focus-visible {
+  outline: 3px solid rgba(216, 165, 60, 0.42);
+  outline-offset: 2px;
+}
+
+.landing-vip-quick-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #141a36, #4b2342);
+  font-size: 17px;
+  box-shadow: 0 7px 14px rgba(24, 20, 50, 0.18);
+}
+
+.landing-vip-quick-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.landing-vip-quick-copy strong {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.landing-vip-quick-copy small {
+  overflow: hidden;
+  color: #81775f;
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-vip-quick-arrow {
+  flex: none;
+  color: #a47a32;
+  font-size: 24px;
+  line-height: 1;
+}
+
 .landing-main .welcome-account {
   width: 100%;
 }
