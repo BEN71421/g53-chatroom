@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
 
-const [html, css, js, svg, namelistRaw, blockedRaw, notifySound] = await Promise.all([
+const [html, css, js, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw] = await Promise.all([
   read('public/index.html'),
   read('public/style.css'),
   read('public/app.js'),
@@ -14,6 +14,7 @@ const [html, css, js, svg, namelistRaw, blockedRaw, notifySound] = await Promise
   read('doc/namelist.txt').catch(() => ''),
   read('doc/blocked-profanity.txt').catch(() => ''),
   readFile(path.join(root, 'public/sounds/notify.wav')).catch(() => Buffer.alloc(0)),
+  read('public/branding/53-logo-primary.svg'),
 ]);
 
 const names = [];
@@ -51,13 +52,19 @@ const prelude = [
 ].join('\n');
 const safeJs = js.replace(/<\/script/gi, '<\\/script');
 const favicon = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+const companyLogo = `data:image/svg+xml;base64,${Buffer.from(companyLogoRaw, 'utf8').toString('base64')}`;
 
 let out = html;
 out = out.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${favicon}">`);
 out = out.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`);
 out = out.replace(/<script src="\/app\.js"[^>]*><\/script>/, () => `<script>\n${prelude}${safeJs}\n</script>`);
+out = out.replace(/src="\/branding\/53-logo-primary\.svg"/g, () => `src="${companyLogo}"`);
 
-if (out.includes('href="/style.css"') || out.includes('src="/app.js"')) {
+if (
+  out.includes('href="/style.css"') ||
+  out.includes('src="/app.js"') ||
+  out.includes('src="/branding/53-logo-primary.svg"')
+) {
   throw new Error('单文件打包失败：仍有外部文件引用');
 }
 
@@ -65,5 +72,5 @@ const target = path.join(root, 'G5-3聊天室.html');
 await writeFile(target, out, 'utf8');
 const size = Buffer.byteLength(out, 'utf8');
 console.log(
-  `✅ 已生成单文件版：${target}（${(size / 1024).toFixed(1)} KB，内嵌 ${names.length} 个班级名单名字、${blockedTerms.length} 个屏蔽词${notifySound.length ? '、清泉叮咚提示音' : ''}）`,
+  `✅ 已生成单文件版：${target}（${(size / 1024).toFixed(1)} KB，内嵌 ${names.length} 个班级名单名字、${blockedTerms.length} 个屏蔽词${notifySound.length ? '、清泉叮咚提示音' : ''}、53 公司标志）`,
 );

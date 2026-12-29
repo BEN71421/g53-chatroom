@@ -305,6 +305,11 @@ def main() -> None:
     (HERE / "53-logo-dark.svg").write_text(logo_svg(True), encoding="utf-8")
     (HERE / "53-logo-icon.svg").write_text(icon_svg(), encoding="utf-8")
 
+    # 网站顶部品牌栏直接使用的版本
+    public_logo = HERE.parent / "public" / "branding" / "53-logo-primary.svg"
+    public_logo.parent.mkdir(parents=True, exist_ok=True)
+    public_logo.write_text(logo_svg(False), encoding="utf-8")
+
     render_logo_layer(3, dark=False).save(HERE / "53-logo-primary.png")
     render_logo_layer(3, dark=True).save(HERE / "53-logo-dark.png")
     render_logo_layer(3.2, icon_only=True).save(HERE / "53-logo-icon.png")

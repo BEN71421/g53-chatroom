@@ -45,6 +45,7 @@ const STATIC_FILES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/branding/53-logo-primary.svg': ['branding/53-logo-primary.svg', 'image/svg+xml'],
   '/sounds/notify.wav': ['sounds/notify.wav', 'audio/wav'],
   '/admin': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.html': ['admin.html', 'text/html; charset=utf-8'],
