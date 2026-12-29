@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#F5F1E9">
+    <meta name="description" content="53 公司应用中心：一个页面打开 Outlook、Teams、Word、Excel、PowerPoint 等应用，以及五三聊天室。">
+    <title>53 应用中心 · 五三公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/apps.css">
+    <script src="/apps.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <div class="page-bg" aria-hidden="true">
+      <span class="bg-blob bg-blob-a"></span>
+      <span class="bg-blob bg-blob-b"></span>
+      <span class="bg-blob bg-blob-c"></span>
+      <span class="bg-grid"></span>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/apps" aria-label="53 公司应用中心首页">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="40" height="40">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>应用中心</span>
+          </span>
+        </a>
+
+        <div class="search" role="search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"></circle>
+            <path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+          <input
+            id="appSearch"
+            type="search"
+            placeholder="搜索应用，例如 Outlook、日历、聊天室"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索应用"
+          >
+          <kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd>
+        </div>
+
+        <div class="topbar-right">
+          <span class="top-chip"><i class="live-dot" aria-hidden="true"></i>五三工作台</span>
+          <span class="avatar" aria-hidden="true">53</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <!-- 欢迎区 -->
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>53 公司 · 一站式工作台</p>
+          <h1 id="heroTitle">连接想法，<br><span class="gradient-text">向前一步</span><span class="title-dot">。</span></h1>
+          <p class="hero-desc">
+            <span class="hero-line">应用、文件与沟通都在一个地方。</span>
+            <span class="hero-line">选择下面的应用，开始今天的工作。</span>
+          </p>
+          <div class="quick-tags" aria-label="热门搜索">
+            <span class="quick-label">热门</span>
+            <button type="button" class="quick-tag" data-quick-search="Outlook">Outlook</button>
+            <button type="button" class="quick-tag" data-quick-search="Teams">Teams</button>
+            <button type="button" class="quick-tag" data-quick-search="聊天室">聊天室</button>
+            <button type="button" class="quick-tag" data-quick-search="日历">日历</button>
+          </div>
+        </div>
+
+        <aside class="date-card" aria-label="今天的日期">
+          <span class="date-spark" aria-hidden="true"></span>
+          <p class="date-top"><i aria-hidden="true"></i>TODAY</p>
+          <div class="date-main">
+            <strong id="dateDay">--</strong>
+            <div class="date-meta">
+              <span id="dateMonth">----</span>
+              <span id="dateWeekday">--</span>
+            </div>
+          </div>
+          <p class="date-quote">今天也要开心聊天呀 ✨</p>
+        </aside>
+      </section>
+
+      <!-- 页面中部：五三聊天室入口。这里的 a 链接直接跳到聊天室首页。 -->
+      <section class="launch" aria-labelledby="launchTitle">
+        <span class="launch-orb launch-orb-a" aria-hidden="true"></span>
+        <span class="launch-orb launch-orb-b" aria-hidden="true"></span>
+        <span class="launch-orb launch-orb-c" aria-hidden="true"></span>
+
+        <div class="launch-head">
+          <span class="launch-badge"><i aria-hidden="true"></i>53 内部应用 · 团队协作</span>
+          <span class="launch-online"><i aria-hidden="true"></i>在线 · 即时消息</span>
+        </div>
+
+        <div class="launch-center">
+          <img class="launch-icon" src="/branding/53-logo-icon.svg" alt="" width="66" height="66" draggable="false">
+          <h2 id="launchTitle">五三聊天室</h2>
+          <p class="launch-desc">和全班同学实时聊天、传递消息，让每一个想法都被听见。</p>
+
+          <a class="chatroom-link" id="chatroomLink" href="/" aria-label="进入五三聊天室">
+            <span class="chatroom-link-label">进入五三聊天室</span>
+            <span class="chatroom-link-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M5 12h13M12.5 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+          </a>
+
+          <ul class="launch-features" aria-label="聊天室功能">
+            <li>实时消息</li>
+            <li>全班群聊</li>
+            <li>@ 私聊同学</li>
+            <li>个性头像</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 应用列表 -->
+      <section class="apps" aria-labelledby="appsTitle">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">WORKSPACE</p>
+            <h2 id="appsTitle">全部应用</h2>
+          </div>
+          <div class="filters" role="group" aria-label="应用分类">
+            <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button class="filter" type="button" data-filter="featured" aria-pressed="false">常用</button>
+            <button class="filter" type="button" data-filter="m365" aria-pressed="false">Microsoft 365</button>
+            <button class="filter" type="button" data-filter="internal" aria-pressed="false">53 内部</button>
+          </div>
+        </div>
+
+        <div class="apps-bar">
+          <p id="resultInfo" aria-live="polite">共 18 个应用</p>
+          <button class="clear-btn" id="clearBtn" type="button" hidden>清除筛选</button>
+        </div>
+
+        <div class="app-grid" id="appGrid">
+          <!-- 53 内部：五三聊天室 -->
+          <a
+            class="app-tile app-tile--brand"
+            href="/"
+            title="五三聊天室"
+            data-category="internal"
+            data-featured="true"
+            data-search="五三聊天室 聊天 群聊 私聊 消息 班级 chatroom chat 53 g5-3"
+          >
+            <span class="app-icon app-icon--brand" aria-hidden="true">
+              <img src="/branding/53-logo-icon.svg" alt="" width="52" height="52">
+            </span>
+            <span class="app-name">五三聊天室</span>
+            <span class="app-desc">班级实时聊天</span>
+            <span class="app-go" aria-hidden="true">→</span>
+          </a>
+
+          <!-- Outlook -->
+          <a
+            class="app-tile"
+            href="https://outlook.office.com/mail/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Outlook（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="outlook 邮件 邮箱 收件箱 日历 会议 mail email inbox"
+          >
+            <span class="app-icon icon-outlook" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect x="5" y="8.5" width="22" height="15" rx="3" stroke="currentColor" stroke-width="2"></rect>
+                <path d="M6.5 11.5 16 18l9.5-6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">Outlook</span>
+            <span class="app-desc">邮件与日历</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Teams -->
+          <a
+            class="app-tile"
+            href="https://teams.microsoft.com/v2/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Microsoft Teams（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="microsoft teams 团队 会议 视频 聊天 协作 meeting video chat"
+          >
+            <span class="app-icon icon-teams" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="currentColor">
+                <circle cx="12" cy="11" r="4.2"></circle>
+                <circle cx="22" cy="13" r="3.2" opacity=".8"></circle>
+                <path d="M4.8 24.5c0-4 3.2-7 7.2-7s7.2 3 7.2 7v.5H4.8z"></path>
+                <path d="M20.2 19.8c1.1-1.4 2.8-2.2 4.6-2.2 2.5 0 4.4 1.9 4.4 4.4v1h-5c-.1-1.2-.5-2.3-1-3.2z" opacity=".8"></path>
+              </svg>
+            </span>
+            <span class="app-name">Teams</span>
+            <span class="app-desc">团队沟通会议</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Word -->
+          <a
+            class="app-tile"
+            href="https://www.microsoft365.com/launch/word?auth=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Word（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="word 文档 文字 写作 报告 document doc writing"
+          >
+            <span class="app-icon icon-word" aria-hidden="true"><span class="glyph">W</span></span>
+            <span class="app-name">Word</span>
+            <span class="app-desc">文档与写作</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Excel -->
+          <a
+            class="app-tile"
+            href="https://www.microsoft365.com/launch/excel?auth=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Excel（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="excel 表格 数据 数字 图表 spreadsheet data"
+          >
+            <span class="app-icon icon-excel" aria-hidden="true"><span class="glyph">X</span></span>
+            <span class="app-name">Excel</span>
+            <span class="app-desc">表格与数据</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- PowerPoint -->
+          <a
+            class="app-tile"
+            href="https://www.microsoft365.com/launch/powerpoint?auth=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="PowerPoint（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="powerpoint ppt 演示 幻灯片 演讲 slides presentation"
+          >
+            <span class="app-icon icon-ppt" aria-hidden="true"><span class="glyph">P</span></span>
+            <span class="app-name">PowerPoint</span>
+            <span class="app-desc">演示与幻灯片</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- OneDrive -->
+          <a
+            class="app-tile"
+            href="https://onedrive.live.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="OneDrive（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="onedrive 云盘 云存储 文件 网盘 cloud files storage"
+          >
+            <span class="app-icon icon-onedrive" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="currentColor">
+                <path d="M10.5 24h12a5 5 0 0 0 .7-9.95A7.5 7.5 0 0 0 9 12.8 5.8 5.8 0 0 0 10.5 24Z"></path>
+              </svg>
+            </span>
+            <span class="app-name">OneDrive</span>
+            <span class="app-desc">云端文件存储</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Calendar -->
+          <a
+            class="app-tile"
+            href="https://outlook.office.com/calendar/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="日历（在新标签页打开）"
+            data-category="m365"
+            data-featured="true"
+            data-search="日历 日程 提醒 会议 calendar schedule"
+          >
+            <span class="app-icon icon-calendar" aria-hidden="true">
+              <span class="cal-cap js-cal-month">DEC</span>
+              <span class="cal-day js-cal-day">29</span>
+            </span>
+            <span class="app-name">日历</span>
+            <span class="app-desc">日程与提醒</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- OneNote -->
+          <a
+            class="app-tile"
+            href="https://www.microsoft365.com/launch/onenote?auth=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="OneNote（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="onenote 笔记 记事 笔记本 notes notebook"
+          >
+            <span class="app-icon icon-onenote" aria-hidden="true"><span class="glyph">N</span></span>
+            <span class="app-name">OneNote</span>
+            <span class="app-desc">笔记与灵感</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- To Do -->
+          <a
+            class="app-tile"
+            href="https://to-do.office.com/tasks/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Microsoft To Do（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="to do 待办 任务 清单 提醒 todo tasks checklist"
+          >
+            <span class="app-icon icon-todo" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="10.5" stroke="currentColor" stroke-width="2.2"></circle>
+                <path d="m11.2 16.3 3.3 3.3 6.3-6.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">To Do</span>
+            <span class="app-desc">待办与任务</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Forms -->
+          <a
+            class="app-tile"
+            href="https://forms.office.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Microsoft Forms（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="forms 表单 问卷 调查 投票 survey quiz poll"
+          >
+            <span class="app-icon icon-forms" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect x="6" y="5" width="20" height="22" rx="3.5" stroke="currentColor" stroke-width="2"></rect>
+                <path d="M10.5 11.5h11M10.5 16.5h11M10.5 21.5h6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">Forms</span>
+            <span class="app-desc">表单与问卷</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Planner -->
+          <a
+            class="app-tile"
+            href="https://tasks.office.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Planner（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="planner 计划 项目 任务 看板 project plan board tasks"
+          >
+            <span class="app-icon icon-planner" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="currentColor">
+                <rect x="5" y="7" width="8" height="8" rx="2.2" opacity=".9"></rect>
+                <rect x="16" y="7.5" width="11" height="3" rx="1.5"></rect>
+                <rect x="16" y="12" width="8" height="3" rx="1.5" opacity=".7"></rect>
+                <rect x="5" y="18" width="8" height="8" rx="2.2" opacity=".9"></rect>
+                <rect x="16" y="18.5" width="11" height="3" rx="1.5"></rect>
+                <rect x="16" y="23" width="8" height="3" rx="1.5" opacity=".7"></rect>
+              </svg>
+            </span>
+            <span class="app-name">Planner</span>
+            <span class="app-desc">计划与任务板</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Whiteboard -->
+          <a
+            class="app-tile"
+            href="https://whiteboard.microsoft.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Whiteboard（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="whiteboard 白板 画板 涂鸦 协作 board drawing"
+          >
+            <span class="app-icon icon-whiteboard" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect x="5" y="6" width="22" height="16" rx="3" stroke="currentColor" stroke-width="2"></rect>
+                <path d="M10 26h12M16 22v4M10 16l4.5-4.5 3 3 4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">Whiteboard</span>
+            <span class="app-desc">协作白板</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- SharePoint -->
+          <a
+            class="app-tile"
+            href="https://www.microsoft365.com/sharepoint"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="SharePoint（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="sharepoint 网站 文档 协作 团队站点 site collaboration"
+          >
+            <span class="app-icon icon-sharepoint" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="currentColor">
+                <circle cx="10" cy="10" r="4"></circle>
+                <circle cx="22.5" cy="12" r="3" opacity=".8"></circle>
+                <circle cx="13" cy="23" r="3" opacity=".88"></circle>
+                <path d="M13.2 11.5 19.5 12M11.2 13.7l1.1 6.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">SharePoint</span>
+            <span class="app-desc">团队站点协作</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Loop -->
+          <a
+            class="app-tile"
+            href="https://loop.microsoft.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Microsoft Loop（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="loop 协作 工作区 组件 workspace collaboration"
+          >
+            <span class="app-icon icon-loop" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M16 16c-2.2-3-4-4.5-6.2-4.5a4.7 4.7 0 0 0 0 9.4c2.7 0 4.7-2.4 6.2-4.9 1.5-2.5 3.5-4.9 6.2-4.9a4.7 4.7 0 0 1 0 9.4c-2.2 0-4-1.5-6.2-4.5Z" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">Loop</span>
+            <span class="app-desc">协作工作区</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Sway -->
+          <a
+            class="app-tile"
+            href="https://sway.cloud.microsoft/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Sway（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="sway 演示 简报 故事 网页 presentation story"
+          >
+            <span class="app-icon icon-sway" aria-hidden="true"><span class="glyph">S</span></span>
+            <span class="app-name">Sway</span>
+            <span class="app-desc">互动演示简报</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- Clipchamp -->
+          <a
+            class="app-tile"
+            href="https://clipchamp.com/en/video-editor/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Clipchamp（在新标签页打开）"
+            data-category="m365"
+            data-featured="false"
+            data-search="clipchamp 视频 剪辑 编辑器 video editor"
+          >
+            <span class="app-icon icon-clipchamp" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect x="4.5" y="7" width="23" height="18" rx="5" stroke="currentColor" stroke-width="2"></rect>
+                <path d="M13.5 11.5 20 16l-6.5 4.5z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="app-name">Clipchamp</span>
+            <span class="app-desc">视频剪辑</span>
+            <span class="app-go" aria-hidden="true">↗</span>
+          </a>
+
+          <!-- 53 内部：管理后台 -->
+          <a
+            class="app-tile"
+            href="/admin"
+            title="五三聊天室管理后台"
+            data-category="internal"
+            data-featured="false"
+            data-search="管理后台 管理员 禁言 封禁 删除消息 聊天室 admin moderation"
+          >
+            <span class="app-icon icon-admin" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M7 10h5M18 10h7M7 16h11M24 16h1M7 22h2M15 22h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+                <circle cx="15" cy="10" r="2.8" fill="currentColor"></circle>
+                <circle cx="21" cy="16" r="2.8" fill="currentColor"></circle>
+                <circle cx="12" cy="22" r="2.8" fill="currentColor"></circle>
+              </svg>
+            </span>
+            <span class="app-name">管理后台</span>
+            <span class="app-desc">聊天室管理</span>
+            <span class="app-go" aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <div class="empty" id="emptyState" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <circle cx="14" cy="14" r="8" stroke="currentColor" stroke-width="2.2"></circle>
+              <path d="m20.5 20.5 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <h3>没有找到相关应用</h3>
+          <p>换一个关键词试试，或者清除筛选查看全部应用。</p>
+          <button class="empty-reset" id="emptyReset" type="button">查看全部应用</button>
+        </div>
+
+        <p class="apps-note">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"></circle>
+            <path d="M12 10.8v5.4M12 7.6v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+          <span>Microsoft 365 应用为外部链接，会在新标签页打开，并使用你的 Microsoft 账号登录。</span>
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="/branding/53-logo-icon.svg" alt="" width="26" height="26">
+          <span>53 公司 · 连接想法，向前一步。</span>
+        </div>
+        <nav class="footer-links" aria-label="页脚导航">
+          <a href="/">五三聊天室</a>
+          <a href="/admin">管理后台</a>
+          <a href="https://www.microsoft365.com/" target="_blank" rel="noopener noreferrer">Microsoft 365 ↗</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -18,123 +18,157 @@
     <!-- 53 公司品牌栏：起始页、注册/登录页和聊天界面都固定在最上方 -->
     <header class="company-header" aria-label="53 公司品牌标志">
       <img class="company-logo" src="/branding/53-logo-primary.svg" alt="53 公司" draggable="false">
+      <a class="company-apps-link" href="/apps" title="打开 53 应用中心" aria-label="打开 53 应用中心" data-i18n-title="打开 53 应用中心" data-i18n-aria-label="打开 53 应用中心">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="6.4" height="6.4" rx="1.8" fill="currentColor"></rect>
+          <rect x="13.6" y="4" width="6.4" height="6.4" rx="1.8" fill="currentColor" opacity=".72"></rect>
+          <rect x="4" y="13.6" width="6.4" height="6.4" rx="1.8" fill="currentColor" opacity=".72"></rect>
+          <rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.8" fill="currentColor"></rect>
+        </svg>
+        <span data-i18n="应用中心">应用中心</span>
+      </a>
     </header>
+
+    <button
+      class="floating-settings-btn"
+      id="publicSettingsBtn"
+      type="button"
+      data-i18n-title="设置"
+      data-i18n-aria-label="设置"
+    >
+      <span aria-hidden="true">⚙️</span>
+      <span data-i18n="设置">设置</span>
+    </button>
 
     <!-- 起始页：Sign up / Log in -->
     <section class="welcome-screen" id="landingView" hidden>
       <div class="welcome-card">
         <div class="welcome-logo">💬</div>
-        <h1>G5-3 聊天室</h1>
-        <p class="welcome-desc">欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。</p>
+        <h1 data-i18n="G5-3 聊天室">G5-3 聊天室</h1>
+        <p
+          class="welcome-desc"
+          data-i18n-html="欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。"
+        >欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。</p>
         <div class="welcome-actions">
           <button class="primary-btn" id="showSignupBtn" type="button">Sign up</button>
           <button class="secondary-btn" id="showLoginBtn" type="button">Log in</button>
         </div>
-        <p class="welcome-note">🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。</p>
+        <p class="welcome-note" data-i18n="🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。">🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。</p>
       </div>
     </section>
 
     <!-- Sign up / Log in 表单 -->
     <section class="auth-screen" id="authView" hidden>
       <div class="auth-card">
-        <button class="auth-back" id="authBackBtn" type="button">← 返回起始页</button>
+        <button class="auth-back" id="authBackBtn" type="button" data-i18n="← 返回起始页">← 返回起始页</button>
         <div class="auth-logo">🔐</div>
         <h2 id="authTitle">Sign up</h2>
         <p class="auth-sub" id="authSub">用你的真实英文名创建一个账号</p>
 
         <form id="signupForm" novalidate hidden>
-          <label class="field-label" for="signupName">真实英文名（首字母要大写）</label>
-          <input id="signupName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
-          <p class="field-hint">请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。</p>
-          <label class="field-label" for="signupPassword">设置密码（至少 6 位）</label>
-          <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码">
-          <label class="field-label" for="signupConfirm">确认密码</label>
-          <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码">
+          <label class="field-label" for="signupName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
+          <input id="signupName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名" data-i18n-placeholder="例如：Karl" data-i18n-aria-label="真实英文名">
+          <p class="field-hint" data-i18n="请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。">请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。</p>
+          <label class="field-label" for="signupPassword" data-i18n="设置密码（至少 6 位）">设置密码（至少 6 位）</label>
+          <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码" data-i18n-placeholder="设置密码（至少 6 位）" data-i18n-aria-label="设置密码">
+          <label class="field-label" for="signupConfirm" data-i18n="确认密码">确认密码</label>
+          <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码" data-i18n-placeholder="再输入一次密码" data-i18n-aria-label="确认密码">
           <p class="form-error" id="signupError" hidden></p>
           <button class="primary-btn" id="signupSubmit" type="submit">Sign up →</button>
-          <p class="auth-switch">已经有账号了？<button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>
+          <p class="auth-switch"><span data-i18n="已经有账号了？">已经有账号了？</span> <button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>
         </form>
 
         <form id="authLoginForm" novalidate hidden>
-          <label class="field-label" for="loginName">真实英文名（首字母要大写）</label>
-          <input id="loginName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
-          <label class="field-label" for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-label="密码">
+          <label class="field-label" for="loginName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
+          <input id="loginName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名" data-i18n-placeholder="例如：Karl" data-i18n-aria-label="真实英文名">
+          <label class="field-label" for="loginPassword" data-i18n="密码">密码</label>
+          <input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-label="密码" data-i18n-placeholder="输入密码" data-i18n-aria-label="密码">
           <p class="form-error" id="loginError" hidden></p>
           <button class="primary-btn" id="loginSubmit" type="submit">Log in →</button>
-          <p class="auth-switch">还没有账号？<button class="link-inline" id="toSignupBtn" type="button">Sign up</button></p>
+          <p class="auth-switch"><span data-i18n="还没有账号？">还没有账号？</span> <button class="link-inline" id="toSignupBtn" type="button">Sign up</button></p>
         </form>
 
-        <p class="auth-hint">账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。</p>
+        <p class="auth-hint" data-i18n="账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。">账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。</p>
       </div>
     </section>
 
     <div class="app" id="app" hidden>
-      <aside class="sidebar" id="sidebar" aria-label="房间信息">
+      <aside class="sidebar" id="sidebar" aria-label="房间信息" data-i18n-aria-label="房间信息">
         <div class="brand">
           <div class="brand-logo">G5-3</div>
           <div>
-            <h1 class="brand-title">G5-3 聊天室</h1>
-            <p class="brand-sub">今天也要开心聊天呀 ✨</p>
+            <h1 class="brand-title" data-i18n="G5-3 聊天室">G5-3 聊天室</h1>
+            <p class="brand-sub" data-i18n="今天也要开心聊天呀 ✨">今天也要开心聊天呀 ✨</p>
           </div>
         </div>
 
         <div class="online-head">
           <span class="pulse-dot"></span>
-          <span>在线同学</span>
+          <span data-i18n="在线同学">在线同学</span>
           <span class="online-count" id="onlineCount">0</span>
         </div>
         <ul class="online-list" id="onlineList"></ul>
 
         <div class="members-head" id="membersHead">
-          <span>全班同学</span>
+          <span data-i18n="全班同学">全班同学</span>
           <span class="members-count" id="membersCount">0</span>
         </div>
-        <ul class="member-list" id="memberList" aria-label="全班同学"></ul>
+        <ul class="member-list" id="memberList" aria-label="全班同学" data-i18n-aria-label="全班同学"></ul>
 
         <div class="me-card">
-          <button class="avatar-edit-btn" id="avatarEditBtn" type="button" title="点击更换头像" aria-label="点击更换头像">
+          <button class="avatar-edit-btn" id="avatarEditBtn" type="button" title="点击更换头像" aria-label="点击更换头像" data-i18n-title="点击更换头像" data-i18n-aria-label="点击更换头像">
             <div class="avatar" id="meAvatar">?</div>
             <span class="avatar-edit-badge" aria-hidden="true">📷</span>
           </button>
           <div class="me-info">
             <div class="me-name" id="meName">…</div>
-            <div class="me-status">● 在线</div>
+            <div class="me-status" data-i18n="● 在线">● 在线</div>
           </div>
-          <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字">✏️</button>
-          <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" hidden>Logout</button>
+          <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字" data-i18n-title="换个名字" data-i18n-aria-label="换个名字">✏️</button>
+          <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" data-i18n-title="退出登录" hidden>Logout</button>
         </div>
-        <button class="avatar-remove-btn" id="avatarRemoveBtn" type="button" title="移除自定义头像，恢复名字首字母" hidden>移除自定义头像</button>
-        <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" hidden>注销账号</button>
+        <button class="avatar-remove-btn" id="avatarRemoveBtn" type="button" title="移除自定义头像，恢复名字首字母" data-i18n-title="移除自定义头像" hidden data-i18n="移除自定义头像">移除自定义头像</button>
+        <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" data-i18n-title="注销账号" hidden data-i18n="注销账号">注销账号</button>
       </aside>
       <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
       <main class="chat">
         <header class="chat-header">
-          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="查看在线同学">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="查看在线同学" data-i18n-aria-label="查看在线同学">
             👥 <span id="mobileOnlineCount">0</span>
           </button>
           <div class="chat-title-group">
-            <h2 class="chat-title"># 全班大群聊</h2>
+            <h2 class="chat-title" data-i18n="# 全班大群聊"># 全班大群聊</h2>
             <span class="chat-sub" id="chatSub">正在连接…</span>
           </div>
+          <button
+            class="icon-btn settings-btn"
+            id="chatSettingsBtn"
+            type="button"
+            title="设置"
+            aria-label="设置"
+            data-i18n-title="设置"
+            data-i18n-aria-label="设置"
+          >
+            <span aria-hidden="true">⚙️</span>
+          </button>
           <div class="conn-pill offline" id="connPill">
             <span class="conn-dot"></span><span id="connText">连接中…</span>
           </div>
         </header>
 
-        <div class="demo-banner" id="demoBanner" hidden>
+        <div class="demo-banner" id="demoBanner" hidden data-i18n="🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。">
           🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。
         </div>
-        <div class="mute-banner" id="muteBanner" hidden>
+        <div class="mute-banner" id="muteBanner" hidden data-i18n="🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。">
           🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。
         </div>
 
-        <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息">
+        <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息" data-i18n-aria-label="聊天消息">
           <div class="empty-state" id="emptyState">
             <div class="empty-emoji">👋</div>
-            <h3>还没有人说话</h3>
-            <p>来打个招呼，开启今天的话题吧！</p>
+            <h3 data-i18n="还没有人说话">还没有人说话</h3>
+            <p data-i18n="来打个招呼，开启今天的话题吧！">来打个招呼，开启今天的话题吧！</p>
           </div>
           <div class="message-list" id="messageList"></div>
         </section>
@@ -142,17 +176,17 @@
         <button class="new-msg-btn" id="newMsgBtn" type="button" hidden>↓ 有新消息</button>
 
         <footer class="composer">
-          <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情"></div>
+          <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情" data-i18n-aria-label="选择表情"></div>
           <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
           <div class="composer-box">
-            <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="表情" aria-label="选择表情">😊</button>
+            <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="选择表情" aria-label="选择表情" data-i18n-title="选择表情" data-i18n-aria-label="选择表情">😊</button>
             <textarea id="input" rows="1" maxlength="500" placeholder="说点什么吧… 输入 @ 可以私聊同学" disabled></textarea>
             <button class="send-btn" id="sendBtn" type="button" disabled>
-              <span>发送</span>
+              <span data-i18n="发送">发送</span>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
             </button>
           </div>
-          <div class="composer-tip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
+          <div class="composer-tip" id="composerTip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
         </footer>
       </main>
     </div>
@@ -163,16 +197,16 @@
         <div class="private-chat-header">
           <div class="avatar" id="privateChatAvatar">?</div>
           <div class="private-chat-title-group">
-            <h3 id="privateChatTitle">私聊</h3>
+            <h3 id="privateChatTitle" data-i18n="私聊">私聊</h3>
             <p id="privateChatStatus">…</p>
           </div>
-          <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊">✕</button>
+          <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊" data-i18n-aria-label="关闭私聊">✕</button>
         </div>
         <div class="private-chat-messages" id="privateChatMessages"></div>
         <div class="private-chat-notice" id="privateChatNotice" hidden></div>
         <footer class="private-chat-composer">
-          <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…"></textarea>
-          <button class="send-btn" id="privateChatSendBtn" type="button" disabled>发送</button>
+          <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…" data-i18n-placeholder="输入私聊内容…"></textarea>
+          <button class="send-btn" id="privateChatSendBtn" type="button" disabled data-i18n="发送">发送</button>
         </footer>
       </div>
     </div>
@@ -181,15 +215,15 @@
     <div class="modal-overlay" id="nameModal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-logo">💬</div>
-        <h2 id="modalTitle">欢迎来到 G5-3 聊天室</h2>
-        <p class="modal-desc">请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）</p>
+        <h2 id="modalTitle" data-i18n="欢迎来到 G5-3 聊天室">欢迎来到 G5-3 聊天室</h2>
+        <p class="modal-desc" data-i18n-html="请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）">请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）</p>
         <form id="nameForm" novalidate>
-          <input id="nameInput" type="text" maxlength="32" autocomplete="off" placeholder="请输入你的真实英文名" aria-label="你的真实英文名">
+          <input id="nameInput" type="text" maxlength="32" autocomplete="off" placeholder="请输入你的真实英文名" aria-label="你的真实英文名" data-i18n-placeholder="请输入你的真实英文名" data-i18n-aria-label="你的真实英文名">
           <p class="name-error" id="nameError" hidden></p>
-          <button type="submit" class="primary-btn">进入聊天室 →</button>
+          <button type="submit" class="primary-btn" data-i18n="进入聊天室 →">进入聊天室 →</button>
         </form>
-        <button type="button" class="link-btn" id="cancelNameBtn" hidden>先不改了</button>
-        <p class="modal-note">🔒 请保护好自己：不要发送密码、住址、电话等个人信息。</p>
+        <button type="button" class="link-btn" id="cancelNameBtn" hidden data-i18n="先不改了">先不改了</button>
+        <p class="modal-note" data-i18n="🔒 请保护好自己：不要发送密码、住址、电话等个人信息。">🔒 请保护好自己：不要发送密码、住址、电话等个人信息。</p>
       </div>
     </div>
 
@@ -199,7 +233,7 @@
         <div class="modal-logo">🚫</div>
         <h2 id="blockedTitle">你已被移出聊天室</h2>
         <p class="modal-desc" id="blockedText">管理员已将你移出聊天室。</p>
-        <button type="button" class="primary-btn" id="blockedRefreshBtn">刷新页面再试一次</button>
+        <button type="button" class="primary-btn" id="blockedRefreshBtn" data-i18n="刷新页面再试一次">刷新页面再试一次</button>
       </div>
     </div>
 
@@ -207,19 +241,148 @@
     <div class="modal-overlay" id="deleteAccountModal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
         <div class="modal-logo">🗑️</div>
-        <h2 id="deleteAccountTitle">注销账号</h2>
-        <p class="modal-desc">
+        <h2 id="deleteAccountTitle" data-i18n="注销账号">注销账号</h2>
+        <p class="modal-desc" data-i18n-html="注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>你以前发过的聊天记录会保留在聊天室里。">
           注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>
           你以前发过的聊天记录会保留在聊天室里。
         </p>
         <form id="deleteAccountForm" novalidate>
-          <label class="field-label" for="deleteAccountPassword">输入当前密码确认</label>
-          <input id="deleteAccountPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入你的密码" aria-label="当前密码">
+          <label class="field-label" for="deleteAccountPassword" data-i18n="输入当前密码确认">输入当前密码确认</label>
+          <input id="deleteAccountPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入你的密码" aria-label="当前密码" data-i18n-placeholder="输入你的密码" data-i18n-aria-label="当前密码">
           <p class="form-error" id="deleteAccountError" hidden></p>
-          <button type="submit" class="primary-btn danger-primary" id="deleteAccountSubmit">确认注销账号</button>
+          <button type="submit" class="primary-btn danger-primary" id="deleteAccountSubmit" data-i18n="确认注销账号">确认注销账号</button>
         </form>
-        <button type="button" class="link-btn" id="deleteAccountCancelBtn">先不注销了</button>
+        <button type="button" class="link-btn" id="deleteAccountCancelBtn" data-i18n="先不注销了">先不注销了</button>
       </div>
+    </div>
+
+    <!-- 个性化设置 -->
+    <div class="modal-overlay settings-overlay" id="settingsModal" hidden>
+      <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <header class="settings-header">
+          <div>
+            <p class="settings-eyebrow" data-i18n="个性化">个性化</p>
+            <h2 id="settingsTitle" data-i18n="设置">设置</h2>
+          </div>
+          <button
+            class="icon-btn settings-close"
+            id="settingsCloseBtn"
+            type="button"
+            aria-label="关闭设置"
+            title="关闭设置"
+            data-i18n-aria-label="关闭设置"
+            data-i18n-title="关闭设置"
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
+
+        <div class="settings-body">
+          <section class="settings-section">
+            <h3 data-i18n="主题色">主题色</h3>
+            <p class="settings-desc" data-i18n="选一个喜欢的颜色，整个聊天室都会跟着换装。">选一个喜欢的颜色，整个聊天室都会跟着换装。</p>
+            <div class="theme-grid" id="themeGrid" role="group" aria-label="主题色" data-i18n-aria-label="主题色">
+              <button class="theme-option" type="button" data-theme="ocean" aria-pressed="false" style="--swatch: #3977b7">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="海洋蓝">海洋蓝</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="mint" aria-pressed="false" style="--swatch: #0f8a78">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="薄荷绿">薄荷绿</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="sunset" aria-pressed="false" style="--swatch: #c25a20">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="落日橙">落日橙</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="berry" aria-pressed="false" style="--swatch: #b84066">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="莓果粉">莓果粉</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="grape" aria-pressed="false" style="--swatch: #6c4bd8">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="葡萄紫">葡萄紫</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="graphite" aria-pressed="false" style="--swatch: #475569">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="石墨灰">石墨灰</span>
+              </button>
+            </div>
+            <label class="custom-color-row" id="customColorRow" for="customThemeColor">
+              <span class="custom-color-label" data-i18n="自定义颜色">自定义颜色</span>
+              <span class="custom-color-control">
+                <input
+                  type="color"
+                  id="customThemeColor"
+                  value="#3977b7"
+                  aria-label="自定义颜色"
+                  data-i18n-aria-label="自定义颜色"
+                >
+                <span id="customThemeHex">#3977B7</span>
+              </span>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="界面语言">界面语言</h3>
+            <p class="settings-desc" data-i18n="选择你习惯的语言。">选择你习惯的语言。</p>
+            <div class="segmented" id="languageGroup" role="group" aria-label="界面语言" data-i18n-aria-label="界面语言">
+              <button class="seg-btn" type="button" data-value="zh">简体中文</button>
+              <button class="seg-btn" type="button" data-value="en">English</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="消息字号">消息字号</h3>
+            <p class="settings-desc" data-i18n="调整聊天消息的文字大小。">调整聊天消息的文字大小。</p>
+            <div class="segmented" id="fontSizeGroup" role="group" aria-label="消息字号" data-i18n-aria-label="消息字号">
+              <button class="seg-btn" type="button" data-value="small" data-i18n="小">小</button>
+              <button class="seg-btn" type="button" data-value="normal" data-i18n="标准">标准</button>
+              <button class="seg-btn" type="button" data-value="large" data-i18n="大">大</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="聊天体验">聊天体验</h3>
+            <div class="setting-list">
+              <label class="setting-row" for="soundToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="提示音">提示音</span>
+                  <span class="setting-desc" data-i18n="收到新消息时播放“清泉叮咚”。">收到新消息时播放“清泉叮咚”。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="soundToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="setting-row" for="enterToSendToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="发送方式">发送方式</span>
+                  <span class="setting-desc" data-i18n="开启后按 Enter 发送消息；关闭后按 Ctrl + Enter 发送。">开启后按 Enter 发送消息；关闭后按 Ctrl + Enter 发送。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="enterToSendToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="setting-row" for="reduceMotionToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="减少动画">减少动画</span>
+                  <span class="setting-desc" data-i18n="关闭页面上的浮动和过渡动画。">关闭页面上的浮动和过渡动画。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="reduceMotionToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <footer class="settings-footer">
+          <button class="link-btn settings-reset" id="settingsResetBtn" type="button" data-i18n="恢复默认设置">恢复默认设置</button>
+          <button class="primary-btn settings-done" id="settingsDoneBtn" type="button" data-i18n="完成">完成</button>
+        </footer>
+      </section>
     </div>
 
     <!-- 头像文件选择器：点自己的头像时直接打开 -->
@@ -227,6 +390,7 @@
 
     <div class="toast" id="toast" hidden role="status"></div>
 
+    <script src="/i18n.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

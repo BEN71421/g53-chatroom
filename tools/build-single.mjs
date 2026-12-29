@@ -6,10 +6,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
 
-const [html, css, js, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw] = await Promise.all([
+const [html, css, js, i18n, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw] = await Promise.all([
   read('public/index.html'),
   read('public/style.css'),
   read('public/app.js'),
+  read('public/i18n.js'),
   read('public/favicon.svg'),
   read('doc/namelist.txt').catch(() => ''),
   read('doc/blocked-profanity.txt').catch(() => ''),
@@ -51,19 +52,24 @@ const prelude = [
   '',
 ].join('\n');
 const safeJs = js.replace(/<\/script/gi, '<\\/script');
+const safeI18n = i18n.replace(/<\/script/gi, '<\\/script');
 const favicon = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 const companyLogo = `data:image/svg+xml;base64,${Buffer.from(companyLogoRaw, 'utf8').toString('base64')}`;
 
 let out = html;
 out = out.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${favicon}">`);
 out = out.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`);
+out = out.replace(/<script src="\/i18n\.js"[^>]*><\/script>/, () => `<script>\n${safeI18n}\n</script>`);
 out = out.replace(/<script src="\/app\.js"[^>]*><\/script>/, () => `<script>\n${prelude}${safeJs}\n</script>`);
 out = out.replace(/src="\/branding\/53-logo-primary\.svg"/g, () => `src="${companyLogo}"`);
+out = out.replace(/\s*<a class="company-apps-link"[\s\S]*?<\/a>/, '');
 
 if (
   out.includes('href="/style.css"') ||
+  out.includes('src="/i18n.js"') ||
   out.includes('src="/app.js"') ||
-  out.includes('src="/branding/53-logo-primary.svg"')
+  out.includes('src="/branding/53-logo-primary.svg"') ||
+  out.includes('class="company-apps-link"')
 ) {
   throw new Error('单文件打包失败：仍有外部文件引用');
 }

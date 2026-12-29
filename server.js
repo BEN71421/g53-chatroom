@@ -44,6 +44,7 @@ const STATIC_FILES = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/branding/53-logo-primary.svg': ['branding/53-logo-primary.svg', 'image/svg+xml'],
   '/sounds/notify.wav': ['sounds/notify.wav', 'audio/wav'],
@@ -51,6 +52,11 @@ const STATIC_FILES = {
   '/admin.html': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.css': ['admin.css', 'text/css; charset=utf-8'],
   '/admin.js': ['admin.js', 'text/javascript; charset=utf-8'],
+  '/apps': ['apps.html', 'text/html; charset=utf-8'],
+  '/apps.html': ['apps.html', 'text/html; charset=utf-8'],
+  '/apps.css': ['apps.css', 'text/css; charset=utf-8'],
+  '/apps.js': ['apps.js', 'text/javascript; charset=utf-8'],
+  '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
 
 const SSE_HEADERS = {
@@ -1116,6 +1122,13 @@ async function handleRequest(req, res) {
   // 后台地址末尾多写了斜杠（/admin/）时跳转到 /admin，避免相对路径的资源加载失败
   if (req.method === 'GET' && pathname === '/admin/') {
     res.writeHead(302, { Location: `/admin${url.search}` });
+    res.end();
+    return;
+  }
+
+  // 应用中心地址末尾多写了斜杠（/apps/）时跳转到 /apps，保证页面里的资源路径正常
+  if (req.method === 'GET' && pathname === '/apps/') {
+    res.writeHead(302, { Location: `/apps${url.search}` });
     res.end();
     return;
   }

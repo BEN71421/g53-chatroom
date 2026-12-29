@@ -13,8 +13,18 @@
   --muted: #6d7d8d;
   --faint: #97a5b2;
   --accent: #3977b7;
+  --accent-rgb: 57, 119, 183;
   --accent-2: #69a5d6;
+  --accent-2-rgb: 105, 165, 214;
   --accent-soft: #edf4fa;
+  --accent-softer: #e5f1f7;
+  --accent-strong: #2f679f;
+  --on-accent: #ffffff;
+  --page-bg: linear-gradient(135deg, #edf4f9 0%, #f7f9fb 48%, #eaf3f8 100%);
+  --blob-1: #b9d7ee;
+  --blob-2: #cbdde9;
+  --blob-3: #a8d3e8;
+  --message-size: 14.5px;
   --line: rgba(61, 112, 158, 0.13);
   --green: #12a56f;
   --font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -45,7 +55,7 @@ body {
   align-items: center;
   font-family: var(--font);
   color: var(--ink);
-  background: linear-gradient(135deg, #edf4f9 0%, #f7f9fb 48%, #eaf3f8 100%);
+  background: var(--page-bg);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -61,7 +71,7 @@ button {
 }
 
 ::selection {
-  background: rgba(57, 119, 183, 0.18);
+  background: rgba(var(--accent-rgb), 0.18);
 }
 
 /* ---------- 背景装饰 ---------- */
@@ -85,7 +95,7 @@ button {
   height: 440px;
   top: -140px;
   left: -100px;
-  background: #b9d7ee;
+  background: var(--blob-1);
   animation: float 14s ease-in-out infinite;
 }
 
@@ -94,7 +104,7 @@ button {
   height: 400px;
   right: -100px;
   bottom: -130px;
-  background: #cbdde9;
+  background: var(--blob-2);
   animation: float 17s ease-in-out infinite reverse;
 }
 
@@ -103,7 +113,7 @@ button {
   height: 320px;
   left: 56%;
   top: 38%;
-  background: #a8d3e8;
+  background: var(--blob-3);
   opacity: 0.32;
   animation: float 19s ease-in-out infinite;
 }
@@ -131,6 +141,47 @@ button {
   height: auto;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+.company-apps-link {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid rgba(47, 95, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.76);
+  color: #111a3d;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px -14px rgba(17, 26, 61, 0.5);
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.company-apps-link svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: #2f5fff;
+}
+
+.company-apps-link:hover {
+  transform: translateY(calc(-50% - 1px));
+  border-color: rgba(47, 95, 255, 0.38);
+  background: #fff;
+  color: #2f5fff;
+}
+
+.company-apps-link:focus-visible {
+  outline: 3px solid rgba(47, 95, 255, 0.45);
+  outline-offset: 2px;
 }
 
 /* ---------- 整体框架 ---------- */
@@ -179,12 +230,12 @@ button {
   display: grid;
   place-items: center;
   border-radius: 15px;
-  background: linear-gradient(135deg, #3977b7, #69a5d6);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.5px;
-  box-shadow: 0 8px 18px rgba(57, 119, 183, 0.22);
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.22);
   user-select: none;
 }
 
@@ -241,7 +292,7 @@ button {
   padding: 0 2px;
   list-style: none;
   scrollbar-width: thin;
-  scrollbar-color: rgba(57, 119, 183, 0.22) transparent;
+  scrollbar-color: rgba(var(--accent-rgb), 0.22) transparent;
 }
 
 .online-item {
@@ -257,7 +308,7 @@ button {
 }
 
 .online-item:hover {
-  background: rgba(57, 119, 183, 0.07);
+  background: rgba(var(--accent-rgb), 0.07);
 }
 
 .online-name {
@@ -344,7 +395,7 @@ button {
 .avatar-edit-btn:hover .avatar,
 .avatar-edit-btn:focus-visible .avatar {
   transform: translateY(-1px);
-  box-shadow: 0 0 0 3px rgba(57, 119, 183, 0.20);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.20);
 }
 
 .avatar-edit-btn:focus-visible {
@@ -454,7 +505,7 @@ button {
 }
 
 .icon-btn:hover {
-  background: rgba(57, 119, 183, 0.09);
+  background: rgba(var(--accent-rgb), 0.09);
 }
 
 .icon-btn:active {
@@ -578,7 +629,7 @@ button {
   overscroll-behavior: contain;
   padding: 22px 24px 10px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(57, 119, 183, 0.22) transparent;
+  scrollbar-color: rgba(var(--accent-rgb), 0.22) transparent;
 }
 
 .messages::-webkit-scrollbar {
@@ -586,7 +637,7 @@ button {
 }
 
 .messages::-webkit-scrollbar-thumb {
-  background: rgba(57, 119, 183, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
   border-radius: 999px;
 }
 
@@ -676,12 +727,12 @@ button {
 
 .bubble {
   padding: 10px 14px;
-  border: 1px solid rgba(57, 119, 183, 0.08);
+  border: 1px solid rgba(var(--accent-rgb), 0.08);
   border-radius: 18px;
   border-top-left-radius: 6px;
   background: #fff;
   color: #2d4052;
-  font-size: 14.5px;
+  font-size: var(--message-size);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -693,9 +744,9 @@ button {
   border-color: transparent;
   border-top-left-radius: 18px;
   border-top-right-radius: 6px;
-  background: linear-gradient(135deg, #3977b7, #5796c7);
-  color: #fff;
-  box-shadow: 0 5px 14px rgba(57, 119, 183, 0.18);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent);
+  box-shadow: 0 5px 14px rgba(var(--accent-rgb), 0.18);
 }
 
 .msg.new {
@@ -708,7 +759,7 @@ button {
   margin: 2px auto;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(57, 119, 183, 0.07);
+  background: rgba(var(--accent-rgb), 0.07);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
@@ -767,11 +818,11 @@ button {
   border: none;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(57, 119, 183, 0.28);
+  box-shadow: 0 10px 24px rgba(var(--accent-rgb), 0.28);
   animation: msg-in 0.2s ease both;
 }
 
@@ -799,8 +850,8 @@ button {
 }
 
 .composer-box:focus-within {
-  border-color: rgba(57, 119, 183, 0.52);
-  box-shadow: 0 0 0 4px rgba(57, 119, 183, 0.09), 0 6px 20px rgba(49, 82, 112, 0.06);
+  border-color: rgba(var(--accent-rgb), 0.52);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.09), 0 6px 20px rgba(49, 82, 112, 0.06);
 }
 
 .emoji-btn {
@@ -846,18 +897,18 @@ button {
   padding: 10px 18px;
   border: none;
   border-radius: 16px;
-  background: linear-gradient(135deg, #3977b7, #5796c7);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(57, 119, 183, 0.24);
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.24);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
 .send-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(57, 119, 183, 0.30);
+  box-shadow: 0 10px 22px rgba(var(--accent-rgb), 0.30);
 }
 
 .send-btn:active:not(:disabled) {
@@ -948,7 +999,7 @@ button {
   display: grid;
   place-items: center;
   border-radius: 20px;
-  background: linear-gradient(135deg, #edf4fa, #e5f1f7);
+  background: linear-gradient(135deg, var(--accent-soft), var(--accent-softer));
   font-size: 34px;
   line-height: 1;
   user-select: none;
@@ -989,7 +1040,7 @@ button {
 #nameInput:focus {
   border-color: var(--accent);
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(57, 119, 183, 0.09);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.09);
 }
 
 .name-error {
@@ -1006,18 +1057,18 @@ button {
   padding: 13px;
   border: none;
   border-radius: 15px;
-  background: linear-gradient(135deg, #3977b7, #5796c7);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent);
   font-size: 15.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(57, 119, 183, 0.28);
+  box-shadow: 0 10px 24px rgba(var(--accent-rgb), 0.28);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .primary-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(57, 119, 183, 0.34);
+  box-shadow: 0 14px 28px rgba(var(--accent-rgb), 0.34);
 }
 
 .primary-btn:active {
@@ -1129,6 +1180,18 @@ button {
 
   .company-header {
     padding: 10px 14px 8px;
+  }
+
+  .company-apps-link {
+    right: 12px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .company-apps-link span {
+    display: none;
   }
 
   .app {
@@ -1267,7 +1330,7 @@ button {
   place-items: center;
   padding: clamp(150px, 17vh, 176px) 22px 30px;
   overflow-y: auto;
-  background: linear-gradient(135deg, #edf4f9 0%, #f7f9fb 48%, #eaf3f8 100%);
+  background: var(--page-bg);
 }
 
 .welcome-card,
@@ -1290,7 +1353,7 @@ button {
   display: grid;
   place-items: center;
   border-radius: 20px;
-  background: linear-gradient(135deg, #edf4fa, #e5f1f7);
+  background: linear-gradient(135deg, var(--accent-soft), var(--accent-softer));
   font-size: 34px;
   line-height: 1;
   user-select: none;
@@ -1322,7 +1385,7 @@ button {
 .secondary-btn {
   width: 100%;
   padding: 13px;
-  border: 1.5px solid rgba(57, 119, 183, 0.30);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.30);
   border-radius: 15px;
   background: #fff;
   color: var(--accent);
@@ -1334,7 +1397,7 @@ button {
 
 .secondary-btn:hover {
   background: var(--accent-soft);
-  border-color: rgba(57, 119, 183, 0.50);
+  border-color: rgba(var(--accent-rgb), 0.50);
   transform: translateY(-1px);
 }
 
@@ -1413,7 +1476,7 @@ button {
 .auth-card input:focus {
   border-color: var(--accent);
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(57, 119, 183, 0.09);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.09);
 }
 
 .auth-card input::placeholder {
@@ -1464,7 +1527,7 @@ button {
 }
 
 .link-inline:hover {
-  color: #2f679f;
+  color: var(--accent-strong);
 }
 
 .auth-hint {
@@ -1553,7 +1616,7 @@ button {
 #deleteAccountPassword:focus {
   border-color: var(--accent);
   background: #fff;
-  box-shadow: 0 0 0 4px rgba(57, 119, 183, 0.09);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.09);
 }
 
 #deleteAccountModal .form-error {
@@ -1567,6 +1630,7 @@ button {
 
 .primary-btn.danger-primary {
   background: linear-gradient(135deg, #e2547a, #c33d63);
+  color: #fff;
   box-shadow: 0 10px 24px rgba(226, 84, 122, 0.35);
 }
 
@@ -1686,7 +1750,7 @@ button {
   padding-top: 7px;
   border-top: 1px solid rgba(108, 92, 231, 0.16);
   color: #2e2652;
-  font-size: 14.5px;
+  font-size: var(--message-size);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1941,7 +2005,7 @@ button {
   border-top-left-radius: 5px;
   background: #fff;
   color: #2e2652;
-  font-size: 14px;
+  font-size: calc(var(--message-size) - 0.5px);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2035,6 +2099,455 @@ button {
   }
 }
 
+/* ---------- 个性化设置 ---------- */
+.floating-settings-btn {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  z-index: 97;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(49, 82, 112, 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.floating-settings-btn:hover {
+  background: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 9px 22px rgba(49, 82, 112, 0.16);
+}
+
+.floating-settings-btn:active {
+  transform: scale(0.97);
+}
+
+.floating-settings-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-btn {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.settings-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.settings-overlay {
+  z-index: 130;
+  place-items: stretch end;
+  padding: 0;
+  background: rgba(18, 35, 52, 0.42);
+}
+
+.settings-panel {
+  width: min(430px, 100%);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 26px 0 0 26px;
+  background: #fff;
+  text-align: left;
+  box-shadow: -20px 0 60px rgba(20, 40, 62, 0.25);
+  animation: settings-in 0.28s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
+@keyframes settings-in {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: none; }
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 24px 20px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--accent-soft), #fff 78%);
+}
+
+.settings-eyebrow {
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: var(--accent);
+}
+
+.settings-header h2 {
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.settings-close {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 24px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.22) transparent;
+}
+
+.settings-section {
+  padding: 20px 0 4px;
+}
+
+.settings-section + .settings-section {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-section h3 {
+  margin-bottom: 6px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.settings-desc {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 6px 9px;
+  border: 1.5px solid #e4ebf1;
+  border-radius: 16px;
+  background: #fbfcfd;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.theme-option:hover {
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.theme-option.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.theme-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--swatch), var(--swatch));
+  background: linear-gradient(135deg, var(--swatch), color-mix(in srgb, var(--swatch), white 38%));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 4px 10px rgba(30, 50, 70, 0.16);
+}
+
+.theme-option.active .theme-swatch {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 0 3px #fff, 0 0 0 5px var(--accent);
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px 10px 14px;
+  border: 1.5px solid #e4ebf1;
+  border-radius: 15px;
+  background: #fbfcfd;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.custom-color-row:hover {
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: #fff;
+}
+
+.custom-color-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
+}
+
+.custom-color-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#customThemeColor {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+#customThemeColor::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+#customThemeColor::-webkit-color-swatch {
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #d6e0e9;
+}
+
+#customThemeColor::-moz-color-swatch {
+  border: 2px solid #fff;
+  border-radius: 8px;
+}
+
+#customThemeHex {
+  min-width: 64px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #f1f5f8;
+}
+
+.seg-btn {
+  flex: 1;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.seg-btn:hover {
+  color: var(--ink);
+}
+
+.seg-btn.active {
+  background: #fff;
+  color: var(--accent-strong);
+  box-shadow: 0 3px 10px rgba(35, 60, 85, 0.1);
+}
+
+.seg-btn:focus-visible,
+.theme-option:focus-visible,
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.setting-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.setting-row + .setting-row {
+  border-top: 1px dashed #e6edf2;
+}
+
+.setting-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.setting-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.setting-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  display: inline-flex;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #d6e0e8;
+  transition: background 0.18s ease;
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(30, 50, 70, 0.25);
+  transition: transform 0.18s ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.settings-reset {
+  margin: 0;
+  padding: 6px 4px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-done {
+  width: auto;
+  min-width: 104px;
+  margin-top: 0;
+  padding: 11px 22px;
+  border-radius: 13px;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .floating-settings-btn {
+    top: 12px;
+    left: 10px;
+    width: 38px;
+    height: 38px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  .floating-settings-btn > span:last-child {
+    display: none;
+  }
+
+  .settings-panel {
+    width: 100%;
+    border-radius: 0;
+  }
+
+  .settings-header {
+    padding: 22px 20px 16px;
+  }
+
+  .settings-body {
+    padding: 4px 20px 10px;
+  }
+
+  .settings-footer {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 </style>
   </head>
   <body>
@@ -2049,121 +2562,146 @@ button {
       <img class="company-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MjAgMjAwIiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUgZGVzYyI+DQogIDx0aXRsZSBpZD0idGl0bGUiPjUzIOWFrOWPuDwvdGl0bGU+DQogIDxkZXNjIGlkPSJkZXNjIj7nlLHok53oibLmuJDlj5jlnIbop5Llvr3nq6DjgIHnmb3oibLmlbDlrZcgNeOAgeiWhOiNt+e7v+aVsOWtlyAzIOS4juKAnDUzIOWFrOWPuOKAneWtl+agh+e7hOaIkOeahOagh+W/l+OAgjwvZGVzYz4NCiAgPGRlZnM+DQogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWRnZSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM0Q3MEZGIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNTJFQTYiLz4NCiAgICA8L2xpbmVhckdyYWRpZW50Pg0KICA8L2RlZnM+DQogIDxnIGlkPSJtYXJrIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDIwKSI+DQogICAgPHJlY3Qgd2lkdGg9IjE2MCIgaGVpZ2h0PSIxNjAiIHJ4PSI0MiIgZmlsbD0idXJsKCNiYWRnZSkiLz4NCiAgICA8cGF0aCBkPSJNNjQgNDIgTDM0IDQyIEwzNCA3MiBDNDAgNzAgNDYgNjggNTIgNjggQzY2IDY4IDc0IDc4IDc0IDkyIEM3NCAxMDYgNjYgMTE3IDUyIDExNyBDNDQgMTE3IDM3IDExMyAzMyAxMDciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIxMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+DQogICAgPHBhdGggZD0iTTk2IDQzIEwxMTAgNDMgQzExOSA0MyAxMjUgNDkgMTI1IDU4IEMxMjUgNjcgMTE5IDczIDEwOSA3NCBMMTAwIDc0IEMxMjAgNzUgMTMxIDg0IDEzMSA5NyBDMTMxIDEwOCAxMjIgMTE2IDEwOSAxMTYgTDkyIDExNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODZFQUQ3IiBzdHJva2Utd2lkdGg9IjEzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4NCiAgPC9nPg0KICA8ZyBpZD0id29yZG1hcmsiIGZpbGw9IiMxMTFBM0QiPg0KICAgIDx0ZXh0IHg9IjE5NyIgeT0iMTEwIiBmb250LWZhbWlseT0iQmFobnNjaHJpZnQsICdTZWdvZSBVSScsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9Ijg2IiBmb250LXdlaWdodD0iNzAwIj41MzwvdGV4dD4NCiAgICA8dGV4dCB4PSIzMDIiIHk9IjExMCIgZm9udC1mYW1pbHk9IidNaWNyb3NvZnQgWWFIZWknLCAnUGluZ0ZhbmcgU0MnLCAnTm90byBTYW5zIFNDJywgc2Fucy1zZXJpZiIgZm9udC1zaXplPSI2NCIgZm9udC13ZWlnaHQ9IjcwMCI+5YWs5Y+4PC90ZXh0Pg0KICAgIDxjaXJjbGUgY3g9IjQ1NCIgY3k9Ijk4IiByPSI3LjIiIGZpbGw9IiNGRjdBNTkiLz4NCiAgICA8dGV4dCB4PSIxOTgiIHk9IjE1MCIgZm9udC1mYW1pbHk9IidTZWdvZSBVSScsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjE2LjUiIGZvbnQtd2VpZ2h0PSI2MDAiIGxldHRlci1zcGFjaW5nPSIzLjMiIGZpbGw9IiM0QjU4NzgiPkZJRlRZLVRIUkVFIENPTVBBTlk8L3RleHQ+DQogIDwvZz4NCjwvc3ZnPg0K" alt="53 公司" draggable="false">
     </header>
 
+    <button
+      class="floating-settings-btn"
+      id="publicSettingsBtn"
+      type="button"
+      data-i18n-title="设置"
+      data-i18n-aria-label="设置"
+    >
+      <span aria-hidden="true">⚙️</span>
+      <span data-i18n="设置">设置</span>
+    </button>
+
     <!-- 起始页：Sign up / Log in -->
     <section class="welcome-screen" id="landingView" hidden>
       <div class="welcome-card">
         <div class="welcome-logo">💬</div>
-        <h1>G5-3 聊天室</h1>
-        <p class="welcome-desc">欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。</p>
+        <h1 data-i18n="G5-3 聊天室">G5-3 聊天室</h1>
+        <p
+          class="welcome-desc"
+          data-i18n-html="欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。"
+        >欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。</p>
         <div class="welcome-actions">
           <button class="primary-btn" id="showSignupBtn" type="button">Sign up</button>
           <button class="secondary-btn" id="showLoginBtn" type="button">Log in</button>
         </div>
-        <p class="welcome-note">🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。</p>
+        <p class="welcome-note" data-i18n="🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。">🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。</p>
       </div>
     </section>
 
     <!-- Sign up / Log in 表单 -->
     <section class="auth-screen" id="authView" hidden>
       <div class="auth-card">
-        <button class="auth-back" id="authBackBtn" type="button">← 返回起始页</button>
+        <button class="auth-back" id="authBackBtn" type="button" data-i18n="← 返回起始页">← 返回起始页</button>
         <div class="auth-logo">🔐</div>
         <h2 id="authTitle">Sign up</h2>
         <p class="auth-sub" id="authSub">用你的真实英文名创建一个账号</p>
 
         <form id="signupForm" novalidate hidden>
-          <label class="field-label" for="signupName">真实英文名（首字母要大写）</label>
-          <input id="signupName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
-          <p class="field-hint">请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。</p>
-          <label class="field-label" for="signupPassword">设置密码（至少 6 位）</label>
-          <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码">
-          <label class="field-label" for="signupConfirm">确认密码</label>
-          <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码">
+          <label class="field-label" for="signupName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
+          <input id="signupName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名" data-i18n-placeholder="例如：Karl" data-i18n-aria-label="真实英文名">
+          <p class="field-hint" data-i18n="请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。">请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。</p>
+          <label class="field-label" for="signupPassword" data-i18n="设置密码（至少 6 位）">设置密码（至少 6 位）</label>
+          <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码" data-i18n-placeholder="设置密码（至少 6 位）" data-i18n-aria-label="设置密码">
+          <label class="field-label" for="signupConfirm" data-i18n="确认密码">确认密码</label>
+          <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码" data-i18n-placeholder="再输入一次密码" data-i18n-aria-label="确认密码">
           <p class="form-error" id="signupError" hidden></p>
           <button class="primary-btn" id="signupSubmit" type="submit">Sign up →</button>
-          <p class="auth-switch">已经有账号了？<button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>
+          <p class="auth-switch"><span data-i18n="已经有账号了？">已经有账号了？</span> <button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>
         </form>
 
         <form id="authLoginForm" novalidate hidden>
-          <label class="field-label" for="loginName">真实英文名（首字母要大写）</label>
-          <input id="loginName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名">
-          <label class="field-label" for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-label="密码">
+          <label class="field-label" for="loginName" data-i18n="真实英文名（首字母要大写）">真实英文名（首字母要大写）</label>
+          <input id="loginName" type="text" maxlength="32" autocomplete="username" placeholder="例如：Karl" aria-label="真实英文名" data-i18n-placeholder="例如：Karl" data-i18n-aria-label="真实英文名">
+          <label class="field-label" for="loginPassword" data-i18n="密码">密码</label>
+          <input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入密码" aria-label="密码" data-i18n-placeholder="输入密码" data-i18n-aria-label="密码">
           <p class="form-error" id="loginError" hidden></p>
           <button class="primary-btn" id="loginSubmit" type="submit">Log in →</button>
-          <p class="auth-switch">还没有账号？<button class="link-inline" id="toSignupBtn" type="button">Sign up</button></p>
+          <p class="auth-switch"><span data-i18n="还没有账号？">还没有账号？</span> <button class="link-inline" id="toSignupBtn" type="button">Sign up</button></p>
         </form>
 
-        <p class="auth-hint">账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。</p>
+        <p class="auth-hint" data-i18n="账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。">账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。</p>
       </div>
     </section>
 
     <div class="app" id="app" hidden>
-      <aside class="sidebar" id="sidebar" aria-label="房间信息">
+      <aside class="sidebar" id="sidebar" aria-label="房间信息" data-i18n-aria-label="房间信息">
         <div class="brand">
           <div class="brand-logo">G5-3</div>
           <div>
-            <h1 class="brand-title">G5-3 聊天室</h1>
-            <p class="brand-sub">今天也要开心聊天呀 ✨</p>
+            <h1 class="brand-title" data-i18n="G5-3 聊天室">G5-3 聊天室</h1>
+            <p class="brand-sub" data-i18n="今天也要开心聊天呀 ✨">今天也要开心聊天呀 ✨</p>
           </div>
         </div>
 
         <div class="online-head">
           <span class="pulse-dot"></span>
-          <span>在线同学</span>
+          <span data-i18n="在线同学">在线同学</span>
           <span class="online-count" id="onlineCount">0</span>
         </div>
         <ul class="online-list" id="onlineList"></ul>
 
         <div class="members-head" id="membersHead">
-          <span>全班同学</span>
+          <span data-i18n="全班同学">全班同学</span>
           <span class="members-count" id="membersCount">0</span>
         </div>
-        <ul class="member-list" id="memberList" aria-label="全班同学"></ul>
+        <ul class="member-list" id="memberList" aria-label="全班同学" data-i18n-aria-label="全班同学"></ul>
 
         <div class="me-card">
-          <button class="avatar-edit-btn" id="avatarEditBtn" type="button" title="点击更换头像" aria-label="点击更换头像">
+          <button class="avatar-edit-btn" id="avatarEditBtn" type="button" title="点击更换头像" aria-label="点击更换头像" data-i18n-title="点击更换头像" data-i18n-aria-label="点击更换头像">
             <div class="avatar" id="meAvatar">?</div>
             <span class="avatar-edit-badge" aria-hidden="true">📷</span>
           </button>
           <div class="me-info">
             <div class="me-name" id="meName">…</div>
-            <div class="me-status">● 在线</div>
+            <div class="me-status" data-i18n="● 在线">● 在线</div>
           </div>
-          <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字">✏️</button>
-          <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" hidden>Logout</button>
+          <button class="icon-btn" id="changeNameBtn" type="button" title="换个名字" aria-label="换个名字" data-i18n-title="换个名字" data-i18n-aria-label="换个名字">✏️</button>
+          <button class="logout-btn" id="logoutBtn" type="button" title="退出登录" data-i18n-title="退出登录" hidden>Logout</button>
         </div>
-        <button class="avatar-remove-btn" id="avatarRemoveBtn" type="button" title="移除自定义头像，恢复名字首字母" hidden>移除自定义头像</button>
-        <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" hidden>注销账号</button>
+        <button class="avatar-remove-btn" id="avatarRemoveBtn" type="button" title="移除自定义头像，恢复名字首字母" data-i18n-title="移除自定义头像" hidden data-i18n="移除自定义头像">移除自定义头像</button>
+        <button class="delete-account-btn" id="deleteAccountBtn" type="button" title="注销账号" data-i18n-title="注销账号" hidden data-i18n="注销账号">注销账号</button>
       </aside>
       <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
       <main class="chat">
         <header class="chat-header">
-          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="查看在线同学">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="查看在线同学" data-i18n-aria-label="查看在线同学">
             👥 <span id="mobileOnlineCount">0</span>
           </button>
           <div class="chat-title-group">
-            <h2 class="chat-title"># 全班大群聊</h2>
+            <h2 class="chat-title" data-i18n="# 全班大群聊"># 全班大群聊</h2>
             <span class="chat-sub" id="chatSub">正在连接…</span>
           </div>
+          <button
+            class="icon-btn settings-btn"
+            id="chatSettingsBtn"
+            type="button"
+            title="设置"
+            aria-label="设置"
+            data-i18n-title="设置"
+            data-i18n-aria-label="设置"
+          >
+            <span aria-hidden="true">⚙️</span>
+          </button>
           <div class="conn-pill offline" id="connPill">
             <span class="conn-dot"></span><span id="connText">连接中…</span>
           </div>
         </header>
 
-        <div class="demo-banner" id="demoBanner" hidden>
+        <div class="demo-banner" id="demoBanner" hidden data-i18n="🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。">
           🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。
         </div>
-        <div class="mute-banner" id="muteBanner" hidden>
+        <div class="mute-banner" id="muteBanner" hidden data-i18n="🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。">
           🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。
         </div>
 
-        <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息">
+        <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息" data-i18n-aria-label="聊天消息">
           <div class="empty-state" id="emptyState">
             <div class="empty-emoji">👋</div>
-            <h3>还没有人说话</h3>
-            <p>来打个招呼，开启今天的话题吧！</p>
+            <h3 data-i18n="还没有人说话">还没有人说话</h3>
+            <p data-i18n="来打个招呼，开启今天的话题吧！">来打个招呼，开启今天的话题吧！</p>
           </div>
           <div class="message-list" id="messageList"></div>
         </section>
@@ -2171,17 +2709,17 @@ button {
         <button class="new-msg-btn" id="newMsgBtn" type="button" hidden>↓ 有新消息</button>
 
         <footer class="composer">
-          <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情"></div>
+          <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情" data-i18n-aria-label="选择表情"></div>
           <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
           <div class="composer-box">
-            <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="表情" aria-label="选择表情">😊</button>
+            <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="选择表情" aria-label="选择表情" data-i18n-title="选择表情" data-i18n-aria-label="选择表情">😊</button>
             <textarea id="input" rows="1" maxlength="500" placeholder="说点什么吧… 输入 @ 可以私聊同学" disabled></textarea>
             <button class="send-btn" id="sendBtn" type="button" disabled>
-              <span>发送</span>
+              <span data-i18n="发送">发送</span>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
             </button>
           </div>
-          <div class="composer-tip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
+          <div class="composer-tip" id="composerTip">Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学</div>
         </footer>
       </main>
     </div>
@@ -2192,16 +2730,16 @@ button {
         <div class="private-chat-header">
           <div class="avatar" id="privateChatAvatar">?</div>
           <div class="private-chat-title-group">
-            <h3 id="privateChatTitle">私聊</h3>
+            <h3 id="privateChatTitle" data-i18n="私聊">私聊</h3>
             <p id="privateChatStatus">…</p>
           </div>
-          <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊">✕</button>
+          <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊" data-i18n-aria-label="关闭私聊">✕</button>
         </div>
         <div class="private-chat-messages" id="privateChatMessages"></div>
         <div class="private-chat-notice" id="privateChatNotice" hidden></div>
         <footer class="private-chat-composer">
-          <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…"></textarea>
-          <button class="send-btn" id="privateChatSendBtn" type="button" disabled>发送</button>
+          <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…" data-i18n-placeholder="输入私聊内容…"></textarea>
+          <button class="send-btn" id="privateChatSendBtn" type="button" disabled data-i18n="发送">发送</button>
         </footer>
       </div>
     </div>
@@ -2210,15 +2748,15 @@ button {
     <div class="modal-overlay" id="nameModal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-logo">💬</div>
-        <h2 id="modalTitle">欢迎来到 G5-3 聊天室</h2>
-        <p class="modal-desc">请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）</p>
+        <h2 id="modalTitle" data-i18n="欢迎来到 G5-3 聊天室">欢迎来到 G5-3 聊天室</h2>
+        <p class="modal-desc" data-i18n-html="请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）">请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）</p>
         <form id="nameForm" novalidate>
-          <input id="nameInput" type="text" maxlength="32" autocomplete="off" placeholder="请输入你的真实英文名" aria-label="你的真实英文名">
+          <input id="nameInput" type="text" maxlength="32" autocomplete="off" placeholder="请输入你的真实英文名" aria-label="你的真实英文名" data-i18n-placeholder="请输入你的真实英文名" data-i18n-aria-label="你的真实英文名">
           <p class="name-error" id="nameError" hidden></p>
-          <button type="submit" class="primary-btn">进入聊天室 →</button>
+          <button type="submit" class="primary-btn" data-i18n="进入聊天室 →">进入聊天室 →</button>
         </form>
-        <button type="button" class="link-btn" id="cancelNameBtn" hidden>先不改了</button>
-        <p class="modal-note">🔒 请保护好自己：不要发送密码、住址、电话等个人信息。</p>
+        <button type="button" class="link-btn" id="cancelNameBtn" hidden data-i18n="先不改了">先不改了</button>
+        <p class="modal-note" data-i18n="🔒 请保护好自己：不要发送密码、住址、电话等个人信息。">🔒 请保护好自己：不要发送密码、住址、电话等个人信息。</p>
       </div>
     </div>
 
@@ -2228,7 +2766,7 @@ button {
         <div class="modal-logo">🚫</div>
         <h2 id="blockedTitle">你已被移出聊天室</h2>
         <p class="modal-desc" id="blockedText">管理员已将你移出聊天室。</p>
-        <button type="button" class="primary-btn" id="blockedRefreshBtn">刷新页面再试一次</button>
+        <button type="button" class="primary-btn" id="blockedRefreshBtn" data-i18n="刷新页面再试一次">刷新页面再试一次</button>
       </div>
     </div>
 
@@ -2236,19 +2774,148 @@ button {
     <div class="modal-overlay" id="deleteAccountModal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
         <div class="modal-logo">🗑️</div>
-        <h2 id="deleteAccountTitle">注销账号</h2>
-        <p class="modal-desc">
+        <h2 id="deleteAccountTitle" data-i18n="注销账号">注销账号</h2>
+        <p class="modal-desc" data-i18n-html="注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>你以前发过的聊天记录会保留在聊天室里。">
           注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>
           你以前发过的聊天记录会保留在聊天室里。
         </p>
         <form id="deleteAccountForm" novalidate>
-          <label class="field-label" for="deleteAccountPassword">输入当前密码确认</label>
-          <input id="deleteAccountPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入你的密码" aria-label="当前密码">
+          <label class="field-label" for="deleteAccountPassword" data-i18n="输入当前密码确认">输入当前密码确认</label>
+          <input id="deleteAccountPassword" type="password" maxlength="64" autocomplete="current-password" placeholder="输入你的密码" aria-label="当前密码" data-i18n-placeholder="输入你的密码" data-i18n-aria-label="当前密码">
           <p class="form-error" id="deleteAccountError" hidden></p>
-          <button type="submit" class="primary-btn danger-primary" id="deleteAccountSubmit">确认注销账号</button>
+          <button type="submit" class="primary-btn danger-primary" id="deleteAccountSubmit" data-i18n="确认注销账号">确认注销账号</button>
         </form>
-        <button type="button" class="link-btn" id="deleteAccountCancelBtn">先不注销了</button>
+        <button type="button" class="link-btn" id="deleteAccountCancelBtn" data-i18n="先不注销了">先不注销了</button>
       </div>
+    </div>
+
+    <!-- 个性化设置 -->
+    <div class="modal-overlay settings-overlay" id="settingsModal" hidden>
+      <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <header class="settings-header">
+          <div>
+            <p class="settings-eyebrow" data-i18n="个性化">个性化</p>
+            <h2 id="settingsTitle" data-i18n="设置">设置</h2>
+          </div>
+          <button
+            class="icon-btn settings-close"
+            id="settingsCloseBtn"
+            type="button"
+            aria-label="关闭设置"
+            title="关闭设置"
+            data-i18n-aria-label="关闭设置"
+            data-i18n-title="关闭设置"
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
+
+        <div class="settings-body">
+          <section class="settings-section">
+            <h3 data-i18n="主题色">主题色</h3>
+            <p class="settings-desc" data-i18n="选一个喜欢的颜色，整个聊天室都会跟着换装。">选一个喜欢的颜色，整个聊天室都会跟着换装。</p>
+            <div class="theme-grid" id="themeGrid" role="group" aria-label="主题色" data-i18n-aria-label="主题色">
+              <button class="theme-option" type="button" data-theme="ocean" aria-pressed="false" style="--swatch: #3977b7">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="海洋蓝">海洋蓝</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="mint" aria-pressed="false" style="--swatch: #0f8a78">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="薄荷绿">薄荷绿</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="sunset" aria-pressed="false" style="--swatch: #c25a20">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="落日橙">落日橙</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="berry" aria-pressed="false" style="--swatch: #b84066">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="莓果粉">莓果粉</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="grape" aria-pressed="false" style="--swatch: #6c4bd8">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="葡萄紫">葡萄紫</span>
+              </button>
+              <button class="theme-option" type="button" data-theme="graphite" aria-pressed="false" style="--swatch: #475569">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span data-i18n="石墨灰">石墨灰</span>
+              </button>
+            </div>
+            <label class="custom-color-row" id="customColorRow" for="customThemeColor">
+              <span class="custom-color-label" data-i18n="自定义颜色">自定义颜色</span>
+              <span class="custom-color-control">
+                <input
+                  type="color"
+                  id="customThemeColor"
+                  value="#3977b7"
+                  aria-label="自定义颜色"
+                  data-i18n-aria-label="自定义颜色"
+                >
+                <span id="customThemeHex">#3977B7</span>
+              </span>
+            </label>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="界面语言">界面语言</h3>
+            <p class="settings-desc" data-i18n="选择你习惯的语言。">选择你习惯的语言。</p>
+            <div class="segmented" id="languageGroup" role="group" aria-label="界面语言" data-i18n-aria-label="界面语言">
+              <button class="seg-btn" type="button" data-value="zh">简体中文</button>
+              <button class="seg-btn" type="button" data-value="en">English</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="消息字号">消息字号</h3>
+            <p class="settings-desc" data-i18n="调整聊天消息的文字大小。">调整聊天消息的文字大小。</p>
+            <div class="segmented" id="fontSizeGroup" role="group" aria-label="消息字号" data-i18n-aria-label="消息字号">
+              <button class="seg-btn" type="button" data-value="small" data-i18n="小">小</button>
+              <button class="seg-btn" type="button" data-value="normal" data-i18n="标准">标准</button>
+              <button class="seg-btn" type="button" data-value="large" data-i18n="大">大</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 data-i18n="聊天体验">聊天体验</h3>
+            <div class="setting-list">
+              <label class="setting-row" for="soundToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="提示音">提示音</span>
+                  <span class="setting-desc" data-i18n="收到新消息时播放“清泉叮咚”。">收到新消息时播放“清泉叮咚”。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="soundToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="setting-row" for="enterToSendToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="发送方式">发送方式</span>
+                  <span class="setting-desc" data-i18n="开启后按 Enter 发送消息；关闭后按 Ctrl + Enter 发送。">开启后按 Enter 发送消息；关闭后按 Ctrl + Enter 发送。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="enterToSendToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="setting-row" for="reduceMotionToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="减少动画">减少动画</span>
+                  <span class="setting-desc" data-i18n="关闭页面上的浮动和过渡动画。">关闭页面上的浮动和过渡动画。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="reduceMotionToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <footer class="settings-footer">
+          <button class="link-btn settings-reset" id="settingsResetBtn" type="button" data-i18n="恢复默认设置">恢复默认设置</button>
+          <button class="primary-btn settings-done" id="settingsDoneBtn" type="button" data-i18n="完成">完成</button>
+        </footer>
+      </section>
     </div>
 
     <!-- 头像文件选择器：点自己的头像时直接打开 -->
@@ -2256,6 +2923,289 @@ button {
 
     <div class="toast" id="toast" hidden role="status"></div>
 
+    <script>
+// G5-3 聊天室 · 英文语言包
+// 键名就是中文原文（同时也是默认语言），这样新增界面文案时即使漏翻也不会变成空白。
+window.G53_EN = Object.freeze({
+  // ---------- 页面标题与起始页 ----------
+  'G5-3 聊天室': 'G5-3 Chatroom',
+  '欢迎来到 G5-3 聊天室！<br>新同学请先 Sign up，已经有账号就 Log in。':
+    'Welcome to G5-3 Chatroom!<br>New here? Sign up. Already registered? Log in.',
+  '🔒 用你的真实英文名注册；账号可以在任何设备上 Log in。':
+    '🔒 Sign up with your real English name. You can log in from any device.',
+  '← 返回起始页': '← Back to start',
+  '用你的真实英文名创建一个账号': 'Create an account with your real English name',
+  '用你的英文名和密码登录': 'Log in with your English name and password',
+  '真实英文名（首字母要大写）': 'Real English name (capitalize the first letter)',
+  '真实英文名': 'Real English name',
+  '例如：Karl': 'e.g. Karl',
+  '请填写你在班级名单里的真实英文名，首字母要大写（例如 Karl）。':
+    'Enter your real English name from the class list, with a capital first letter (e.g. Karl).',
+  '设置密码（至少 6 位）': 'Choose a password (at least 6 characters)',
+  '设置密码': 'Choose a password',
+  '确认密码': 'Confirm password',
+  '再输入一次密码': 'Enter your password again',
+  '已经有账号了？': 'Already have an account?',
+  '密码': 'Password',
+  '输入密码': 'Enter your password',
+  '还没有账号？': "Don't have an account?",
+  '账号可以在任何设备上登录；在公共电脑上用完后记得点 Logout。':
+    'Your account works on any device. Remember to log out on shared computers.',
+  '请输入你的真实英文名': 'Please enter your real English name',
+  '请输入你的真实英文名（首字母要大写，例如 Karl）':
+    'Please enter your real English name (capitalize the first letter, e.g. Karl)',
+  '请输入你的真实英文名和密码': 'Please enter your real English name and password',
+  '密码至少需要 6 位': 'Password must be at least 6 characters',
+  '两次输入的密码不一样，请重新确认': "Passwords don't match. Please try again.",
+  '注册成功，欢迎你，{name}！': "You're signed up. Welcome, {name}!",
+  '欢迎回来，{name}！': 'Welcome back, {name}!',
+  '确定要 Logout 吗？': 'Log out now?',
+  '已退出登录': 'Logged out',
+  '请输入你的真实英文名。': 'Please enter your real English name.',
+  '请输入班级名单里的真实英文名（首字母要大写，例如 Karl）。':
+    'Enter your real English name from the class list (capitalize the first letter, e.g. Karl).',
+  '密码最多 64 位': 'Password must be at most 64 characters',
+  '这个英文名已经注册过了，请直接 Log in': 'This English name is already registered. Please log in instead.',
+  '尝试次数太多了，请过几分钟再试': 'Too many attempts. Please try again in a few minutes.',
+  '尝试次数太多，请 1 分钟后再试': 'Too many attempts. Please try again in 1 minute.',
+  '英文名或密码不正确，请检查后再试一次': 'Incorrect English name or password. Please try again.',
+  '密码不对，再试一次': 'Incorrect password. Try again.',
+  '请先登录管理员账号': 'Please log in with an admin account first.',
+  '操作失败，请稍后再试': 'Something went wrong. Please try again later.',
+  '连接不上服务器，请确认聊天室服务器正在运行。':
+    "Can't reach the server. Please make sure the chatroom server is running.",
+
+  // ---------- 侧栏与聊天区 ----------
+  '房间信息': 'Room info',
+  '今天也要开心聊天呀 ✨': 'Happy chatting today! ✨',
+  '在线同学': 'Online now',
+  '全班同学': 'Class list',
+  '点击更换头像': 'Click to change avatar',
+  '正在更换头像…': 'Updating avatar…',
+  '● 在线': '● Online',
+  '换个名字': 'Change name',
+  '退出登录': 'Log out',
+  '移除自定义头像': 'Remove custom avatar',
+  '注销账号': 'Delete account',
+  '查看在线同学': 'View online classmates',
+  '# 全班大群聊': '# Class group chat',
+  '正在连接…': 'Connecting…',
+  '🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。':
+    '🧪 Local preview mode: you can only chat within this browser (try opening a few tabs). To use it with the whole class, run server.js and deploy it online.',
+  '🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。':
+    '🔇 You have been muted by an admin and cannot send messages right now. Contact your teacher if you have questions.',
+  '聊天消息': 'Chat messages',
+  '还没有人说话': 'No messages yet',
+  '来打个招呼，开启今天的话题吧！': "Say hi and start today's conversation!",
+  '选择表情': 'Choose an emoji',
+  '插入表情 {emoji}': 'Insert emoji {emoji}',
+  '发送': 'Send',
+  '说点什么吧…': 'Say something…',
+  '说点什么吧… 输入 @ 可以私聊同学': 'Say something… Type @ to message a classmate privately',
+  'Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学':
+    'Enter to send · Shift + Enter for a new line · Type @ to message a classmate privately',
+  'Ctrl + Enter 发送 · Enter 换行 · 输入 @ 私聊同学':
+    'Ctrl + Enter to send · Enter for a new line · Type @ to message a classmate privately',
+
+  // ---------- 连接与状态 ----------
+  '已连接': 'Connected',
+  '和同学们一起聊聊吧': 'Chat with your classmates',
+  '重连中…': 'Reconnecting…',
+  '连接中…': 'Connecting…',
+  '正在努力连接服务器…': 'Trying to reach the server…',
+  '同步中…': 'Syncing…',
+  '本地预览': 'Local preview',
+  '同一浏览器多开标签页即可互聊': 'Open this file in multiple tabs to chat',
+  '暂时没有人在线': 'No one is online right now',
+  '我': 'Me',
+  '在线': 'Online',
+  '离线': 'Offline',
+  '未注册': 'Not registered',
+  '班级名单还没加载出来': "The class list hasn't loaded yet",
+  '这是你自己': 'This is you',
+  '点击和 {name} 私聊': 'Click to message {name} privately',
+  '登录状态已失效，请重新 Log in': 'Your session has expired. Please log in again.',
+  '请先登录': 'Please log in first',
+  '请先登录后再发言': 'Please log in before sending messages',
+  '登录状态已失效，请重新登录': 'Your session has expired. Please log in again.',
+  '登录状态已经变化，请刷新页面后再试': 'Your session has changed. Please refresh the page and try again.',
+  '缺少用户标识': 'Missing user identifier',
+  '身份标识不正确': 'Invalid identity',
+  '该同学已被封禁': 'This user is banned',
+  '服务器开小差了，请稍后再试': 'The server ran into a problem. Please try again later.',
+  '接口不存在': 'This API does not exist',
+
+  // ---------- 禁言、封禁与消息管理 ----------
+  '你已被管理员禁言，暂时不能发言': 'You have been muted by an admin and cannot send messages right now',
+  '你已被管理员禁言，暂时不能发言。': 'You have been muted by an admin and cannot send messages right now.',
+  '你已被管理员禁言': 'You have been muted by an admin',
+  '管理员已解除你的禁言': 'An admin has unmuted you',
+  '你已被管理员移出聊天室，无法继续发言。':
+    'An admin has removed you from the chatroom, so you can no longer send messages.',
+  '你已被管理员移出聊天室，无法继续发言':
+    'An admin has removed you from the chatroom, so you can no longer send messages',
+  '你被管理员请出了聊天室，1 分钟后再刷新页面试试吧。':
+    'An admin kicked you from the chatroom. Try refreshing again in 1 minute.',
+  '管理员已将你移出聊天室，无法继续发言。':
+    'An admin has removed you from the chatroom, so you can no longer send messages.',
+  '管理员把你请出了聊天室，稍后再来吧。': 'An admin kicked you from the chatroom. Please come back later.',
+  '你被管理员请出了聊天室，稍后再来吧': 'An admin kicked you from the chatroom. Please come back later',
+  '你已被移出聊天室': 'You have been removed from the chatroom',
+  '{reason} 如果这是误会，请联系老师或管理员。':
+    '{reason} If this is a misunderstanding, please contact your teacher or an admin.',
+  '你已被请出聊天室': "You've been kicked from the chatroom",
+  '一条消息已被撤回': 'A message was unsent',
+  '管理员删除了一条消息': 'An admin deleted a message',
+  '管理员清空了聊天记录': 'An admin cleared the chat history',
+  '消息不存在或已被删除': "The message doesn't exist or was deleted",
+  '这条消息已经不在了': 'This message is no longer here',
+  '不支持的操作': 'Unsupported action',
+  '点个赞': 'Like',
+  '未知同学': 'Unknown classmate',
+
+  // ---------- 消息显示与撤回 ----------
+  '↩ 撤回': '↩ Unsend',
+  '撤回这条消息': 'Unsend this message',
+  '↓ 1 条新消息': '↓ 1 new message',
+  '↓ {count} 条新消息': '↓ {count} new messages',
+  '你 → {name}': 'You → {name}',
+  '@你': '@you',
+  '（点击收起）': ' (click to hide)',
+  '（点击查看）': ' (click to view)',
+  '🔒 你私聊了 {name}{action}': '🔒 You messaged {name} privately{action}',
+  '🔒 {name} 私聊了你{action}': '🔒 {name} messaged you privately{action}',
+  '🔒 {name} 私聊了你': '🔒 {name} messaged you privately',
+  '昨天 {time}': 'Yesterday {time}',
+  '{month}月{day}日 {time}': '{month}/{day} {time}',
+  '{year}年{month}月{day}日 {time}': '{month}/{day}/{year} {time}',
+  '超过 2 分钟的消息不能撤回了': "Messages sent more than 2 minutes ago can't be unsent",
+  '确定要撤回这条消息吗？': 'Unsend this message?',
+  '只能撤回自己的消息哦': 'You can only unsend your own messages',
+  '你撤回了一条消息': 'You unsent a message',
+  '一位同学': 'A classmate',
+  '{name} 撤回了一条消息': '{name} unsent a message',
+  '撤回失败，请稍后再试': "Couldn't unsend the message. Please try again later.",
+  '你的消息里有不文明的用语，请换一种说法再发～':
+    'Your message contains inappropriate language. Please rephrase it and try again.',
+  '消息太长啦，最多 {max} 个字': 'That message is too long. The limit is {max} characters.',
+  '消息太长了，最多 {max} 个字': 'That message is too long. The limit is {max} characters.',
+  '消息内容太大了': 'The message content is too large',
+  '消息格式不正确': 'The message format is invalid',
+  '不能发送空消息哦': "You can't send an empty message",
+  '私聊内容不能为空哦': 'The private message cannot be empty',
+  '不能私聊自己哦': "You can't message yourself privately",
+  '发得太快啦，休息几秒再发吧～': "You're sending messages too fast. Take a short break and try again.",
+  '消息没发出去，再试一次吧': "Your message wasn't sent. Please try again.",
+  '正在连接服务器，请稍等…': 'Connecting to the server, please wait…',
+  '发送失败，请检查网络': 'Failed to send. Please check your connection.',
+  '现在不能发送消息': "You can't send messages right now",
+  '还没连接好，请稍等片刻再发送': "You're not connected yet. Please wait a moment and try again.",
+  '还没连接好，请稍等片刻再试': "You're not connected yet. Please wait a moment and try again.",
+  '找不到要私聊的同学，请用 @ 从在线列表里选人':
+    "Couldn't find that classmate. Use @ to choose someone from the class list.",
+
+  // ---------- 私聊 ----------
+  '私聊': 'Private chat',
+  '关闭私聊': 'Close private chat',
+  '输入私聊内容…': 'Type a private message…',
+  '{peer} 还没有注册账号，等 TA 完成 Sign up 后才能私聊。':
+    "{peer} hasn't signed up yet. You can message them privately once they sign up.",
+  '{peer} 现在不在线，消息会保存下来，等 TA 上线后就能看到。':
+    "{peer} is offline. Your message will be saved and shown when they're back online.",
+  '与 {name} 的私聊': 'Private chat with {name}',
+  '还没有和 {peer} 的私聊记录。\n发一条消息打个招呼吧！': 'No private messages with {peer} yet.\nSay hi and start a conversation!',
+  '{peer} 还没有注册账号，暂时不能私聊': "{peer} hasn't signed up yet, so you can't message them privately right now",
+  '选择要私聊的同学：': 'Choose a classmate to message privately:',
+  '在线 · 私聊': 'Online · Private',
+  '离线 · 私聊': 'Offline · Private',
+
+  // ---------- 头像 ----------
+  '这张图片打不开，请换一张 JPG、PNG、WebP 或 GIF 图片':
+    "This image can't be opened. Please choose a JPG, PNG, WebP or GIF image.",
+  '没有选择图片': 'No image selected',
+  '请选择 JPG、PNG、WebP 或 GIF 图片': 'Please choose a JPG, PNG, WebP or GIF image.',
+  '图片太大了，请选 8 MB 以内的图片': 'That image is too large. Please choose one under 8 MB.',
+  '这张图片的尺寸不对，请换一张试试': "This image has invalid dimensions. Please try another one.",
+  '这个浏览器暂时不能处理头像，请换一个浏览器试试':
+    "This browser can't process avatars right now. Please try another browser.",
+  '头像处理失败，请换一张图片试试': "Couldn't process the avatar. Please try another image.",
+  '处理后的头像还是太大，请换一张更小的图片': 'The processed avatar is still too large. Please choose a smaller image.',
+  '头像没有更换成功，请再试一次': "The avatar wasn't updated. Please try again.",
+  '已更换头像': 'Avatar updated',
+  '连接不上服务器，头像没有更换成功，请稍后再试':
+    "Can't reach the server. Your avatar wasn't updated. Please try again later.",
+  '头像没有移除成功，请再试一次': "The avatar wasn't removed. Please try again.",
+  '已移除自定义头像': 'Custom avatar removed',
+  '连接不上服务器，头像没有移除成功，请稍后再试':
+    "Can't reach the server. Your avatar wasn't removed. Please try again later.",
+  '头像图片格式不支持或太大，请选择 512 KB 以内的 JPG、PNG 或 WebP 图片':
+    'Unsupported or oversized avatar image. Please choose a JPG, PNG or WebP image under 512 KB.',
+  '头像没有保存成功，请稍后再试': "The avatar wasn't saved. Please try again later.",
+  '头像没有移除成功，请稍后再试': "The avatar wasn't removed. Please try again later.",
+
+  // ---------- 名字与账号 ----------
+  '名字最多 {max} 个字符哦': 'Names can be at most {max} characters.',
+  '这个名字不在班级名单里，请输入你真实的英文名。':
+    "That name isn't on the class list. Please enter your real English name.",
+  '名字检查失败，请稍后再试': "Couldn't check the name. Please try again later.",
+  '欢迎来到 G5-3 聊天室': 'Welcome to G5-3 Chatroom',
+  '请输入你的真实英文名 (首字母请大写)<br>（必须和班级名单一致才能进入）':
+    'Enter your real English name (capitalize the first letter).<br>It must match the class list to enter.',
+  '你的真实英文名': 'Your real English name',
+  '进入聊天室 →': 'Enter chat →',
+  '先不改了': 'Cancel',
+  '🔒 请保护好自己：不要发送密码、住址、电话等个人信息。':
+    "🔒 Stay safe: don't share passwords, home addresses, phone numbers or other personal information.",
+  '刷新页面再试一次': 'Refresh and try again',
+  '注销后，这个英文名账号会从服务器删除，<strong>所有设备都会退出登录</strong>，以后需要重新 Sign up 才能再次使用这个英文名。<br>你以前发过的聊天记录会保留在聊天室里。':
+    'Deleting the account removes this English name from the server and <strong>logs you out on all devices</strong>. You will need to sign up again to use this name later.<br>Your previous chat messages will stay in the chatroom.',
+  '输入当前密码确认': 'Enter your current password to confirm',
+  '输入你的密码': 'Enter your password',
+  '当前密码': 'Current password',
+  '确认注销账号': 'Delete account',
+  '先不注销了': 'Cancel',
+  '请输入当前密码': 'Please enter your current password',
+  '注销失败，请稍后再试': "Couldn't delete the account. Please try again later.",
+  '账号已注销': 'Account deleted',
+  '密码不正确，账号没有注销': 'Incorrect password. The account was not deleted.',
+
+  // ---------- 设置面板 ----------
+  '个性化': 'PERSONALIZE',
+  '设置': 'Settings',
+  '关闭设置': 'Close settings',
+  '应用中心': 'App Center',
+  '打开 53 应用中心': 'Open the 53 App Center',
+  '主题色': 'Theme color',
+  '选一个喜欢的颜色，整个聊天室都会跟着换装。':
+    'Pick a color you like and give the whole chatroom a fresh look.',
+  '海洋蓝': 'Ocean',
+  '薄荷绿': 'Mint',
+  '落日橙': 'Sunset',
+  '莓果粉': 'Berry',
+  '葡萄紫': 'Grape',
+  '石墨灰': 'Graphite',
+  '自定义颜色': 'Custom color',
+  '界面语言': 'Language',
+  '选择你习惯的语言。': 'Choose the language you prefer.',
+  '消息字号': 'Message text size',
+  '调整聊天消息的文字大小。': 'Adjust the text size of chat messages.',
+  '聊天体验': 'Chat experience',
+  '小': 'Small',
+  '标准': 'Standard',
+  '大': 'Large',
+  '提示音': 'Notification sound',
+  '收到新消息时播放“清泉叮咚”。': 'Play a gentle chime when a new message arrives.',
+  '发送方式': 'Sending',
+  '开启后按 Enter 发送消息；关闭后按 Ctrl + Enter 发送。':
+    'When on, press Enter to send. When off, press Ctrl + Enter to send.',
+  '减少动画': 'Reduce motion',
+  '关闭页面上的浮动和过渡动画。': 'Turn off floating and transition animations.',
+  '恢复默认设置': 'Reset to defaults',
+  '完成': 'Done',
+  '已恢复默认设置': 'Settings reset to defaults',
+});
+
+</script>
     <script>
 window.__G53_NAMELIST__ = ["Karl","Kayden","Andy","Benjamin","Jack","Sam","Erik","Eugene","Maxque","Brandon","Barry","Sophia","Sophie","Jinora","Joyce","Suri","Zoe","Helen","Mia","Jovia","Andrew","Jason","Daniel","Emma","Jane","Leo","霍瑜龙"];
 window.__G53_BLOCKED_TERMS__ = ["傻逼","傻b","傻比","煞笔","沙比","沙币","傻缺","傻狗","傻瓜","笨蛋","白痴","弱智","脑残","脑瘫","智障","蠢货","蠢猪","废物","垃圾","去死","滚蛋","滚开","神经病","有病吧","妈的","他妈","你妈","尼玛","特么","卧槽","我操","操你","草泥马","草你妈","日你","狗娘养","王八蛋","混蛋","畜生","贱人","婊子","狗东西","死开","欠揍","找打","欠扁","fuck","fucking","fucked","motherfucker","shit","bitch","bastard","asshole","dick","cunt","slut","whore","idiot","moron","dumbass","loser","stfu","wtf","sb","nmsl","tmd","tm","nmd","qnmd","cnm","wcnm","cnmb","wcnmb","nmb","nnd","rnm","mmp","woc","cnmlgb","nmlgb","wdf","wdnmd"];
@@ -2341,20 +3291,57 @@ const els = {
   avatarFileInput: $('avatarFileInput'),
   avatarRemoveBtn: $('avatarRemoveBtn'),
   toast: $('toast'),
+  publicSettingsBtn: $('publicSettingsBtn'),
+  chatSettingsBtn: $('chatSettingsBtn'),
+  settingsModal: $('settingsModal'),
+  settingsCloseBtn: $('settingsCloseBtn'),
+  settingsDoneBtn: $('settingsDoneBtn'),
+  settingsResetBtn: $('settingsResetBtn'),
+  themeGrid: $('themeGrid'),
+  customThemeColor: $('customThemeColor'),
+  customThemeHex: $('customThemeHex'),
+  customColorRow: $('customColorRow'),
+  languageGroup: $('languageGroup'),
+  fontSizeGroup: $('fontSizeGroup'),
+  soundToggle: $('soundToggle'),
+  enterToSendToggle: $('enterToSendToggle'),
+  reduceMotionToggle: $('reduceMotionToggle'),
+  composerTip: $('composerTip'),
 };
 
 const NAME_KEY = 'g5-3-chat-name';
 const CID_KEY = 'g5-3-chat-cid';
 const UID_KEY = 'g5-3-chat-uid';
+const SETTINGS_KEY = 'g5-3-settings-v1';
 const MAX_NAME_LENGTH = 32;
 const MAX_TEXT_LENGTH = 500;
 const RECALL_LIMIT_MS = 2 * 60 * 1000;
-const BLOCKED_MESSAGE = '你的消息里有不文明的用语，请换一种说法再发～';
 const NOTIFY_MIN_INTERVAL_MS = 250; // 短时间内连续来消息时，只播放一次提示音
 const AVATAR_SIZE = 256; // 自定义头像统一裁剪成 256 × 256
 const AVATAR_MAX_FILE_BYTES = 8 * 1024 * 1024;
 const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
+
+const DEFAULT_SETTINGS = Object.freeze({
+  language: 'zh',
+  theme: 'ocean',
+  customColor: '#3977b7',
+  fontSize: 'normal',
+  sound: true,
+  enterToSend: true,
+  reduceMotion: false,
+});
+
+const THEME_PRESETS = Object.freeze({
+  ocean: '#3977b7',
+  mint: '#0f8a78',
+  sunset: '#c25a20',
+  berry: '#b84066',
+  grape: '#6c4bd8',
+  graphite: '#475569',
+});
+
+const MESSAGE_FONT_SIZES = Object.freeze({ small: '13px', normal: '14.5px', large: '17px' });
 
 const EMOJIS = [
   '😀', '😄', '😂', '🤣', '😊', '😍', '😎', '🤔',
@@ -2400,6 +3387,11 @@ let notifyAudio = null;
 let lastNotifyAt = 0;
 let avatarBusy = false;
 let avatarRequestSeq = 0;
+let settings = loadSettings();
+let connectionPhase = 'connecting';
+let authMode = 'signup';
+let settingsReturnFocus = null;
+let appliedLanguage = null;
 
 // 直接双击打开 HTML 文件时（file://）启用本地预览模式
 const IS_LOCAL = location.protocol === 'file:';
@@ -2411,6 +3403,317 @@ let localHeartbeat = null;
 let localPeers = new Map(); // cid -> { name, lastSeen }
 let localSeenSignals = new Set();
 let localActive = false;
+
+// ---------- 个性化设置 ----------
+function isHexColor(value) {
+  return /^#[0-9a-f]{6}$/i.test(String(value || ''));
+}
+
+function normalizeHex(value) {
+  const raw = String(value || '').trim();
+  return isHexColor(raw) ? raw.toLowerCase() : '';
+}
+
+function normalizeSettings(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const theme = Object.prototype.hasOwnProperty.call(THEME_PRESETS, source.theme)
+    ? source.theme
+    : source.theme === 'custom'
+      ? 'custom'
+      : DEFAULT_SETTINGS.theme;
+  return {
+    language: source.language === 'en' ? 'en' : 'zh',
+    theme,
+    customColor: normalizeHex(source.customColor) || DEFAULT_SETTINGS.customColor,
+    fontSize: Object.prototype.hasOwnProperty.call(MESSAGE_FONT_SIZES, source.fontSize)
+      ? source.fontSize
+      : DEFAULT_SETTINGS.fontSize,
+    sound: typeof source.sound === 'boolean' ? source.sound : DEFAULT_SETTINGS.sound,
+    enterToSend:
+      typeof source.enterToSend === 'boolean' ? source.enterToSend : DEFAULT_SETTINGS.enterToSend,
+    reduceMotion:
+      typeof source.reduceMotion === 'boolean' ? source.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
+  };
+}
+
+function loadSettings() {
+  try {
+    return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // 浏览器禁用本地存储时，设置只在当前页面有效
+  }
+}
+
+function currentLanguage() {
+  return settings.language === 'en' ? 'en' : 'zh';
+}
+
+function t(key, vars) {
+  const dictionary = window.G53_EN && typeof window.G53_EN === 'object' ? window.G53_EN : {};
+  let text =
+    currentLanguage() === 'en' && Object.prototype.hasOwnProperty.call(dictionary, key)
+      ? String(dictionary[key])
+      : String(key);
+  if (vars) {
+    text = text.replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    );
+  }
+  return text;
+}
+
+function localizeMessage(message) {
+  const raw = String(message ?? '');
+  if (currentLanguage() !== 'en') return raw;
+  const dictionary = window.G53_EN && typeof window.G53_EN === 'object' ? window.G53_EN : {};
+  if (Object.prototype.hasOwnProperty.call(dictionary, raw)) return String(dictionary[raw]);
+  return raw
+    .replace(/^(.+?) 撤回了一条消息$/, (_, name) => t('{name} 撤回了一条消息', { name }))
+    .replace(/^密码至少需要 (\d+) 位$/, (_, count) => `Password must be at least ${count} characters`)
+    .replace(/^密码最多 (\d+) 位$/, (_, count) => `Password must be at most ${count} characters`)
+    .replace(/^消息太长了，最多 (\d+) 个字$/, (_, count) => `That message is too long. The limit is ${count} characters.`);
+}
+
+function hexToRgb(hex) {
+  const value = (normalizeHex(hex) || DEFAULT_SETTINGS.customColor).slice(1);
+  return [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16));
+}
+
+function rgbToHex(rgb) {
+  return (
+    '#' +
+    rgb
+      .map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+function mixColor(from, to, amount) {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
+  return rgbToHex(a.map((value, index) => value + (b[index] - value) * amount));
+}
+
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function activeThemeColor() {
+  if (settings.theme === 'custom') {
+    return normalizeHex(settings.customColor) || DEFAULT_SETTINGS.customColor;
+  }
+  return THEME_PRESETS[settings.theme] || THEME_PRESETS.ocean;
+}
+
+function buildTheme(accent) {
+  const base = normalizeHex(accent) || THEME_PRESETS.ocean;
+  const accent2 = mixColor(base, '#ffffff', 0.3);
+  const lightBase = mixColor(base, '#ffffff', 0.28);
+  return {
+    accent: base,
+    accentRgb: hexToRgb(base).join(', '),
+    accent2,
+    accent2Rgb: hexToRgb(accent2).join(', '),
+    soft: mixColor(base, '#ffffff', 0.9),
+    softer: mixColor(base, '#ffffff', 0.94),
+    strong: mixColor(base, '#000000', 0.22),
+    onAccent: luminance(base) > 0.6 ? '#1f2a37' : '#ffffff',
+    pageBg: `linear-gradient(135deg, ${mixColor(base, '#ffffff', 0.91)} 0%, #f8fafc 48%, ${mixColor(lightBase, '#ffffff', 0.9)} 100%)`,
+    blob1: mixColor(base, '#ffffff', 0.7),
+    blob2: mixColor(lightBase, '#ffffff', 0.84),
+    blob3: mixColor(accent2, '#ffffff', 0.68),
+  };
+}
+
+function prefersReducedMotion() {
+  return Boolean(settings.reduceMotion) || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function updateComposerTip() {
+  if (!els.composerTip) return;
+  els.composerTip.textContent = t(
+    settings.enterToSend
+      ? 'Enter 发送 · Shift + Enter 换行 · 输入 @ 私聊同学'
+      : 'Ctrl + Enter 发送 · Enter 换行 · 输入 @ 私聊同学',
+  );
+}
+
+function isSendShortcut(event) {
+  if (event.key !== 'Enter') return false;
+  if (settings.enterToSend) return !event.shiftKey;
+  return (event.ctrlKey || event.metaKey) && !event.shiftKey;
+}
+
+function updateUnreadLabel() {
+  if (!els.newMsgBtn || unread <= 0) return;
+  els.newMsgBtn.textContent =
+    unread === 1 ? t('↓ 1 条新消息', { count: unread }) : t('↓ {count} 条新消息', { count: unread });
+}
+
+function updateAuthHeading() {
+  if (!els.authTitle || !els.authSub) return;
+  els.authTitle.textContent = authMode === 'signup' ? 'Sign up' : 'Log in';
+  els.authSub.textContent = t(
+    authMode === 'signup' ? '用你的真实英文名创建一个账号' : '用你的英文名和密码登录',
+  );
+}
+
+function updateSettingsTriggers() {
+  if (!els.publicSettingsBtn || !els.app) return;
+  els.publicSettingsBtn.hidden = !els.app.hidden;
+}
+
+function applyStaticTranslations() {
+  document.title = t('G5-3 聊天室');
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    el.innerHTML = t(el.getAttribute('data-i18n-html'));
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+  });
+}
+
+function renderSettingsUI() {
+  if (!els.settingsModal) return;
+  const activeColor = activeThemeColor();
+  if (els.themeGrid) {
+    els.themeGrid.querySelectorAll('.theme-option').forEach((button) => {
+      const active = button.dataset.theme === settings.theme;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+  if (els.customColorRow) els.customColorRow.classList.toggle('active', settings.theme === 'custom');
+  if (els.customThemeColor) els.customThemeColor.value = activeColor;
+  if (els.customThemeHex) els.customThemeHex.textContent = activeColor.toUpperCase();
+  const activate = (group, value) => {
+    if (!group) return;
+    group.querySelectorAll('.seg-btn').forEach((button) => {
+      const active = button.dataset.value === value;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  };
+  activate(els.languageGroup, settings.language);
+  activate(els.fontSizeGroup, settings.fontSize);
+  if (els.soundToggle) els.soundToggle.checked = settings.sound;
+  if (els.enterToSendToggle) els.enterToSendToggle.checked = settings.enterToSend;
+  if (els.reduceMotionToggle) els.reduceMotionToggle.checked = settings.reduceMotion;
+}
+
+function refreshLocalizedUI() {
+  buildEmojiPanel();
+  updateComposerTip();
+  updateUnreadLabel();
+  updateAuthHeading();
+  if (els.app && !els.app.hidden) {
+    setConnected(connected, connectionPhase);
+    setMuted(muted);
+    renderOnline(currentOnlineNames);
+    renderMembers();
+    updatePrivateChatPanelState();
+    if (privateChatPeer) {
+      els.privateChatTitle.textContent = t('与 {name} 的私聊', { name: privateChatPeer });
+      renderPrivateChatMessages();
+    } else {
+      els.privateChatTitle.textContent = t('私聊');
+    }
+    updateAvatarControls();
+  }
+  updateSettingsTriggers();
+  renderSettingsUI();
+}
+
+function applySettings() {
+  const previousLanguage = appliedLanguage;
+  appliedLanguage = currentLanguage();
+  const theme = buildTheme(activeThemeColor());
+  const root = document.documentElement;
+  const variables = {
+    '--accent': theme.accent,
+    '--accent-rgb': theme.accentRgb,
+    '--accent-2': theme.accent2,
+    '--accent-2-rgb': theme.accent2Rgb,
+    '--accent-soft': theme.soft,
+    '--accent-softer': theme.softer,
+    '--accent-strong': theme.strong,
+    '--on-accent': theme.onAccent,
+    '--page-bg': theme.pageBg,
+    '--blob-1': theme.blob1,
+    '--blob-2': theme.blob2,
+    '--blob-3': theme.blob3,
+    '--message-size': MESSAGE_FONT_SIZES[settings.fontSize] || MESSAGE_FONT_SIZES.normal,
+  };
+  for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
+  root.dataset.theme = settings.theme;
+  root.dataset.fontSize = settings.fontSize;
+  root.dataset.reduceMotion = String(settings.reduceMotion);
+  root.lang = currentLanguage() === 'en' ? 'en' : 'zh-CN';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme.accent);
+  applyStaticTranslations();
+  refreshLocalizedUI();
+  if (previousLanguage !== null && previousLanguage !== appliedLanguage && connected) {
+    if (IS_LOCAL) {
+      cleanupLocal();
+      connectLocal();
+    } else {
+      connect();
+    }
+  }
+}
+
+function updateSetting(key, value) {
+  settings = normalizeSettings({ ...settings, [key]: value });
+  saveSettings();
+  applySettings();
+  if (key === 'sound' && !settings.sound && notifyAudio) {
+    try {
+      notifyAudio.pause();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function openSettings() {
+  if (!els.settingsModal) return;
+  settingsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  renderSettingsUI();
+  els.settingsModal.hidden = false;
+  setTimeout(() => {
+    if (els.settingsCloseBtn) els.settingsCloseBtn.focus();
+  }, 40);
+}
+
+function closeSettings() {
+  if (!els.settingsModal || els.settingsModal.hidden) return;
+  els.settingsModal.hidden = true;
+  const target = settingsReturnFocus;
+  settingsReturnFocus = null;
+  if (target && document.contains(target) && typeof target.focus === 'function') target.focus();
+}
 
 // ---------- 小工具 ----------
 function hashName(name) {
@@ -2459,9 +3762,16 @@ function formatTime(timestamp) {
   if (dayOf(date) === dayOf(now)) return hm;
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (dayOf(date) === dayOf(yesterday)) return `昨天 ${hm}`;
-  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${hm}`;
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${hm}`;
+  if (dayOf(date) === dayOf(yesterday)) return t('昨天 {time}', { time: hm });
+  if (date.getFullYear() === now.getFullYear()) {
+    return t('{month}月{day}日 {time}', { month: date.getMonth() + 1, day: date.getDate(), time: hm });
+  }
+  return t('{year}年{month}月{day}日 {time}', {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    time: hm,
+  });
 }
 
 function toast(message) {
@@ -2512,14 +3822,15 @@ function getUid() {
 // ---------- 界面状态 ----------
 function setConnected(value, phase = value ? 'online' : 'connecting') {
   connected = value;
+  connectionPhase = phase;
   els.input.disabled = !value || muted;
   els.connPill.classList.toggle('offline', !value);
   if (value) {
-    els.connText.textContent = '已连接';
-    els.chatSub.textContent = '和同学们一起聊聊吧';
+    els.connText.textContent = t('已连接');
+    els.chatSub.textContent = t('和同学们一起聊聊吧');
   } else {
-    els.connText.textContent = phase === 'reconnecting' ? '重连中…' : '连接中…';
-    els.chatSub.textContent = '正在努力连接服务器…';
+    els.connText.textContent = phase === 'reconnecting' ? t('重连中…') : t('连接中…');
+    els.chatSub.textContent = t('正在努力连接服务器…');
   }
   updateSendButton();
   updatePrivateChatPanelState();
@@ -2529,10 +3840,10 @@ function setMuted(value) {
   muted = Boolean(value);
   els.muteBanner.hidden = !muted;
   els.input.placeholder = muted
-    ? '你已被管理员禁言，暂时不能发言'
+    ? t('你已被管理员禁言，暂时不能发言')
     : IS_LOCAL
-      ? '说点什么吧…'
-      : '说点什么吧… 输入 @ 可以私聊同学';
+      ? t('说点什么吧…')
+      : t('说点什么吧… 输入 @ 可以私聊同学');
   els.input.disabled = !connected || muted;
   updateSendButton();
   updatePrivateChatPanelState();
@@ -2566,7 +3877,7 @@ function renderOnline(names) {
   if (unique.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'online-empty';
-    empty.textContent = '暂时没有人在线';
+    empty.textContent = t('暂时没有人在线');
     els.onlineList.appendChild(empty);
     if (els.mentionPicker && !els.mentionPicker.hidden) updateMentionPicker();
     renderMembers();
@@ -2591,7 +3902,7 @@ function renderOnline(names) {
     if (name === me.name) {
       const badge = document.createElement('span');
       badge.className = 'badge-me';
-      badge.textContent = '我';
+      badge.textContent = t('我');
       li.appendChild(badge);
     }
     els.onlineList.appendChild(li);
@@ -2629,10 +3940,10 @@ async function refreshMembers() {
 }
 
 function memberStatus(member) {
-  if (member.name === me.name) return { text: '我', cls: 'tag-me' };
-  if (currentOnlineNames.includes(member.name)) return { text: '在线', cls: 'tag-online' };
-  if (member.registered) return { text: '离线', cls: 'tag-offline' };
-  return { text: '未注册', cls: 'tag-unregistered' };
+  if (member.name === me.name) return { text: t('我'), cls: 'tag-me' };
+  if (currentOnlineNames.includes(member.name)) return { text: t('在线'), cls: 'tag-online' };
+  if (member.registered) return { text: t('离线'), cls: 'tag-offline' };
+  return { text: t('未注册'), cls: 'tag-unregistered' };
 }
 
 function renderMembers() {
@@ -2642,7 +3953,7 @@ function renderMembers() {
   if (members.length === 0) {
     const li = document.createElement('li');
     li.className = 'online-empty';
-    li.textContent = '班级名单还没加载出来';
+    li.textContent = t('班级名单还没加载出来');
     els.memberList.appendChild(li);
     return;
   }
@@ -2654,7 +3965,10 @@ function renderMembers() {
       'member-item' +
       (member.name === me.name ? ' mine' : '') +
       (member.registered ? '' : ' unregistered');
-    btn.title = member.name === me.name ? '这是你自己' : `点击和 ${member.name} 私聊`;
+    btn.title =
+      member.name === me.name
+        ? t('这是你自己')
+        : t('点击和 {name} 私聊', { name: member.name });
     const avatar = document.createElement('div');
     avatar.className = 'avatar';
     avatar.textContent = avatarChar(member.name);
@@ -2692,19 +4006,23 @@ function updatePrivateChatPanelState() {
   const canType = registered && connected && !muted;
   els.privateChatInput.disabled = !canType;
   els.privateChatSendBtn.disabled = !canType || !els.privateChatInput.value.trim();
-  els.privateChatStatus.textContent = !registered ? '未注册' : online ? '在线' : '离线';
+  els.privateChatStatus.textContent = !registered ? t('未注册') : online ? t('在线') : t('离线');
   if (!registered) {
     els.privateChatNotice.hidden = false;
-    els.privateChatNotice.textContent = `${privateChatPeer} 还没有注册账号，等 TA 完成 Sign up 后才能私聊。`;
+    els.privateChatNotice.textContent = t('{peer} 还没有注册账号，等 TA 完成 Sign up 后才能私聊。', {
+      peer: privateChatPeer,
+    });
   } else if (muted) {
     els.privateChatNotice.hidden = false;
-    els.privateChatNotice.textContent = '你已被管理员禁言，暂时不能发言。';
+    els.privateChatNotice.textContent = t('你已被管理员禁言，暂时不能发言。');
   } else if (!connected) {
     els.privateChatNotice.hidden = false;
-    els.privateChatNotice.textContent = '正在连接服务器，请稍等…';
+    els.privateChatNotice.textContent = t('正在连接服务器，请稍等…');
   } else if (!online) {
     els.privateChatNotice.hidden = false;
-    els.privateChatNotice.textContent = `${privateChatPeer} 现在不在线，消息会保存下来，等 TA 上线后就能看到。`;
+    els.privateChatNotice.textContent = t('{peer} 现在不在线，消息会保存下来，等 TA 上线后就能看到。', {
+      peer: privateChatPeer,
+    });
   } else {
     els.privateChatNotice.hidden = true;
   }
@@ -2712,7 +4030,7 @@ function updatePrivateChatPanelState() {
 
 function openPrivateChat(name) {
   privateChatPeer = name;
-  els.privateChatTitle.textContent = `与 ${name} 的私聊`;
+  els.privateChatTitle.textContent = t('与 {name} 的私聊', { name });
   els.privateChatAvatar.textContent = avatarChar(name);
   applyAvatar(els.privateChatAvatar, name);
   els.privateChatInput.value = '';
@@ -2742,7 +4060,7 @@ function renderPrivateChatMessages() {
   if (list.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'pm-empty';
-    empty.textContent = `还没有和 ${peer} 的私聊记录。\n发一条消息打个招呼吧！`;
+    empty.textContent = t('还没有和 {peer} 的私聊记录。\n发一条消息打个招呼吧！', { peer });
     els.privateChatMessages.appendChild(empty);
     return;
   }
@@ -2772,17 +4090,17 @@ async function sendPrivateChatMessage() {
   const text = els.privateChatInput.value.replace(/\r\n/g, '\n').trim();
   if (!text) return;
   if (!connected || muted) {
-    toast('现在不能发送消息');
+    toast(t('现在不能发送消息'));
     return;
   }
   const member = members.find((m) => m.name === privateChatPeer);
   if (member && !member.registered) {
-    toast(`${privateChatPeer} 还没有注册账号，暂时不能私聊`);
+    toast(t('{peer} 还没有注册账号，暂时不能私聊', { peer: privateChatPeer }));
     return;
   }
   const fullText = `@${privateChatPeer} ${text}`;
   if (fullText.length > MAX_TEXT_LENGTH) {
-    toast(`消息太长啦，最多 ${MAX_TEXT_LENGTH} 个字`);
+    toast(t('消息太长啦，最多 {max} 个字', { max: MAX_TEXT_LENGTH }));
     return;
   }
   sending = true;
@@ -2795,15 +4113,15 @@ async function sendPrivateChatMessage() {
       body: JSON.stringify({ cid: me.cid, text: fullText }),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || '消息没发出去，再试一次吧');
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('消息没发出去，再试一次吧')));
     els.privateChatInput.value = '';
     autoGrowPrivate();
     if (data.message) addMyPrivateMessage(data.message);
     renderPrivateChatMessages();
     els.privateChatInput.focus();
   } catch (error) {
-    const message = error.message || '发送失败，请检查网络';
-    if (message.includes('禁言')) setMuted(true);
+    const message = localizeMessage(error.message || t('发送失败，请检查网络'));
+    if (message.includes('禁言') || /\bmuted\b/i.test(message)) setMuted(true);
     toast(message);
   } finally {
     sending = false;
@@ -2820,7 +4138,7 @@ function isNearBottom() {
 
 function scrollToBottom(smooth) {
   const el = els.messages;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = prefersReducedMotion();
   el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? 'smooth' : 'auto' });
 }
 
@@ -2831,6 +4149,7 @@ function hideNewMsgButton() {
 
 // ---------- 收到新消息的提示音（清泉叮咚） ----------
 function playNotifySound() {
+  if (!settings.sound) return;
   const now = Date.now();
   if (now - lastNotifyAt < NOTIFY_MIN_INTERVAL_MS) return;
   lastNotifyAt = now;
@@ -2893,8 +4212,8 @@ function appendMessage(msg, animate) {
     const recallBtn = document.createElement('button');
     recallBtn.type = 'button';
     recallBtn.className = 'recall-btn';
-    recallBtn.textContent = '↩ 撤回';
-    recallBtn.title = '撤回这条消息';
+    recallBtn.textContent = t('↩ 撤回');
+    recallBtn.title = t('撤回这条消息');
     recallBtn.addEventListener('click', () => recallMessage(msg.id));
     actions.appendChild(recallBtn);
     body.appendChild(actions);
@@ -2910,7 +4229,7 @@ function appendMessage(msg, animate) {
       hideNewMsgButton();
     } else {
       unread += 1;
-      els.newMsgBtn.textContent = `↓ ${unread} 条新消息`;
+      updateUnreadLabel();
       els.newMsgBtn.hidden = false;
     }
   }
@@ -2943,15 +4262,15 @@ function appendPrivateMessage(msg, animate) {
   meta.className = 'msg-meta';
   const nameEl = document.createElement('span');
   nameEl.className = 'msg-name';
-  nameEl.textContent = mine ? `你 → ${msg.to}` : msg.from;
+  nameEl.textContent = mine ? t('你 → {name}', { name: msg.to }) : msg.from;
   const badge = document.createElement('span');
   badge.className = 'msg-badge';
-  badge.textContent = '私聊';
+  badge.textContent = t('私聊');
   meta.append(nameEl, badge);
   if (recipientMe && !mine) {
     const you = document.createElement('span');
     you.className = 'mention-you';
-    you.textContent = '@你';
+    you.textContent = t('@你');
     meta.appendChild(you);
   }
   const timeEl = document.createElement('span');
@@ -2971,10 +4290,11 @@ function appendPrivateMessage(msg, animate) {
   const updateToggle = () => {
     textEl.hidden = !expanded;
     toggle.setAttribute('aria-expanded', String(expanded));
+    const action = expanded ? t('（点击收起）') : t('（点击查看）');
     if (mine) {
-      toggle.textContent = `🔒 你私聊了 ${msg.to}${expanded ? '（点击收起）' : '（点击查看）'}`;
+      toggle.textContent = t('🔒 你私聊了 {name}{action}', { name: msg.to, action });
     } else {
-      toggle.textContent = `🔒 ${msg.from} 私聊了你${expanded ? '（点击收起）' : '（点击查看）'}`;
+      toggle.textContent = t('🔒 {name} 私聊了你{action}', { name: msg.from, action });
     }
   };
   updateToggle();
@@ -2994,10 +4314,10 @@ function appendPrivateMessage(msg, animate) {
       hideNewMsgButton();
     } else {
       unread += 1;
-      els.newMsgBtn.textContent = `↓ ${unread} 条新消息`;
+      updateUnreadLabel();
       els.newMsgBtn.hidden = false;
     }
-    if (recipientMe && !mine) toast(`🔒 ${msg.from} 私聊了你`);
+    if (recipientMe && !mine) toast(t('🔒 {name} 私聊了你', { name: msg.from }));
   }
   // 只有收到别人私聊给自己的实时消息才响
   if (animate && recipientMe && !mine) playNotifySound();
@@ -3026,25 +4346,25 @@ function addNotice(text) {
 async function recallMessage(id) {
   const entry = recallButtons.get(id);
   if (!entry || Date.now() - entry.time >= RECALL_LIMIT_MS) {
-    toast('超过 2 分钟的消息不能撤回了');
+    toast(t('超过 2 分钟的消息不能撤回了'));
     return;
   }
-  if (!window.confirm('确定要撤回这条消息吗？')) return;
+  if (!window.confirm(t('确定要撤回这条消息吗？'))) return;
 
   if (IS_LOCAL) {
     const history = localLoadHistory();
     const target = history.find((m) => m.id === id);
     if (!target || target.cid !== me.cid) {
-      toast('只能撤回自己的消息哦');
+      toast(t('只能撤回自己的消息哦'));
       return;
     }
     if (Date.now() - target.time >= RECALL_LIMIT_MS) {
-      toast('超过 2 分钟的消息不能撤回了');
+      toast(t('超过 2 分钟的消息不能撤回了'));
       return;
     }
     localSaveHistory(history.filter((m) => m.id !== id));
     removeMessage(id);
-    addNotice('你撤回了一条消息');
+    addNotice(t('你撤回了一条消息'));
     localSend({ type: 'recall', id, name: me.name });
     return;
   }
@@ -3056,10 +4376,10 @@ async function recallMessage(id) {
       body: JSON.stringify({ cid: me.cid }),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || '撤回失败，请稍后再试');
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('撤回失败，请稍后再试')));
     // 服务器会通过 delete 事件通知所有人（包括自己）移除这条消息
   } catch (error) {
-    toast(error.message || '撤回失败，请稍后再试');
+    toast(localizeMessage(error.message || t('撤回失败，请稍后再试')));
   }
 }
 
@@ -3073,12 +4393,14 @@ function showBlocked(kind, reason) {
   els.nameModal.hidden = true;
   els.emojiPanel.hidden = true;
   if (kind === 'banned') {
-    els.blockedTitle.textContent = '你已被移出聊天室';
-    els.blockedText.textContent = `${reason || '管理员已将你移出聊天室，无法继续发言。'} 如果这是误会，请联系老师或管理员。`;
+    els.blockedTitle.textContent = t('你已被移出聊天室');
+    els.blockedText.textContent = t('{reason} 如果这是误会，请联系老师或管理员。', {
+      reason: localizeMessage(reason || t('管理员已将你移出聊天室，无法继续发言。')),
+    });
     els.blockedRefreshBtn.hidden = true;
   } else {
-    els.blockedTitle.textContent = '你已被请出聊天室';
-    els.blockedText.textContent = reason || '管理员把你请出了聊天室，稍后再来吧。';
+    els.blockedTitle.textContent = t('你已被请出聊天室');
+    els.blockedText.textContent = localizeMessage(reason || t('管理员把你请出了聊天室，稍后再来吧。'));
     els.blockedRefreshBtn.hidden = false;
   }
   els.blockedModal.hidden = false;
@@ -3133,6 +4455,7 @@ function connect() {
     setMuted(Boolean(data.muted));
     renderEmpty();
     setConnected(true);
+    if (privateChatPeer && !els.privateChatPanel.hidden) renderPrivateChatMessages();
     refreshMembers();
     scrollToBottom(false);
     els.input.focus();
@@ -3167,14 +4490,14 @@ function connect() {
   source.addEventListener('moderation', (event) => {
     const data = JSON.parse(event.data);
     setMuted(Boolean(data.muted));
-    toast(data.muted ? '你已被管理员禁言' : '管理员已解除你的禁言');
+    toast(data.muted ? t('你已被管理员禁言') : t('管理员已解除你的禁言'));
   });
 
   source.addEventListener('delete', (event) => {
     const data = JSON.parse(event.data);
     removeMessage(data.id);
-    let notice = data.notice || '一条消息已被撤回';
-    if (data.cid && data.cid === me.cid) notice = '你撤回了一条消息';
+    let notice = localizeMessage(data.notice || t('一条消息已被撤回'));
+    if (data.cid && data.cid === me.cid) notice = t('你撤回了一条消息');
     addNotice(notice);
   });
 
@@ -3187,7 +4510,7 @@ function connect() {
     }
     recallButtons.clear();
     hideNewMsgButton();
-    addNotice(data.notice || '管理员清空了聊天记录');
+    addNotice(localizeMessage(data.notice || t('管理员清空了聊天记录')));
     renderEmpty();
     scrollToBottom(false);
   });
@@ -3204,7 +4527,7 @@ function connect() {
 
   source.onopen = () => {
     // 真正连上的标志是收到 init 事件
-    if (!connected) els.connText.textContent = '同步中…';
+    if (!connected) els.connText.textContent = t('同步中…');
   };
 
   source.onerror = async () => {
@@ -3218,7 +4541,7 @@ function connect() {
       if (!data.authenticated) {
         leaveChat();
         showLanding();
-        toast('登录状态已失效，请重新 Log in');
+        toast(t('登录状态已失效，请重新 Log in'));
       }
     } catch {
       // 服务器暂时连不上时保留“重连中”，浏览器会自动重试
@@ -3354,7 +4677,7 @@ function localHandleMessage(event) {
     appendMessage(data.message, true);
   } else if (data.type === 'recall' && data.id) {
     removeMessage(data.id);
-    addNotice(`${data.name || '一位同学'} 撤回了一条消息`);
+    addNotice(t('{name} 撤回了一条消息', { name: data.name || t('一位同学') }));
   }
 }
 
@@ -3367,8 +4690,8 @@ function connectLocal() {
   localRenderOnline();
   renderEmpty();
   setConnected(true);
-  els.connText.textContent = '本地预览';
-  els.chatSub.textContent = '同一浏览器多开标签页即可互聊';
+  els.connText.textContent = t('本地预览');
+  els.chatSub.textContent = t('同一浏览器多开标签页即可互聊');
   els.demoBanner.hidden = false;
   scrollToBottom(false);
   els.input.focus();
@@ -3455,7 +4778,7 @@ function renderMentionPicker() {
   els.mentionPicker.innerHTML = '';
   const title = document.createElement('div');
   title.className = 'mention-title';
-  title.textContent = '选择要私聊的同学：';
+  title.textContent = t('选择要私聊的同学：');
   els.mentionPicker.appendChild(title);
   mentionState.candidates.forEach((name, index) => {
     const btn = document.createElement('button');
@@ -3465,7 +4788,7 @@ function renderMentionPicker() {
     label.textContent = '@' + name;
     const tag = document.createElement('span');
     tag.className = 'mention-tag';
-    tag.textContent = currentOnlineNames.includes(name) ? '在线 · 私聊' : '离线 · 私聊';
+    tag.textContent = currentOnlineNames.includes(name) ? t('在线 · 私聊') : t('离线 · 私聊');
     btn.append(label, tag);
     btn.addEventListener('click', () => selectMention(name));
     els.mentionPicker.appendChild(btn);
@@ -3537,7 +4860,7 @@ function setAvatarForMember(name, avatar) {
 function updateAvatarControls() {
   if (!els.avatarEditBtn) return;
   const busy = avatarBusy;
-  const label = busy ? '正在更换头像…' : '点击更换头像';
+  const label = busy ? t('正在更换头像…') : t('点击更换头像');
   els.avatarEditBtn.disabled = busy || IS_LOCAL;
   els.avatarEditBtn.title = label;
   els.avatarEditBtn.setAttribute('aria-label', label);
@@ -3572,29 +4895,29 @@ function loadAvatarImage(file) {
     };
     img.onerror = () => {
       cleanup();
-      reject(new Error('这张图片打不开，请换一张 JPG、PNG、WebP 或 GIF 图片'));
+      reject(new Error(t('这张图片打不开，请换一张 JPG、PNG、WebP 或 GIF 图片')));
     };
     img.src = objectUrl;
   });
 }
 
 async function prepareAvatarFile(file) {
-  if (!file) throw new Error('没有选择图片');
+  if (!file) throw new Error(t('没有选择图片'));
   if (!AVATAR_TYPES.includes(String(file.type || '').toLowerCase())) {
-    throw new Error('请选择 JPG、PNG、WebP 或 GIF 图片');
+    throw new Error(t('请选择 JPG、PNG、WebP 或 GIF 图片'));
   }
   if (file.size > AVATAR_MAX_FILE_BYTES) {
-    throw new Error('图片太大了，请选 8 MB 以内的图片');
+    throw new Error(t('图片太大了，请选 8 MB 以内的图片'));
   }
   const img = await loadAvatarImage(file);
   const width = img.naturalWidth || img.width;
   const height = img.naturalHeight || img.height;
-  if (!width || !height) throw new Error('这张图片的尺寸不对，请换一张试试');
+  if (!width || !height) throw new Error(t('这张图片的尺寸不对，请换一张试试'));
   const canvas = document.createElement('canvas');
   canvas.width = AVATAR_SIZE;
   canvas.height = AVATAR_SIZE;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('这个浏览器暂时不能处理头像，请换一个浏览器试试');
+  if (!ctx) throw new Error(t('这个浏览器暂时不能处理头像，请换一个浏览器试试'));
   const side = Math.min(width, height);
   const sx = (width - side) / 2;
   const sy = (height - side) / 2;
@@ -3607,11 +4930,11 @@ async function prepareAvatarFile(file) {
     dataUrl = canvas.toDataURL('image/jpeg', 0.86);
   }
   if (!/^data:image\/(webp|jpeg);base64,/.test(dataUrl)) {
-    throw new Error('头像处理失败，请换一张图片试试');
+    throw new Error(t('头像处理失败，请换一张图片试试'));
   }
   const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
   if (base64.length > Math.ceil(AVATAR_MAX_BYTES / 3) * 4) {
-    throw new Error('处理后的头像还是太大，请换一张更小的图片');
+    throw new Error(t('处理后的头像还是太大，请换一张更小的图片'));
   }
   return dataUrl;
 }
@@ -3630,14 +4953,14 @@ async function handleAvatarFile(file) {
       body: JSON.stringify({ image: prepared }),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || '头像没有更换成功，请再试一次');
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('头像没有更换成功，请再试一次')));
     if (me.name === uploaderName) {
       setAvatarForMember(uploaderName, data.avatar || '');
-      toast('已更换头像');
+      toast(t('已更换头像'));
     }
   } catch (error) {
     if (me.name === uploaderName) {
-      toast(avatarRequestError(error, '连接不上服务器，头像没有更换成功，请稍后再试'));
+      toast(localizeMessage(avatarRequestError(error, t('连接不上服务器，头像没有更换成功，请稍后再试'))));
     }
   } finally {
     if (seq === avatarRequestSeq) {
@@ -3663,14 +4986,14 @@ async function removeAvatar() {
   try {
     const response = await fetch('/api/profile/avatar', { method: 'DELETE' });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || '头像没有移除成功，请再试一次');
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('头像没有移除成功，请再试一次')));
     if (me.name === removerName) {
       setAvatarForMember(removerName, '');
-      toast('已移除自定义头像');
+      toast(t('已移除自定义头像'));
     }
   } catch (error) {
     if (me.name === removerName) {
-      toast(avatarRequestError(error, '连接不上服务器，头像没有移除成功，请稍后再试'));
+      toast(localizeMessage(avatarRequestError(error, t('连接不上服务器，头像没有移除成功，请稍后再试'))));
     }
   } finally {
     if (seq === avatarRequestSeq) {
@@ -3689,13 +5012,13 @@ async function sendMessage() {
     return;
   }
   if (text.length > MAX_TEXT_LENGTH) {
-    toast(`消息太长啦，最多 ${MAX_TEXT_LENGTH} 个字`);
+    toast(t('消息太长啦，最多 {max} 个字', { max: MAX_TEXT_LENGTH }));
     return;
   }
 
   if (IS_LOCAL) {
     if (findBlockedTermLocal(text)) {
-      toast(BLOCKED_MESSAGE);
+      toast(t('你的消息里有不文明的用语，请换一种说法再发～'));
       return;
     }
     sendLocalMessage(text);
@@ -3717,15 +5040,15 @@ async function sendMessage() {
       body: JSON.stringify({ cid: me.cid, text }),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || '消息没发出去，再试一次吧');
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('消息没发出去，再试一次吧')));
     els.input.value = '';
     autoGrow();
     els.input.focus();
     els.emojiPanel.hidden = true;
     hideMentionPicker();
   } catch (error) {
-    const message = error.message || '发送失败，请检查网络';
-    if (message.includes('禁言')) setMuted(true);
+    const message = localizeMessage(error.message || t('发送失败，请检查网络'));
+    if (message.includes('禁言') || /\bmuted\b/i.test(message)) setMuted(true);
     toast(message);
   } finally {
     sending = false;
@@ -3745,7 +5068,7 @@ function buildEmojiPanel() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = emoji;
-    btn.setAttribute('aria-label', `插入表情 ${emoji}`);
+    btn.setAttribute('aria-label', t('插入表情 {emoji}', { emoji }));
     btn.addEventListener('click', () => insertEmoji(emoji));
     els.emojiPanel.appendChild(btn);
   }
@@ -3757,7 +5080,7 @@ function insertEmoji(emoji) {
   const start = input.selectionStart ?? input.value.length;
   const end = input.selectionEnd ?? input.value.length;
   if (input.value.length - (end - start) + emoji.length > MAX_TEXT_LENGTH) {
-    toast(`消息太长啦，最多 ${MAX_TEXT_LENGTH} 个字`);
+    toast(t('消息太长啦，最多 {max} 个字', { max: MAX_TEXT_LENGTH }));
     return;
   }
   input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
@@ -3789,8 +5112,10 @@ function normalizeNameKey(value) {
 
 function validateName(raw) {
   const name = String(raw || '').replace(/\s+/g, ' ').trim();
-  if (!name) return { error: '请输入你的真实英文名' };
-  if ([...name].length > MAX_NAME_LENGTH) return { error: `名字最多 ${MAX_NAME_LENGTH} 个字符哦` };
+  if (!name) return { error: t('请输入你的真实英文名') };
+  if ([...name].length > MAX_NAME_LENGTH) {
+    return { error: t('名字最多 {max} 个字符哦', { max: MAX_NAME_LENGTH }) };
+  }
   return { name };
 }
 
@@ -3806,7 +5131,7 @@ async function checkName(raw) {
     const hit = list.find((item) => normalizeNameKey(item) === key);
     return hit
       ? { ok: true, name: String(hit).trim() }
-      : { ok: false, error: '这个名字不在班级名单里，请输入你真实的英文名。' };
+      : { ok: false, error: t('这个名字不在班级名单里，请输入你真实的英文名。') };
   }
 
   try {
@@ -3814,11 +5139,18 @@ async function checkName(raw) {
     // 兼容还没重启的旧服务器：没有名字检查接口时先按原方式进入
     if (response.status === 404) return { ok: true, name: basic.name };
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false, error: data.error || '名字检查失败，请稍后再试' };
-    if (!data.allowed) return { ok: false, error: data.error || '这个名字不在班级名单里，请输入你真实的英文名。' };
+    if (!response.ok) {
+      return { ok: false, error: localizeMessage(data.error || t('名字检查失败，请稍后再试')) };
+    }
+    if (!data.allowed) {
+      return {
+        ok: false,
+        error: localizeMessage(data.error || t('这个名字不在班级名单里，请输入你真实的英文名。')),
+      };
+    }
     return { ok: true, name: data.name || basic.name };
   } catch {
-    return { ok: false, error: '连接不上服务器，请确认聊天室服务器正在运行。' };
+    return { ok: false, error: t('连接不上服务器，请确认聊天室服务器正在运行。') };
   }
 }
 
@@ -3877,15 +5209,16 @@ function showLanding() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  updateSettingsTriggers();
 }
 
 function showAuth(mode) {
   const isSignup = mode === 'signup';
+  authMode = isSignup ? 'signup' : 'login';
   els.app.hidden = true;
   els.landingView.hidden = true;
   els.authView.hidden = false;
-  els.authTitle.textContent = isSignup ? 'Sign up' : 'Log in';
-  els.authSub.textContent = isSignup ? '用你的真实英文名创建一个账号' : '用你的英文名和密码登录';
+  updateAuthHeading();
   els.signupForm.hidden = !isSignup;
   els.authLoginForm.hidden = isSignup;
   els.signupError.hidden = true;
@@ -3898,6 +5231,7 @@ function showAuth(mode) {
     els.loginPassword.value = '';
     setTimeout(() => els.loginName.focus(), 50);
   }
+  updateSettingsTriggers();
 }
 
 async function enterChat(name, avatar = '') {
@@ -3912,6 +5246,7 @@ async function enterChat(name, avatar = '') {
   els.changeNameBtn.hidden = true;
   els.logoutBtn.hidden = false;
   els.deleteAccountBtn.hidden = false;
+  updateSettingsTriggers();
   connect();
 }
 
@@ -3953,6 +5288,7 @@ function leaveChat() {
   myPrivateMessages = [];
   renderMembers();
   closeSidebar();
+  updateSettingsTriggers();
 }
 
 function openDeleteAccountModal() {
@@ -3973,7 +5309,7 @@ async function handleDeleteAccount(event) {
   if (deleteBusy) return;
   const password = els.deleteAccountPassword.value;
   if (!password) {
-    els.deleteAccountError.textContent = '请输入当前密码';
+    els.deleteAccountError.textContent = t('请输入当前密码');
     els.deleteAccountError.hidden = false;
     return;
   }
@@ -3988,16 +5324,16 @@ async function handleDeleteAccount(event) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      els.deleteAccountError.textContent = data.error || '注销失败，请稍后再试';
+      els.deleteAccountError.textContent = localizeMessage(data.error || t('注销失败，请稍后再试'));
       els.deleteAccountError.hidden = false;
       return;
     }
     closeDeleteAccountModal();
     leaveChat();
     showLanding();
-    toast('账号已注销');
+    toast(t('账号已注销'));
   } catch {
-    els.deleteAccountError.textContent = '连接不上服务器，请确认聊天室服务器正在运行。';
+    els.deleteAccountError.textContent = t('连接不上服务器，请确认聊天室服务器正在运行。');
     els.deleteAccountError.hidden = false;
   } finally {
     deleteBusy = false;
@@ -4018,13 +5354,13 @@ async function submitAuth(url, payload, errorEl, button) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      errorEl.textContent = data.error || '操作失败，请稍后再试';
+      errorEl.textContent = localizeMessage(data.error || t('操作失败，请稍后再试'));
       errorEl.hidden = false;
       return null;
     }
     return data;
   } catch {
-    errorEl.textContent = '连接不上服务器，请确认聊天室服务器正在运行。';
+    errorEl.textContent = t('连接不上服务器，请确认聊天室服务器正在运行。');
     errorEl.hidden = false;
     return null;
   } finally {
@@ -4040,17 +5376,17 @@ async function handleSignupSubmit(event) {
   const confirmPassword = els.signupConfirm.value;
   els.signupError.hidden = true;
   if (!name) {
-    els.signupError.textContent = '请输入你的真实英文名（首字母要大写，例如 Karl）';
+    els.signupError.textContent = t('请输入你的真实英文名（首字母要大写，例如 Karl）');
     els.signupError.hidden = false;
     return;
   }
   if (password.length < 6) {
-    els.signupError.textContent = '密码至少需要 6 位';
+    els.signupError.textContent = t('密码至少需要 6 位');
     els.signupError.hidden = false;
     return;
   }
   if (password !== confirmPassword) {
-    els.signupError.textContent = '两次输入的密码不一样，请重新确认';
+    els.signupError.textContent = t('两次输入的密码不一样，请重新确认');
     els.signupError.hidden = false;
     return;
   }
@@ -4065,7 +5401,7 @@ async function handleSignupSubmit(event) {
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
   await enterChat(data.name || name, data.avatar || '');
-  toast(`注册成功，欢迎你，${data.name || name}！`);
+  toast(t('注册成功，欢迎你，{name}！', { name: data.name || name }));
 }
 
 async function handleLoginSubmit(event) {
@@ -4074,7 +5410,7 @@ async function handleLoginSubmit(event) {
   const password = els.loginPassword.value;
   els.loginError.hidden = true;
   if (!name || !password) {
-    els.loginError.textContent = '请输入你的真实英文名和密码';
+    els.loginError.textContent = t('请输入你的真实英文名和密码');
     els.loginError.hidden = false;
     return;
   }
@@ -4087,11 +5423,11 @@ async function handleLoginSubmit(event) {
   if (!data) return;
   els.loginPassword.value = '';
   await enterChat(data.name || name, data.avatar || '');
-  toast(`欢迎回来，${data.name || name}！`);
+  toast(t('欢迎回来，{name}！', { name: data.name || name }));
 }
 
 async function handleLogout() {
-  if (!window.confirm('确定要 Logout 吗？')) return;
+  if (!window.confirm(t('确定要 Logout 吗？'))) return;
   try {
     await fetch('/api/auth/logout', { method: 'POST' });
   } catch {
@@ -4099,7 +5435,7 @@ async function handleLogout() {
   }
   leaveChat();
   showLanding();
-  toast('已退出登录');
+  toast(t('已退出登录'));
 }
 
 async function restoreAuth() {
@@ -4118,6 +5454,48 @@ async function restoreAuth() {
 
 // ---------- 事件绑定 ----------
 function bindEvents() {
+  els.publicSettingsBtn.addEventListener('click', openSettings);
+  els.chatSettingsBtn.addEventListener('click', openSettings);
+  els.settingsCloseBtn.addEventListener('click', closeSettings);
+  els.settingsDoneBtn.addEventListener('click', closeSettings);
+  els.settingsModal.addEventListener('click', (event) => {
+    if (event.target === els.settingsModal) closeSettings();
+  });
+  els.themeGrid.addEventListener('click', (event) => {
+    const button = event.target.closest('.theme-option');
+    if (button && button.dataset.theme) updateSetting('theme', button.dataset.theme);
+  });
+  els.customThemeColor.addEventListener('input', () => {
+    settings = normalizeSettings({
+      ...settings,
+      theme: 'custom',
+      customColor: els.customThemeColor.value,
+    });
+    saveSettings();
+    applySettings();
+  });
+  els.languageGroup.addEventListener('click', (event) => {
+    const button = event.target.closest('.seg-btn');
+    if (button && button.dataset.value) updateSetting('language', button.dataset.value);
+  });
+  els.fontSizeGroup.addEventListener('click', (event) => {
+    const button = event.target.closest('.seg-btn');
+    if (button && button.dataset.value) updateSetting('fontSize', button.dataset.value);
+  });
+  els.soundToggle.addEventListener('change', () => updateSetting('sound', els.soundToggle.checked));
+  els.enterToSendToggle.addEventListener('change', () =>
+    updateSetting('enterToSend', els.enterToSendToggle.checked),
+  );
+  els.reduceMotionToggle.addEventListener('change', () =>
+    updateSetting('reduceMotion', els.reduceMotionToggle.checked),
+  );
+  els.settingsResetBtn.addEventListener('click', () => {
+    settings = { ...DEFAULT_SETTINGS };
+    saveSettings();
+    applySettings();
+    toast(t('已恢复默认设置'));
+  });
+
   els.showSignupBtn.addEventListener('click', () => showAuth('signup'));
   els.showLoginBtn.addEventListener('click', () => showAuth('login'));
   els.authBackBtn.addEventListener('click', showLanding);
@@ -4175,7 +5553,7 @@ function bindEvents() {
         return;
       }
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (isSendShortcut(event)) {
       // 中文输入法正在选字时，回车不发送
       if (event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
@@ -4194,7 +5572,7 @@ function bindEvents() {
     updatePrivateChatPanelState();
   });
   els.privateChatInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (isSendShortcut(event)) {
       if (event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       sendPrivateChatMessage();
@@ -4238,6 +5616,10 @@ function bindEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (!els.settingsModal.hidden) {
+        closeSettings();
+        return;
+      }
       els.emojiPanel.hidden = true;
       hideMentionPicker();
       if (!els.privateChatPanel.hidden) closePrivateChat();
@@ -4251,6 +5633,11 @@ function bindEvents() {
   });
 
   window.addEventListener('storage', (event) => {
+    if (event.key === SETTINGS_KEY) {
+      settings = loadSettings();
+      applySettings();
+      return;
+    }
     if (!IS_LOCAL || event.key !== LOCAL_SIGNAL_KEY || !event.newValue) return;
     try {
       const payload = JSON.parse(event.newValue);
@@ -4270,6 +5657,7 @@ function bindEvents() {
 async function init() {
   me.cid = getCid();
   me.uid = getUid();
+  applySettings();
   buildEmojiPanel();
   bindEvents();
   updateMeUI();
@@ -4299,7 +5687,8 @@ async function init() {
     els.membersHead.hidden = true;
     els.memberList.innerHTML = '';
     els.privateChatPanel.hidden = true;
-    els.input.placeholder = '说点什么吧…';
+    els.input.placeholder = t('说点什么吧…');
+    updateSettingsTriggers();
     hideMentionPicker();
     const savedName = sessionStorage.getItem(NAME_KEY);
     if (savedName) {
