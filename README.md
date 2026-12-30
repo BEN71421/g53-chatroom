@@ -118,11 +118,12 @@
 
 在 `/ai` 右上角点 **连接设置**（或左侧栏的「连接与部署设置」），选择 **AI 连接**。需要管理员登录才能修改，学生打开只能看到只读状态。
 
-- **内置服务商预设**：Google Gemini（免费额度）、OpenRouter（`openrouter/free` 免费模型路由器）、Groq、GitHub Models、Mistral AI、DeepSeek / 兼容接口、Ollama 本地模型、自定义 OpenAI 兼容接口。免费额度、模型名称和隐私政策由各服务商决定，可能随时调整。
+- **内置服务商预设**：Google Gemini（免费额度）、OpenRouter（`openrouter/free` 免费模型路由器）、Groq、Pollinations（免密钥公共试用）、GitHub Models、Mistral AI、DeepSeek / 兼容接口、Ollama 本地模型、自定义 OpenAI 兼容接口。免费额度、模型名称和隐私政策由各服务商决定，可能随时调整。
 - **接入“任何免费 AI”**：只要对方提供 OpenAI 格式的 `POST /chat/completions` 接口，就可以选「自定义 OpenAI 兼容接口」，填 Base URL、模型名称和可选的 API Key。这里不能接入只有网页版、没有 API 的 AI；部分服务商也不允许第三方调用。
 - **API Key**：只保存在服务器的加密存储中（AES-256-GCM，密钥在本机 `data/ai-secret.key`，也可以用环境变量 `AI_SECRET_KEY` 指定），网页只显示「已加密保存」，不会回显完整密钥。留空保存会保留旧密钥；切换服务商时旧密钥会自动清除；勾选“清除已保存的 API Key”可以删除。
-- **环境变量方式**：管理员也可以在服务器设置 `AI_PROVIDER`（预设 id，默认 `deepseek`）、`AI_API_URL`、`AI_MODEL`、`AI_API_KEY`。不同预设也支持各自的常见环境变量名，例如 `GEMINI_API_KEY`、`OPENROUTER_API_KEY`、`GROQ_API_KEY`、`MISTRAL_API_KEY`、`GITHUB_MODELS_TOKEN`、`DEEPSEEK_API_KEY`。网页里保存的配置优先于环境变量；留空的 API Key 字段不会清掉环境变量。
+- **环境变量方式**：管理员也可以在服务器设置 `AI_PROVIDER`（预设 id，默认 `deepseek`）、`AI_API_URL`、`AI_MODEL`、`AI_API_KEY`。不同预设也支持各自的常见环境变量名，例如 `GEMINI_API_KEY`、`OPENROUTER_API_KEY`、`GROQ_API_KEY`、`POLLINATIONS_API_KEY`、`MISTRAL_API_KEY`、`GITHUB_MODELS_TOKEN`、`DEEPSEEK_API_KEY`。网页里保存的配置优先于环境变量；留空的 API Key 字段不会清掉环境变量。
 - **工具调用方式**：默认「自动」——先尝试原生函数调用；如果服务商返回不支持 tools / function，会自动改用文本指令模式重试。也可以手动选择「原生」或「文本指令模式」。不同免费模型对工具调用的支持程度不同，极弱的模型可能无法可靠地操控网站。
+- **免密钥公共 AI 试用（Pollinations）**：预设 `pollinations` 使用 `https://text.pollinations.ai/openai` 的 `openai-fast` 模型，不需要注册或 API Key，适合先把小 AI 跑起来试玩。匿名公共接口约 **每 45 秒只能请求 1 次**，服务器会自动排队并在页面显示等待倒计时；普通聊天、带工具的操作都能完成，只是会明显变慢，多个同学同时使用时更容易排队。对话内容会发送给第三方公共模型，**不要输入密码、住址、电话等隐私信息**；长期班级使用建议管理员换成自己的免费 API Key（如 Gemini / OpenRouter / Groq）。在 Railway 上把 `AI_PROVIDER` 设为 `pollinations` 即可启用；如果之后有 Pollinations 的 Key，可以通过 `POLLINATIONS_API_KEY` 环境变量或连接设置里的 API Key 字段填写，此时不再走匿名排队限制（以服务商额度为准）。
 - **测试连接**：填好后点「保存 AI 连接」，再点「测试连接」；它会向当前已保存的服务商发送一句很小的测试请求并显示耗时 / 错误原因。未保存的草稿不会用于测试。
 - **五三待办共用同一配置**：待办页的“AI 智能拆分”现在也会使用这里配置的服务商；没有配置时继续使用本地智能拆分，不会让待办功能失效。
 

@@ -339,9 +339,12 @@ async function main() {
     const config = await admin.getJson('/api/ai/config');
     assert.equal(config.provider.configured, false);
     assert.ok(config.provider.presets.length >= 7);
-    for (const id of ['gemini', 'openrouter', 'groq', 'github', 'mistral', 'ollama', 'custom']) {
+    for (const id of ['gemini', 'openrouter', 'groq', 'pollinations', 'github', 'mistral', 'ollama', 'custom']) {
       assert.ok(config.provider.presets.some((preset) => preset.id === id), `应包含预设 ${id}`);
     }
+    const pollinations = config.provider.presets.find((preset) => preset.id === 'pollinations');
+    assert.equal(pollinations.requiresKey, false, 'Pollinations 免密钥预设不应要求 API Key');
+    assert.equal(pollinations.model, 'openai-fast');
     const saved = await admin.request('/api/ai/config', {
       method: 'POST',
       body: {

@@ -375,7 +375,9 @@
         ? '密钥已加密保存'
         : provider.keySource === 'env'
           ? '来自环境变量'
-          : '无需 API Key';
+          : provider.providerId === 'pollinations'
+            ? '免密钥公共试用'
+            : '无需 API Key';
       els.providerName.textContent = provider.label || 'AI 已连接';
       els.providerDesc.textContent = `${provider.model || ''} · ${sourceText}`;
     } else {
@@ -383,12 +385,21 @@
       els.providerDesc.textContent = admin ? '打开连接设置，接入免费 AI' : '请管理员在连接设置里配置 AI';
     }
 
+    const publicTrial = configured && provider.providerId === 'pollinations' && provider.keySource === 'none-needed';
     if (!configured) {
       els.configBanner.hidden = false;
       els.configBannerText.textContent = admin
         ? '还没有连接 AI 服务。可以接入 Gemini、OpenRouter 等免费 AI，或任何 OpenAI 兼容接口。'
         : '管理员还没有连接 AI 服务，连接后就可以开始聊天。';
       els.configBannerBtn.hidden = !admin;
+      els.configBannerBtn.textContent = '打开连接设置';
+    } else if (publicTrial) {
+      els.configBanner.hidden = false;
+      els.configBannerText.textContent = admin
+        ? '当前使用免密钥公共 AI 试用：约每 45 秒 1 次回复，带工具的操作会自动等待；对话会发送给第三方公共模型，仅建议试玩。'
+        : '当前使用免密钥公共 AI 试用：约每 45 秒 1 次回复，带工具的操作会自动等待；对话会发送给第三方公共模型。';
+      els.configBannerBtn.hidden = !admin;
+      els.configBannerBtn.textContent = '换成自己的 AI';
     } else {
       els.configBanner.hidden = true;
     }

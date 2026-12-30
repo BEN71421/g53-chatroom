@@ -18,6 +18,7 @@ const CONFIRM_TTL_MS = 10 * 60 * 1000;
 const RATE_WINDOW_MS = 5 * 60 * 1000;
 const RATE_MAX_CHATS = 30;
 const MAX_TOOL_RESULT_CHARS = 12_000;
+const POLLINATIONS_INTERVAL_MS = 46_000;
 
 const PROVIDER_PRESETS = [
   {
@@ -52,6 +53,17 @@ const PROVIDER_PRESETS = [
     keyEnv: ['GROQ_API_KEY'],
     docsUrl: 'https://console.groq.com/keys',
     description: 'Groq 提供免费额度和很快的推理速度；模型名称可能更新，可以在下面改成控制台里的可用模型。',
+  },
+  {
+    id: 'pollinations',
+    label: 'Pollinations 免密钥公共 AI',
+    tag: '免密钥试用',
+    baseUrl: 'https://text.pollinations.ai/openai',
+    model: 'openai-fast',
+    requiresKey: false,
+    keyEnv: ['POLLINATIONS_API_KEY'],
+    docsUrl: 'https://pollinations.ai/',
+    description: '无需注册或 API Key，打开就能先试玩。匿名公共接口约每 45 秒只能请求 1 次，带工具的操作会自动等待；对话会发送给第三方公共模型，请不要输入密码、住址等隐私信息；长期班级使用建议换成自己的免费 API Key。',
   },
   {
     id: 'github',
@@ -202,6 +214,8 @@ export function createAiService(ctx) {
   const executingConfirms = new Set();
   const runningConversations = new Set();
   let cachedMasterKey = null;
+  let pollinationsQueue = Promise.resolve();
+  let pollinationsNextAllowedAt = 0;
 
   // ---------- 设置与密钥 ----------
   function readSettingObject(key) {
@@ -459,7 +473,42 @@ export function createAiService(ctx) {
     return /tool|function|schema|unsupported|not supported|unknown field|extra inputs/i.test(error.detail || error.message || '');
   }
 
-  async function callChatCompletion({ messages, tools = null, timeoutMs = 90_000 }) {
+  function publicSiteUrl() {
+    const explicit = String(env.PUBLIC_SITE_URL || '').trim();
+    if (explicit) return explicit.replace(/\/+$/, '');
+    const domain = String(env.RAILWAY_PUBLIC_DOMAIN || '').trim();
+    if (domain) return `https://${domain}`;
+    return 'http://localhost:3000';
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function retryAfterSeconds(result) {
+    const header = result.response.headers.get('retry-after');
+    if (header && /^\d+$/.test(header.trim())) return Math.max(1, Number(header.trim()));
+    const text = result.data?.error?.message || result.data?.message || result.rawText || '';
+    const match = /retry after\s+(\d+)\s*s?/i.exec(text) || /(\d+)\s*(?:seconds?|秒)/i.exec(text);
+    return match ? Math.max(1, Number(match[1])) : 46;
+  }
+
+  async function waitWithCountdown(ms, onWait, limited = false) {
+    const end = Date.now() + Math.max(0, ms);
+    while (Date.now() < end) {
+      const remaining = end - Date.now();
+      if (typeof onWait === 'function') {
+        try {
+          onWait({ seconds: Math.max(1, Math.ceil(remaining / 1000)), limited });
+        } catch {
+          // 状态提示失败不影响继续等待
+        }
+      }
+      await sleep(Math.min(10_000, remaining));
+    }
+  }
+
+  async function callChatCompletion({ messages, tools = null, timeoutMs = 90_000, onWait = null }) {
     const provider = resolveProviderConfig();
     if (!provider.configured) {
       throw new AiError('还没有连接 AI 服务。请管理员打开「连接设置」，选择服务商并填写 API Key。', 400, {
@@ -486,25 +535,73 @@ export function createAiService(ctx) {
       headers['HTTP-Referer'] = 'https://g53-chatroom.local';
       headers['X-Title'] = 'G5-3 Xiao AI';
     }
-    let response;
-    try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-        throw new AiError('AI 响应超时了，请稍后再试，或换一个更快的模型。', 504, { code: 'ai_timeout' });
-      }
-      throw new AiError('连不上 AI 服务，请检查接口地址或网络连接。', 502, { code: 'ai_network' });
+    const isPollinations = /(^|\.)pollinations\.ai$/i.test(url.hostname);
+    if (isPollinations) {
+      headers['HTTP-Referer'] = `${publicSiteUrl()}/`;
+      headers['X-Title'] = 'G5-3 Xiao AI';
     }
-    const rawText = await response.text().catch(() => '');
-    const data = safeJsonParse(rawText, null);
+    const anonymousPublicTier = isPollinations && !provider.apiKey;
+
+    const performRequest = async () => {
+      const startedAt = Date.now();
+      let response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+          throw new AiError('AI 响应超时了，请稍后再试，或换一个更快的模型。', 504, { code: 'ai_timeout' });
+        }
+        throw new AiError('连不上 AI 服务，请检查接口地址或网络连接。', 502, { code: 'ai_network' });
+      }
+      const rawText = await response.text().catch(() => '');
+      return { response, rawText, data: safeJsonParse(rawText, null), startedAt };
+    };
+
+    let result;
+    if (anonymousPublicTier) {
+      // 匿名公共接口按网络限流（约每 45 秒 1 次），这里串行排队，
+      // 避免工具调用需要多次请求时互相撞上限流；并保留倒计时提示。
+      const previous = pollinationsQueue;
+      let release;
+      pollinationsQueue = new Promise((resolve) => { release = resolve; });
+      await previous;
+      try {
+        const waitMs = Math.max(0, pollinationsNextAllowedAt - Date.now());
+        if (waitMs > 0) await waitWithCountdown(waitMs, onWait, false);
+        result = await performRequest();
+        if (result.response.status === 402 || result.response.status === 429) {
+          const limitText = result.data?.error?.message || result.data?.message || result.rawText || '';
+          if (result.response.status === 402 || /free limit|retry after|rate limit|too many requests/i.test(limitText)) {
+            const waitSec = Math.min(75, retryAfterSeconds(result) + 1);
+            await waitWithCountdown(waitSec * 1000, onWait, true);
+            result = await performRequest();
+          }
+        }
+        pollinationsNextAllowedAt = Math.max(Date.now(), result.startedAt + POLLINATIONS_INTERVAL_MS);
+      } finally {
+        release();
+      }
+    } else {
+      result = await performRequest();
+    }
+
+    const { response, rawText, data } = result;
     if (!response.ok) {
       const detailRaw = data?.error?.message || data?.message || rawText || response.statusText || '';
       const detail = sanitizeDetail(detailRaw, provider);
+      if (anonymousPublicTier && (response.status === 402 || response.status === 429)) {
+        const waitSec = Math.min(75, retryAfterSeconds(result));
+        throw new AiError(`免密钥公共 AI 现在触发了限流（约每 45 秒 1 次回复），请约 ${waitSec} 秒后再试。`, 429, {
+          code: 'ai_rate_limited',
+          detail,
+          upstreamStatus: response.status,
+        });
+      }
       if (response.status === 401 || response.status === 403) {
         throw new AiError(`AI 服务认证失败（${response.status}），请管理员在连接设置里检查 API Key。`, 502, {
           detail,
@@ -1661,6 +1758,10 @@ export function createAiService(ctx) {
     }
 
     emit({ type: 'status', text: `正在连接 ${provider.label}（${provider.model}）…` });
+    const notifyWait = (info) => {
+      const prefix = info?.limited ? '免密钥公共 AI 触发限流' : '免密钥公共 AI 每 45 秒 1 次回复';
+      emit({ type: 'status', text: `${prefix}，正在等待约 ${info?.seconds || 45} 秒后自动继续…` });
+    };
 
     const runNativeLoop = async () => {
       for (let round = 0; round < maxRounds; round += 1) {
@@ -1669,6 +1770,7 @@ export function createAiService(ctx) {
           messages,
           tools: openAiTools,
           timeoutMs: 90_000,
+          onWait: notifyWait,
         });
         const content = extractMessageContent(message).trim();
         const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
@@ -1767,7 +1869,7 @@ export function createAiService(ctx) {
     const runPromptLoop = async () => {
       for (let round = 0; round < maxRounds; round += 1) {
         emit({ type: 'status', text: round === 0 ? '小 AI 正在思考…' : '小 AI 正在继续处理…' });
-        const { message } = await callChatCompletion({ messages, tools: null, timeoutMs: 90_000 });
+        const { message } = await callChatCompletion({ messages, tools: null, timeoutMs: 90_000, onWait: notifyWait });
         const content = extractMessageContent(message).trim();
         if (!content) throw new AiError('AI 返回了空回复，请再试一次。', 502);
         const calls = parsePromptToolCalls(content);
