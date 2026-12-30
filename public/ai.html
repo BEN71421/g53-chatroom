@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3eee3">
+    <meta name="description" content="小 AI：53 公司的智能助手，可以聊天、整理待办、操控聊天室网站，并帮助发布到 GitHub 和 Railway。">
+    <title>小 AI · 53 公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/paper.css">
+    <link rel="stylesheet" href="/ai.css">
+    <script src="/ai.js" defer></script>
+  </head>
+  <body data-page="ai">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="company-header ai-header">
+      <div class="topbar-inner ai-topbar-inner">
+        <a class="brand" href="/ai" aria-label="53 公司 · 小 AI">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38" draggable="false">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>小 AI</span>
+          </span>
+        </a>
+
+        <nav class="topnav ai-topnav" aria-label="网站导航">
+          <a href="/apps">应用中心</a>
+          <a href="/">聊天室</a>
+          <a href="/todo">五三待办</a>
+          <a href="/ai" class="is-current" aria-current="page">小 AI</a>
+        </nav>
+
+        <div class="account-area">
+          <span class="role-chip" id="topRoleChip" hidden>
+            <i aria-hidden="true"></i>
+            <span id="topRoleText">学生模式</span>
+          </span>
+          <button class="settings-open-btn" id="openSettingsBtn" type="button" hidden>
+            <span aria-hidden="true">⚙</span>
+            <span>连接设置</span>
+          </button>
+          <a class="login-cta" id="headerLoginLink" href="/" hidden>去登录</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="ai-main">
+      <!-- 未登录提示 -->
+      <section class="ai-gate" id="signedOutView" hidden>
+        <div class="gate-card">
+          <span class="tape tape-coral" aria-hidden="true">AI 助手</span>
+          <div class="gate-orb" aria-hidden="true"><span>✦</span></div>
+          <p class="section-kicker">小 AI · 53 公司</p>
+          <h1>先登录，再开始聊天</h1>
+          <p class="gate-desc">
+            小 AI 可以陪你聊天、整理待办、管理聊天室，也能在管理员确认后把网站发布到 GitHub 和 Railway。
+            登录后就能开始使用。
+          </p>
+          <div class="gate-actions">
+            <a class="primary-btn gate-btn" href="/">去聊天室登录 →</a>
+            <a class="secondary-btn gate-btn" href="/admin">管理员登录</a>
+          </div>
+          <ul class="gate-features" aria-label="小 AI 能做什么">
+            <li><span>💬</span><div><strong>自由聊天</strong><small>写作、问答、头脑风暴</small></div></li>
+            <li><span>🛠️</span><div><strong>操控网站</strong><small>公告、禁言、删消息、五三币与 VIP</small></div></li>
+            <li><span>🚀</span><div><strong>部署上线</strong><small>GitHub 推送，Railway 发布</small></div></li>
+          </ul>
+          <p class="gate-note">普通同学登录后可以使用聊天和自己的待办；管理员登录后解锁网站操控与部署工具。</p>
+        </div>
+      </section>
+
+      <!-- 主界面 -->
+      <div class="ai-layout" id="aiApp" hidden>
+        <aside class="ai-sidebar" id="aiSidebar" aria-label="对话和连接状态">
+          <div class="sidebar-top">
+            <div class="sidebar-brand">
+              <span class="ai-orb ai-orb--small" aria-hidden="true">✦</span>
+              <div>
+                <strong>小 AI</strong>
+                <small>53 公司智能助手</small>
+              </div>
+              <button class="icon-ghost sidebar-close" id="sidebarCloseBtn" type="button" aria-label="关闭对话列表">×</button>
+            </div>
+            <button class="new-chat-btn" id="newChatBtn" type="button">
+              <span class="new-chat-plus" aria-hidden="true">＋</span>
+              <span>新对话</span>
+            </button>
+          </div>
+
+          <div class="sidebar-scroll">
+            <p class="sidebar-label">最近对话</p>
+            <div class="conv-list" id="conversationList"></div>
+            <p class="conv-empty" id="convEmpty">还没有对话。问小 AI 第一个问题吧。</p>
+          </div>
+
+          <div class="sidebar-footer">
+            <div class="provider-card" id="providerCard">
+              <span class="provider-dot" id="providerDot" aria-hidden="true"></span>
+              <div class="provider-copy">
+                <strong id="providerName">AI 未连接</strong>
+                <small id="providerDesc">打开连接设置开始配置</small>
+              </div>
+            </div>
+            <button class="sidebar-settings-link" id="sidebarSettingsBtn" type="button">连接与部署设置 →</button>
+            <a class="sidebar-home-link" href="/apps">← 返回应用中心</a>
+          </div>
+        </aside>
+        <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+        <section class="ai-chat" aria-label="和小 AI 聊天">
+          <header class="chat-head">
+            <button class="icon-ghost mobile-menu-btn" id="sidebarOpenBtn" type="button" aria-label="打开对话列表">☰</button>
+            <div class="chat-head-title">
+              <span class="chat-head-mark" aria-hidden="true">✦</span>
+              <div>
+                <strong id="chatHeading">新对话</strong>
+                <span id="chatSubheading">聊天、操控网站、部署上线</span>
+              </div>
+            </div>
+            <div class="chat-head-actions">
+              <span class="mode-badge" id="modeBadge">学生模式</span>
+              <button class="icon-ghost" id="refreshStatusBtn" type="button" aria-label="刷新连接状态" title="刷新连接状态">↻</button>
+            </div>
+          </header>
+
+          <div class="config-banner" id="configBanner" hidden>
+            <span class="config-banner-icon" aria-hidden="true">!</span>
+            <p id="configBannerText"></p>
+            <button class="banner-btn" id="configBannerBtn" type="button">打开连接设置</button>
+          </div>
+
+          <div class="chat-scroll" id="chatScroll">
+            <section class="welcome-panel" id="welcomePanel" aria-labelledby="welcomeTitle">
+              <div class="welcome-orb" aria-hidden="true">
+                <span class="orb-ring"></span>
+                <span class="orb-star">✦</span>
+              </div>
+              <p class="welcome-kicker">HELLO, I'M 小 AI</p>
+              <h1 id="welcomeTitle">今天要一起<br><span>做点什么？</span></h1>
+              <p class="welcome-lede" id="welcomeLede">
+                陪你聊天、记待办、管理聊天室；管理员还能让我操控网站，并帮你部署到 GitHub 和 Railway。
+              </p>
+
+              <div class="capability-strip" aria-label="小 AI 的能力">
+                <div class="capability">
+                  <span class="capability-icon" id="capabilityChatIcon" aria-hidden="true">💬</span>
+                  <div><strong id="capabilityChatTitle">自由聊天</strong><small id="capabilityChatDesc">写作、问答、头脑风暴</small></div>
+                </div>
+                <div class="capability">
+                  <span class="capability-icon" id="capabilitySecondIcon" aria-hidden="true">🛠️</span>
+                  <div><strong id="capabilitySecondTitle">操控网站</strong><small id="capabilitySecondDesc">公告、管理同学与消息</small></div>
+                </div>
+                <div class="capability">
+                  <span class="capability-icon" id="capabilityThirdIcon" aria-hidden="true">🚀</span>
+                  <div><strong id="capabilityThirdTitle">一键部署</strong><small id="capabilityThirdDesc">GitHub 推送 · Railway 上线</small></div>
+                </div>
+              </div>
+
+              <div class="suggestions" id="suggestionGrid" aria-label="试试这样问"></div>
+            </section>
+
+            <div class="message-list" id="messageList" hidden aria-live="polite"></div>
+
+            <div class="thinking-card" id="thinkingCard" hidden role="status" aria-live="polite">
+              <span class="thinking-orb" aria-hidden="true">✦</span>
+              <div class="thinking-copy">
+                <strong>小 AI 正在思考</strong>
+                <span id="thinkingText">正在连接 AI 服务…</span>
+              </div>
+              <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+          </div>
+
+          <footer class="composer-area">
+            <div class="composer" id="composerBox">
+              <textarea
+                id="promptInput"
+                rows="1"
+                maxlength="4000"
+                placeholder="问点什么，或者让我帮你操控网站、发布上线…"
+                aria-label="给小 AI 发消息"
+              ></textarea>
+              <div class="composer-foot">
+                <span class="composer-tip" id="composerTip">Enter 发送 · Shift + Enter 换行</span>
+                <button class="send-btn" id="sendBtn" type="button" disabled>
+                  <span>发送</span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <p class="composer-disclaimer">小 AI 可能会犯错，重要操作都会先请你确认。涉及网站的修改只有管理员登录后才能执行。</p>
+          </footer>
+        </section>
+      </div>
+    </main>
+
+    <!-- 连接与部署设置 -->
+    <dialog class="ai-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+      <div class="dialog-shell">
+        <header class="dialog-head">
+          <div>
+            <p class="dialog-kicker">CONNECTION</p>
+            <h2 id="settingsTitle">连接与部署设置</h2>
+          </div>
+          <button class="icon-ghost dialog-close" id="closeSettingsBtn" type="button" aria-label="关闭设置">×</button>
+        </header>
+
+        <div class="dialog-tabs" id="settingsTabs" role="tablist" aria-label="设置分类">
+          <button class="dialog-tab is-active" id="tabProvider" type="button" role="tab" aria-selected="true" aria-controls="panelProvider" data-tab="provider">AI 连接</button>
+          <button class="dialog-tab" id="tabDeploy" type="button" role="tab" aria-selected="false" aria-controls="panelDeploy" data-tab="deploy">GitHub 与 Railway</button>
+        </div>
+
+        <div class="dialog-body">
+          <div class="readonly-note" id="settingsReadonlyNote" hidden>
+            <strong>只有管理员登录后才能修改连接设置。</strong>
+            <p>普通同学可以正常和小 AI 聊天、整理自己的待办。需要配置 AI 或部署令牌时，请让管理员先到 <a href="/admin">管理后台</a> 登录，再回到这里。</p>
+            <div class="readonly-summary" id="settingsReadonlySummary"></div>
+          </div>
+
+          <section class="settings-panel" id="panelProvider" role="tabpanel" aria-labelledby="tabProvider">
+            <div class="panel-intro">
+              选择一家提供 <strong>OpenAI 兼容接口</strong> 的 AI 服务。下面这些都有免费额度或免费模型，也可以选择「自定义」接入世界上任何兼容的免费 AI；具体免费额度和隐私政策以服务商为准。
+            </div>
+
+            <div class="preset-cards" id="presetCards" role="group" aria-label="常用 AI 服务商"></div>
+
+            <div class="field">
+              <label for="providerSelect">服务商预设</label>
+              <select id="providerSelect"></select>
+            </div>
+            <p class="preset-hint" id="presetHint"></p>
+
+            <div class="two-fields">
+              <div class="field">
+                <label for="providerBaseUrl">接口地址 Base URL</label>
+                <input id="providerBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/v1/chat/completions">
+              </div>
+              <div class="field">
+                <label for="providerModel">模型名称</label>
+                <input id="providerModel" type="text" autocomplete="off" spellcheck="false" placeholder="例如 gemini-2.5-flash">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="providerApiKey">API Key <span class="field-badge" id="providerKeyBadge">未配置</span></label>
+              <div class="secret-input">
+                <input id="providerApiKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="粘贴服务商给你的 API Key">
+                <button class="secret-toggle" id="toggleProviderKeyBtn" type="button">显示</button>
+              </div>
+              <small class="field-help" id="providerKeyHelp">密钥只会保存在服务器的加密存储里，网页不会显示完整内容。</small>
+            </div>
+
+            <label class="check-row" id="clearProviderKeyRow" hidden>
+              <input id="clearProviderKey" type="checkbox">
+              <span>清除服务器里已保存的 API Key</span>
+            </label>
+
+            <div class="field">
+              <label for="providerToolMode">工具调用方式</label>
+              <select id="providerToolMode">
+                <option value="auto">自动（推荐：先尝试原生函数调用，不支持时自动兼容）</option>
+                <option value="native">强制原生函数调用（支持 tools 的模型）</option>
+                <option value="prompt">文本指令模式（兼容不支持函数调用的模型）</option>
+              </select>
+              <small class="field-help">操控网站、待办和部署都依赖工具调用。大多数 Gemini、OpenRouter、Groq 免费模型可以选“自动”。</small>
+            </div>
+
+            <p class="preset-docs" id="presetDocs"></p>
+
+            <div class="settings-actions">
+              <button class="secondary-btn" id="testProviderBtn" type="button">测试连接</button>
+              <button class="primary-btn" id="saveProviderBtn" type="button">保存 AI 连接</button>
+            </div>
+            <p class="form-msg" id="providerMsg" role="status" hidden></p>
+            <p class="panel-footnote">「测试连接」使用的是已经保存的设置；改完请先保存，再测试。密钥不会在下次打开时回显，留空表示保留原密钥。</p>
+          </section>
+
+          <section class="settings-panel" id="panelDeploy" role="tabpanel" aria-labelledby="tabDeploy" hidden>
+            <div class="panel-intro">
+              配置后，小 AI 可以查看 GitHub 与 Railway 部署状态，把本地修改提交推送到 GitHub，并把最新提交部署到 Railway。所有发布动作都会先弹出确认卡片。
+            </div>
+
+            <h3 class="settings-subtitle">GitHub</h3>
+            <div class="two-fields">
+              <div class="field">
+                <label for="deployGithubRepo">仓库（owner/repo）</label>
+                <input id="deployGithubRepo" type="text" autocomplete="off" spellcheck="false" placeholder="BEN71421/g53-chatroom">
+              </div>
+              <div class="field">
+                <label for="deployGithubBranch">分支</label>
+                <input id="deployGithubBranch" type="text" autocomplete="off" spellcheck="false" placeholder="main">
+              </div>
+            </div>
+            <div class="field">
+              <label for="deployGithubToken">GitHub Token <span class="field-badge" id="deployGithubTokenBadge">未配置</span></label>
+              <div class="secret-input">
+                <input id="deployGithubToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="ghp_… 或 github_pat_…（需要 repo 权限）">
+                <button class="secret-toggle" id="toggleGithubTokenBtn" type="button">显示</button>
+              </div>
+              <small class="field-help">用于读取仓库并把本地修改推送到 GitHub。公开仓库不填 Token 也能读取提交，但推送必须填写。</small>
+            </div>
+            <label class="check-row" id="clearGithubTokenRow" hidden>
+              <input id="clearGithubToken" type="checkbox">
+              <span>清除服务器里已保存的 GitHub Token</span>
+            </label>
+
+            <h3 class="settings-subtitle">Railway</h3>
+            <div class="two-fields">
+              <div class="field">
+                <label for="deployRailwayTokenType">令牌类型</label>
+                <select id="deployRailwayTokenType">
+                  <option value="account">账户 / 工作区令牌（Account Token）</option>
+                  <option value="project">项目令牌（Project Token）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="deployRailwayToken">Railway 令牌 <span class="field-badge" id="deployRailwayTokenBadge">未配置</span></label>
+                <div class="secret-input">
+                  <input id="deployRailwayToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="粘贴 Railway Token">
+                  <button class="secret-toggle" id="toggleRailwayTokenBtn" type="button">显示</button>
+                </div>
+              </div>
+            </div>
+            <label class="check-row" id="clearRailwayTokenRow" hidden>
+              <input id="clearRailwayToken" type="checkbox">
+              <span>清除服务器里已保存的 Railway 令牌</span>
+            </label>
+
+            <div class="three-fields">
+              <div class="field">
+                <label for="deployRailwayProjectId">Project ID</label>
+                <input id="deployRailwayProjectId" type="text" autocomplete="off" spellcheck="false" placeholder="项目 ID">
+              </div>
+              <div class="field">
+                <label for="deployRailwayEnvironmentId">Environment ID</label>
+                <input id="deployRailwayEnvironmentId" type="text" autocomplete="off" spellcheck="false" placeholder="环境 ID">
+              </div>
+              <div class="field">
+                <label for="deployRailwayServiceId">Service ID</label>
+                <input id="deployRailwayServiceId" type="text" autocomplete="off" spellcheck="false" placeholder="服务 ID">
+              </div>
+            </div>
+            <p class="field-help deploy-id-help" id="deployIdHelp">在 Railway 项目里打开 Settings 可以找到 Project ID、Environment ID 和 Service ID；网站运行在 Railway 上时，这三项通常会自动带出。</p>
+
+            <div class="settings-actions">
+              <button class="secondary-btn" id="refreshDeployBtn" type="button">刷新部署状态</button>
+              <button class="primary-btn" id="saveDeployBtn" type="button">保存部署设置</button>
+            </div>
+            <p class="form-msg" id="deployMsg" role="status" hidden></p>
+            <div class="deploy-status-box" id="deployStatusBox" hidden></div>
+            <p class="panel-footnote">
+              Token 获取：GitHub → Settings → Developer settings → Personal access tokens；
+              Railway → Account Settings → Tokens（或项目 Settings → Tokens）。
+              密钥会加密保存在服务器的数据目录里，不会上传到 GitHub。
+            </p>
+          </section>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="ai-toast" id="toast" hidden role="status" aria-live="polite"></div>
+  </body>
+</html>

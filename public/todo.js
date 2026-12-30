@@ -222,6 +222,7 @@
     const name = String(me.name || '同学');
     els.userName.textContent = name;
     els.userChip.title = `当前登录：${name}`;
+    els.userChip.setAttribute('aria-label', `当前登录：${name}`);
     els.userAvatar.textContent = '';
     if (me.avatar) {
       const img = document.createElement('img');
@@ -371,15 +372,17 @@
     actions.className = 'task-actions';
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
-    editBtn.className = 'task-action';
+    editBtn.className = 'task-action edit';
     editBtn.textContent = '修改';
     editBtn.setAttribute('aria-label', `修改「${task.title}」`);
+    editBtn.disabled = state.busyIds.has(task.id);
     editBtn.addEventListener('click', () => openEditDialog(task.id));
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'task-action delete';
     deleteBtn.textContent = '删除';
     deleteBtn.setAttribute('aria-label', `删除「${task.title}」`);
+    deleteBtn.disabled = state.busyIds.has(task.id);
     deleteBtn.addEventListener('click', () => deleteTask(task.id));
     actions.append(editBtn, deleteBtn);
 
@@ -389,6 +392,20 @@
 
   function render() {
     if (!state.ready) return;
+    const active = document.activeElement;
+    const activeItem = active && active.closest ? active.closest('.task-item') : null;
+    const focusKey = activeItem && activeItem.dataset.id && els.taskList.contains(activeItem)
+      ? {
+          id: activeItem.dataset.id,
+          kind: active.matches('input[type="checkbox"]')
+            ? 'check'
+            : active.classList.contains('delete')
+              ? 'delete'
+              : active.classList.contains('edit')
+                ? 'edit'
+                : '',
+        }
+      : null;
     updateCounts();
     document.querySelectorAll('.filter-btn').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
@@ -409,6 +426,23 @@
     tasks.forEach((task) => fragment.appendChild(createTaskItem(task)));
     els.taskList.appendChild(fragment);
     showListState('tasks');
+    if (focusKey && focusKey.kind) {
+      const item = [...els.taskList.children].find((node) => node.dataset.id === focusKey.id);
+      const selector = focusKey.kind === 'check'
+        ? 'input[type="checkbox"]'
+        : focusKey.kind === 'delete'
+          ? '.task-action.delete'
+          : '.task-action.edit';
+      const target = item ? item.querySelector(selector) : null;
+      if (target && !target.disabled) {
+        target.focus({ preventScroll: true });
+      } else {
+        const fallback = els.taskList.querySelector('input[type="checkbox"]')
+          || document.querySelector('.filter-btn[aria-pressed="true"]')
+          || els.taskTitle;
+        if (fallback) fallback.focus({ preventScroll: true });
+      }
+    }
   }
 
   function signedOut() {
@@ -419,6 +453,17 @@
     state.busyIds.clear();
     state.savingEdit = false;
     state.editingId = null;
+    state.aiTasks = [];
+    state.aiParsing = false;
+    state.aiAdding = false;
+    renderAiPreview();
+    if (els.aiSourceBadge) els.aiSourceBadge.textContent = '智能模式';
+    els.aiAddBtn.disabled = false;
+    els.aiAddBtn.textContent = '添加选中的待办';
+    if (els.aiParseBtn) {
+      els.aiParseBtn.disabled = false;
+      els.aiParseBtn.textContent = 'AI 自动整理';
+    }
     applyAuthUI(false);
     showListState('signedOut');
   }
@@ -542,14 +587,18 @@
       sessionExpired();
       return;
     }
+    const latest = state.tasks.find((item) => item.id === id);
+    if (!latest) return;
     if (!result.ok || !result.data.task) {
-      Object.assign(task, before);
+      latest.completed = before.completed;
+      latest.completedAt = before.completedAt;
+      latest.updatedAt = before.updatedAt;
       render();
       showToast(result.data.error || '没改成，再试一次。');
       return;
     }
 
-    Object.assign(task, normalizeTask(result.data.task, before));
+    Object.assign(latest, normalizeTask(result.data.task, latest));
     sortTasks();
     render();
     showToast(completed ? '做完了，划掉一条。' : '放回清单了。');
@@ -672,13 +721,12 @@
 
   function normalizeAiTask(raw, index) {
     const source = raw && typeof raw === 'object' ? raw : {};
+    const dueDate = parseDateOnly(source.dueDate) ? String(source.dueDate) : '';
     return {
       id: `ai-${index}-${Date.now()}`,
       title: String(source.title || '').replace(/\s+/g, ' ').trim().slice(0, 120),
       notes: String(source.notes || '').replace(/\r\n/g, '\n').trim().slice(0, 1000),
-      dueDate: /^\d{4}-\d{2}-\d{2}$/.test(String(source.dueDate || ''))
-        ? String(source.dueDate)
-        : '',
+      dueDate,
       priority: ['high', 'normal', 'low'].includes(source.priority) ? source.priority : 'normal',
       selected: true,
     };
@@ -688,6 +736,11 @@
     if (!els.aiPreview || !els.aiPreviewList) return;
     els.aiPreview.hidden = state.aiTasks.length === 0;
     els.aiPreviewList.innerHTML = '';
+    if (els.aiSelectAllBtn) {
+      const allSelected = state.aiTasks.length > 0 && state.aiTasks.every((task) => task.selected);
+      els.aiSelectAllBtn.textContent = allSelected ? '取消全选' : '全选';
+      els.aiSelectAllBtn.disabled = state.aiTasks.length === 0;
+    }
     for (const task of state.aiTasks) {
       const li = document.createElement('li');
       li.className = 'ai-preview-item';
@@ -699,6 +752,8 @@
       check.setAttribute('aria-label', `选择「${task.title}」`);
       check.addEventListener('change', () => {
         task.selected = check.checked;
+        const allSelected = state.aiTasks.length > 0 && state.aiTasks.every((item) => item.selected);
+        if (els.aiSelectAllBtn) els.aiSelectAllBtn.textContent = allSelected ? '取消全选' : '全选';
       });
 
       const copy = document.createElement('div');
@@ -760,11 +815,13 @@
         showToast(`整理出了 ${state.aiTasks.length} 条待办。`);
       }
     } catch (error) {
+      if (els.aiSourceBadge.textContent === '智能处理中') els.aiSourceBadge.textContent = '智能模式';
       setFormError(els.aiError, error.message || '整理失败，请再试一次。');
     } finally {
       state.aiParsing = false;
       els.aiParseBtn.disabled = false;
       els.aiParseBtn.textContent = 'AI 自动整理';
+      if (els.aiSourceBadge.textContent === '智能处理中') els.aiSourceBadge.textContent = '智能模式';
     }
   }
 
@@ -787,7 +844,7 @@
     els.aiAddBtn.disabled = true;
     els.aiAddBtn.textContent = '正在添加…';
     let added = 0;
-    let failed = 0;
+    const failedTasks = [];
     for (const task of selected) {
       const result = await api('/api/todo/tasks', {
         method: 'POST',
@@ -799,13 +856,16 @@
         },
       });
       if (result.status === 401) {
+        state.aiAdding = false;
+        els.aiAddBtn.disabled = false;
+        els.aiAddBtn.textContent = '添加选中的待办';
         sessionExpired();
         return;
       }
       if (result.ok && result.data.task) {
         added += 1;
       } else {
-        failed += 1;
+        failedTasks.push(task);
       }
     }
     if (state.filter === 'done') state.filter = 'open';
@@ -813,14 +873,18 @@
     state.aiAdding = false;
     els.aiAddBtn.disabled = false;
     els.aiAddBtn.textContent = '添加选中的待办';
-    state.aiTasks = [];
-    els.aiTaskText.value = '';
+    state.aiTasks = failedTasks;
+    const failed = failedTasks.length;
+    if (failed === 0) {
+      els.aiTaskText.value = '';
+      els.aiSourceBadge.textContent = '智能模式';
+    }
     renderAiPreview();
-    els.aiSourceBadge.textContent = '智能模式';
     if (added > 0 && failed === 0) {
       showToast(`已添加 ${added} 条待办。`);
     } else if (added > 0) {
-      showToast(`已添加 ${added} 条，${failed} 条没有添加成功。`);
+      showToast(`已添加 ${added} 条，${failed} 条没有添加成功，可以再试一次。`);
+      setFormError(els.aiError, `还有 ${failed} 条没有添加成功，已保留在预览里，可以再点一次添加。`);
     } else {
       showToast('没有添加成功，再试一次。');
       setFormError(els.aiError, '没有添加成功，请检查登录状态或网络后再试。');

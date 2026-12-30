@@ -1032,6 +1032,24 @@ img {
   --icon-glow: rgba(11, 18, 48, 0.65);
 }
 
+.app-tile--ai {
+  border-color: rgba(47, 95, 255, 0.2);
+  background:
+    radial-gradient(170px 110px at 100% 0%, rgba(143, 228, 209, 0.24), transparent 72%),
+    rgba(255, 255, 255, 0.84);
+}
+
+.app-tile--ai:hover {
+  border-color: rgba(47, 95, 255, 0.5);
+}
+
+.icon-ai {
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.34), transparent 38%),
+    linear-gradient(140deg, #3f6dff 0%, #1b3db5 55%, #bf4c32 135%);
+  --icon-glow: rgba(27, 61, 181, 0.7);
+}
+
 .app-name {
   max-width: 100%;
   color: var(--navy);

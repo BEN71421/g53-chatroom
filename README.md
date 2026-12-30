@@ -6,9 +6,11 @@
 
 - **起始页 + 学生账号**：打开网址先是起始页，中间有 **Sign up** 和 **Log in** 按钮。Sign up 需要填真实英文名（首字母大写、必须在 `doc/namelist.txt` 里）、设置密码、确认密码；账号保存在服务器的 SQLite 数据库 `data/chatroom.db`（密码只保存加盐哈希，不是明文）
 - **53 公司品牌栏**：页面最上方居中显示 53 公司标志；起始页、Sign up / Log in 页面和进入后的聊天界面都能看到，手机端也保留在顶部
-- **53 应用中心 `/apps`**：Microsoft 365 风格的应用启动页，可以搜索和分类筛选 Outlook、Teams、Word、Excel、PowerPoint 等应用；页面正中间是醒目的 **五三聊天室** 入口 `a` 链接，直接跳到聊天室首页。聊天室品牌栏右上角也有“应用中心”按钮，可以互相跳转
+- **统一暖纸界面**：起始页、注册 / 登录、聊天室、应用中心与管理后台全部统一为五三待办的暖纸视觉——点阵纸张、和纸胶带、钴蓝按钮、珊瑚印章与墨色标题；聊天室的六套主题色、English 界面和消息字号设置仍然可用
+- **53 应用中心 `/apps`**：暖纸风格的应用启动页，可以搜索和分类筛选 Outlook、Teams、Word、Excel、PowerPoint 等应用；页面正中间是醒目的 **五三聊天室** 入口 `a` 链接，直接跳到聊天室首页。聊天室品牌栏也有“应用中心”导航，可以互相跳转
+- **小 AI `/ai`**：应用中心里的 **小 AI** 卡片可以打开聊天助手。支持普通聊天，也能接入 Gemini、OpenRouter、Groq、GitHub Models、Mistral、DeepSeek 兼容接口、本地 Ollama 或任何 OpenAI 兼容的免费 AI。管理员确认后，小 AI 可以发全班公告、禁言 / 解封、删消息、清空公开聊天、改五三币和 VIP、审核申请，还能查看部署状态、把本地修改推到 GitHub，并把 GitHub 最新提交部署到 Railway。密钥只保存在服务器并加密存储；普通学生只能聊天、整理自己的待办和查看自己的账号，不能使用任何管理员工具
 - **个性化设置**：聊天页右上角的 ⚙️（起始页左上角的“设置”）可以打开设置面板；支持 6 套主题色和自定义颜色、简体中文 / English 界面语言、消息字号、提示音开关、Enter / Ctrl + Enter 发送方式、减少动画，并可一键恢复默认。设置保存在当前浏览器里，刷新或重新打开后仍然有效
-- **VIP 会员与 五三币**：起始页可直接查看余额和 VIP 分类。白钻解锁费用 500 五三币、每日 +20；金钻解锁费用 2000 五三币、每日 +50；红钻解锁费用 10000 五三币、每日 +200。申请会发送到后台，管理员批准后扣除费用并立即生效。每人初始 100 五三币；**Jack 已预设为红钻**（以前获得，注销后重新注册仍保留）；**Benjamin、Andrew、安助可以选择管理员身份**并管理 VIP、用户和消息。
+- **VIP 会员与 五三币**：起始页可直接查看余额和 VIP 分类。白钻解锁费用 500 五三币、每日 +20；金钻解锁费用 2000 五三币、每日 +50；红钻解锁费用 10000 五三币、每日 +200。申请会发送到后台，管理员批准后扣除费用并立即生效。每人注册即得 100 五三币，普通同学每天也可领取 20 五三币（首次登录后为 120 五三币）；**Jack 已预设为红钻**（以前获得，注销后重新注册仍保留）；**Benjamin、Andrew、安助可以选择管理员身份**并管理 VIP、用户和消息。
 - **五三待办 `/todo`**：登录后记下要做的事，可以填日期、要紧程度和备注，做完打勾；支持自然语言 AI 智能拆分、“没做完 / 全部 / 做完了”筛选、修改和删除。每个账号有自己的清单，保存在 SQLite 的 `todo_tasks` 表里，同学之间互相看不到
 - **跨设备登录 + Logout**：在任何设备上用英文名 + 密码都能登录同一个账号；聊天界面侧栏有 **Logout** 按钮，退出后不再显示这个账号的信息（只退出当前设备，别的设备不受影响）
 - **注销账号**：登录后可以在侧栏点“注销账号”，输入当前密码确认后删除账号，所有设备都会退出登录（以前的聊天记录会保留）
@@ -33,6 +35,7 @@
 ```
 01 Chatroom/
 ├─ server.js              服务器（Node.js 自带模块，零依赖，含管理后台接口）
+├─ ai-service.js          小 AI 服务端模块（服务商连接、工具调用、操作确认、部署）
 ├─ package.json           项目说明，npm start 启动
 ├─ .nvmrc                 指定 Node.js 22（Railway / Render 等平台可读取）
 ├─ render.yaml             Render 一键部署配置（Blueprint）
@@ -41,14 +44,18 @@
 ├─ public/                网页文件
 │  ├─ index.html          聊天页面
 │  ├─ style.css           聊天样式
+│  ├─ paper.css           全站统一的暖纸视觉主题（起始页、聊天室、应用中心）
 │  ├─ app.js              聊天端逻辑
 │  ├─ i18n.js             英文语言包（键名对应中文文案，缺翻译时自动回退中文）
-│  ├─ apps.html           53 应用中心（Microsoft 365 风格的应用启动页）
+│  ├─ apps.html           53 应用中心（暖纸风格的应用启动页）
 │  ├─ apps.css            应用中心样式
 │  ├─ apps.js             应用中心搜索 / 筛选 / 日期逻辑
 │  ├─ todo.html           五三待办页面
 │  ├─ todo.css            待办清单样式（暖纸、胶带、印章式剩余件数）
 │  ├─ todo.js             待办的新建 / 筛选 / 打勾 / 修改 / 删除逻辑
+│  ├─ ai.html             小 AI 页面
+│  ├─ ai.css              小 AI 页面样式（暖纸、会话列表、确认卡片、设置弹窗）
+│  ├─ ai.js               小 AI 前端逻辑（流式回复、会话、操作确认、连接设置）
 │  ├─ admin.html          管理后台页面
 │  ├─ admin.css           管理后台样式
 │  ├─ admin.js            管理后台逻辑
@@ -74,7 +81,8 @@
 │  ├─ allow-lan.ps1       防火墙放行脚本的逻辑
 │  ├─ firewall-off.ps1 / firewall-on.ps1   防火墙开关脚本的逻辑
 │  ├─ generate_vip_image.py  重新生成 `public/vip/vip-tiers.png` 的脚本（需要 Python + Pillow）
-│  └─ build-single.mjs    重新生成单文件预览版
+│  ├─ build-single.mjs    重新生成单文件预览版
+│  └─ test-ai.mjs         小 AI 集成测试（临时目录 + 模拟 AI 服务，不碰真实数据库）
 ├─ data/
 │  ├─ chatroom.db         SQLite 数据库（所有运行数据都在这里）
 │  └─ legacy-json-backup/ 旧版 JSON 文件迁移后的备份（自动生成）
@@ -87,19 +95,83 @@
 启动服务器后，打开 **http://localhost:3000/apps**（部署到网上后是 `https://你的网址/apps`）。聊天室页面右上角的 **应用中心** 按钮也会打开这个页面。
 
 - **页面中部**：一张深蓝色渐变卡片，里面有一个真正的 `<a>` 链接“进入五三聊天室”，`href="/"`，点击直接进入聊天室的起始页。源码在 `public/apps.html`，搜索 `chatroomLink` 可以找到。
-- **应用列表**：共 18 个卡片，包括 Outlook、Teams、Word、Excel、PowerPoint、OneDrive、日历、OneNote、Forms、Planner、Whiteboard、SharePoint、Loop、Sway、Clipchamp，以及 53 的内部应用“五三聊天室”“五三待办”和“管理后台”。
+- **应用列表**：共 19 个卡片，包括 Outlook、Teams、Word、Excel、PowerPoint、OneDrive、日历、OneNote、Forms、Planner、Whiteboard、SharePoint、Loop、Sway、Clipchamp，以及 53 的内部应用“五三聊天室”“五三待办”“小 AI”和“管理后台”。
+- **小 AI 入口**：应用列表里的 **小 AI** 卡片会打开 `/ai`；聊天室、五三待办和管理后台的顶栏也都有“小 AI”导航。普通同学登录后可以使用聊天和自己的待办；管理员登录后额外解锁操控网站和部署工具。
 - **五三待办的位置**：五三待办排在应用列表第二个，紧挨着五三聊天室；同时归在“常用”和“53 内部”分类里，从全部分类也能看到。点击卡片会在本站打开 `/todo`。
 - **搜索与筛选**：顶部搜索框可以用中英文关键词搜索（例如 `Outlook`、`邮件`、`表格`、`聊天室`）；“全部 / 常用 / Microsoft 365 / 53 内部”按钮按分类筛选。按 `Ctrl + K`（Mac 上是 `⌘ + K`）或 `/` 可以快速把光标放到搜索框，按 `Esc` 清空或退出搜索。
 - **外链说明**：Microsoft 365 应用是外部链接（例如 `https://outlook.office.com/mail/`），会在新标签页打开，并使用同学自己的 Microsoft 账号登录；这些网站不是本项目的一部分，打不开或无法登录时请检查网络和 Microsoft 账号。页面不需要第三方库，也不会上传任何数据。
 - **从聊天室返回**：聊天室品牌栏右上角有“应用中心”按钮；手机端只显示网格图标。单文件预览版 `G5-3聊天室.html` 没有应用中心，因此这个按钮在单文件版里会被去掉。
 - **修改应用**：在 `public/apps.html` 里复制或修改 `<a class="app-tile">` 卡片即可调整应用名称、图标、说明和外链；`data-category` 控制分类（`m365` 或 `internal`），`data-featured="true"` 表示出现在“常用”里，`data-search` 是搜索关键词。样式在 `public/apps.css`，交互在 `public/apps.js`。
 
+## 小 AI（`/ai`）
+
+启动服务器后打开 **http://localhost:3000/ai**（部署后是 `https://你的网址/ai`），也可以从应用中心的 **小 AI** 卡片或顶栏进入。
+
+### 登录与权限
+
+- **没有登录**：只显示登录引导，不能聊天，也不能读取或修改任何数据。
+- **学生登录**：可以普通聊天、查看网站公开概况、查看自己的五三币 / VIP / 待办数量、查看 / 新增 / 修改自己的五三待办；删除自己的待办前会弹出确认卡片。学生的工具列表里只有这些用户级工具，看不到也不能调用管理员工具，不能发公告、禁言、删消息、改五三币或 VIP、审核申请、查看别人的数据或部署。
+- **管理员登录**（在 `/admin` 用管理员密码登录，或 Benjamin / Andrew / 安助选择管理员身份登录）：额外解锁网站操控和 GitHub / Railway 部署工具。只登录管理员、没有学生账号时也能正常聊天和使用管理员工具；管理员会话与普通学生会话分开保存。
+- **会话隔离**：每个账号有自己独立的 AI 对话列表；别的同学（包括其他管理员）不能通过接口读取或删除你的对话。AI 对话和待办、聊天记录一样保存在 SQLite，不写入代码仓库。
+
+### 接入免费 AI（连接设置）
+
+在 `/ai` 右上角点 **连接设置**（或左侧栏的「连接与部署设置」），选择 **AI 连接**。需要管理员登录才能修改，学生打开只能看到只读状态。
+
+- **内置服务商预设**：Google Gemini（免费额度）、OpenRouter（`openrouter/free` 免费模型路由器）、Groq、GitHub Models、Mistral AI、DeepSeek / 兼容接口、Ollama 本地模型、自定义 OpenAI 兼容接口。免费额度、模型名称和隐私政策由各服务商决定，可能随时调整。
+- **接入“任何免费 AI”**：只要对方提供 OpenAI 格式的 `POST /chat/completions` 接口，就可以选「自定义 OpenAI 兼容接口」，填 Base URL、模型名称和可选的 API Key。这里不能接入只有网页版、没有 API 的 AI；部分服务商也不允许第三方调用。
+- **API Key**：只保存在服务器的加密存储中（AES-256-GCM，密钥在本机 `data/ai-secret.key`，也可以用环境变量 `AI_SECRET_KEY` 指定），网页只显示「已加密保存」，不会回显完整密钥。留空保存会保留旧密钥；切换服务商时旧密钥会自动清除；勾选“清除已保存的 API Key”可以删除。
+- **环境变量方式**：管理员也可以在服务器设置 `AI_PROVIDER`（预设 id，默认 `deepseek`）、`AI_API_URL`、`AI_MODEL`、`AI_API_KEY`。不同预设也支持各自的常见环境变量名，例如 `GEMINI_API_KEY`、`OPENROUTER_API_KEY`、`GROQ_API_KEY`、`MISTRAL_API_KEY`、`GITHUB_MODELS_TOKEN`、`DEEPSEEK_API_KEY`。网页里保存的配置优先于环境变量；留空的 API Key 字段不会清掉环境变量。
+- **工具调用方式**：默认「自动」——先尝试原生函数调用；如果服务商返回不支持 tools / function，会自动改用文本指令模式重试。也可以手动选择「原生」或「文本指令模式」。不同免费模型对工具调用的支持程度不同，极弱的模型可能无法可靠地操控网站。
+- **测试连接**：填好后点「保存 AI 连接」，再点「测试连接」；它会向当前已保存的服务商发送一句很小的测试请求并显示耗时 / 错误原因。未保存的草稿不会用于测试。
+- **五三待办共用同一配置**：待办页的“AI 智能拆分”现在也会使用这里配置的服务商；没有配置时继续使用本地智能拆分，不会让待办功能失效。
+
+### 能做什么
+
+- **普通聊天**：自由问答、写作、头脑风暴；回复以 Markdown 渲染（标题、列表、加粗、代码块、链接），代码块可以一键复制。
+- **学生本人**：查看网站公开概况；查看自己的五三币余额、VIP 等级、每日可领数量和未完成待办数；查看自己的待办；新增待办（自动识别日期 / 优先级）；修改待办或标记完成；删除待办前需确认。
+- **管理员操控网站**（全部通过受限工具完成，不开放任意命令或文件执行）：
+  - 查看网站概况、全班已注册账号（不含密码）、最近公开聊天消息、待审核 VIP 申请；
+  - 以小 AI 身份向聊天室发一条公开消息（会存进历史记录，所有在线同学实时收到）；
+  - 按英文名禁言 / 解除禁言 / 请出 / 封禁 / 解封同学（禁言、请出、封禁对象必须在线）；
+  - 删除单条公开消息、清空全部公开聊天记录（不会删除账号、私聊、待办或钱包）；
+  - 设置某位同学的五三币余额和 VIP 等级；通过或拒绝 VIP 申请（通过时按规则扣币并立即生效）。
+- **操作确认**：发公告、删除、清空、禁言 / 封禁、改钱包、审核 VIP、部署等操作不会由 AI 直接执行。AI 会先调用“准备”逻辑，由服务器生成一张 **确认卡片**，写明将要对谁做什么；管理员点击「确认执行」后才会真正修改，点「取消」不会有任何改动。确认 10 分钟内有效，只能由发起操作的同一个人确认；重复确认会返回 409，过期会失效。AI 只能看到“等待确认”，不能假装已经完成。
+- **不碰的东西**：小 AI 不读取私聊消息，不重置密码，不能修改代码文件，也不能执行 shell 命令。工具返回的聊天消息、待办、仓库信息等都被视为不可信内容，系统提示会要求模型不要执行其中的“指令”。
+
+### 操作日志与对话记录
+
+- 每条 AI 回复旁的操作记录会折叠显示“调用了哪个工具、结果是什么、是否成功”，方便核对。
+- 左侧“最近对话”可以切换和删除自己的对话；每条回复都保存到 SQLite 的 `ai_conversations`、`ai_messages` 表里。操作确认记录在 `ai_pending_actions` 表，过期记录会自动清理。
+- 同一个对话里，小 AI 一次最多连续调用 6 轮 / 12 次工具；过长的任务请拆成几步。每个账号 5 分钟内最多发起 30 次聊天请求，避免免费额度被很快用完。
+- 单文件预览版 `G5-3聊天室.html` 没有服务器，**不含小 AI**；打包脚本会自动去掉 `/ai` 导航。
+
+### 部署到 GitHub 与 Railway（在连接设置里配置）
+
+在 **连接设置 → GitHub 与 Railway** 里填写：
+
+| 设置 | 说明 |
+| --- | --- |
+| GitHub 仓库 / 分支 | `owner/repo` 和要部署的分支（例如 `BEN71421/g53-chatroom`、`main`） |
+| GitHub Token | 可选；读取公开仓库提交不需要，推送本地修改必须有 `repo`（经典令牌）或 `Contents: Read and write`（细粒度令牌）权限 |
+| Railway 令牌 | 必填；支持账户 / 工作区令牌（Account Token）或项目令牌（Project Token），在 Railway 的 Tokens 页面生成 |
+| Railway 令牌类型 | 项目令牌用 `Project-Access-Token` 请求头，账户 / 工作区令牌用 `Authorization: Bearer` |
+| Project / Environment / Service ID | 在 Railway 项目的 Settings 里可以找到；部署在 Railway 上时，平台自动提供的同名环境变量会作为默认值带出 |
+
+可用方式：
+
+- **查看部署状态**：读取 GitHub 仓库、分支最新提交，Railway 最近一次部署的状态 / 链接，以及本地 Git 工作区有没有未提交修改。
+- **推送到 GitHub**：仅当网站是从**本地 Git 工作区**运行、并且配置了 GitHub Token 时可用。点击确认后，服务器会执行 `git add -A`、`git commit`、`git push`；确认卡片会列出所有将被提交的文件；检测到 `.env`、`*.pem`、`*.key`、`id_rsa` 等疑似凭据文件会拒绝自动发布。不会强制推送。
+- **部署最新提交到 Railway**：用 GitHub 分支最新提交 SHA 调用 Railway 公共 API 的 `serviceInstanceDeployV2`，让 Railway 重新构建并上线。
+- **发布到 GitHub 和 Railway**：一步完成“有本地修改就先推送，再把 GitHub 最新提交部署到 Railway”。在 Railway 线上运行的网站没有本地 Git / 源码修改，只会把 GitHub 最新提交部署到 Railway；想上线新代码，请先把修改提交并推送到 GitHub（在本地运行网站时可让小 AI 代做），再触发 Railway。
+- **安全**：GitHub Token 和 Railway 令牌同样只保存在服务器并加密存储；不会出现在网页、状态接口、Git 远程地址或仓库文件里。所有部署动作都要管理员在确认卡片上点「执行」。
+
 ## 五三待办（`/todo`）
 
 启动服务器后打开 **http://localhost:3000/todo**（部署到网上后是 `https://你的网址/todo`），也可以从「应用中心」的 **To Do / 五三待办** 卡片进入。
 
 - **先登录**：待办跟着账号走。没有登录时会显示“先登录一下”和去聊天室登录的按钮，不显示其它同学的任何待办。
-- **AI 自动整理**：在“AI 智能拆分”框里写完整日程，例如“明天上午交数学作业，下午还图书馆的书，周六整理实验报告”。后台会拆成多条待办并识别日期、优先级，用户勾选后批量添加。服务器配置 `AI_API_KEY`、`AI_API_URL` 和 `AI_MODEL` 后使用 DeepSeek 兼容接口；没有密钥时自动使用本地智能拆分，不会让功能失效。
+- **AI 自动整理**：在“AI 智能拆分”框里写完整日程，例如“明天上午交数学作业，下午还图书馆的书，周六整理实验报告”。后台会拆成多条待办并识别日期、优先级，用户勾选后批量添加。服务器配置 `AI_API_KEY`、`AI_API_URL` 和 `AI_MODEL`，或者管理员在 `/ai` 的连接设置里配置 AI 服务商后，会使用当前配置的 AI 拆分；没有配置或调用失败时自动使用本地智能拆分，不会让功能失效。
 - **记一条**：在左边的“记一件事”里写要做什么，日期、要紧程度和备注都可以不填。点“记下来”就保存，表单自动清空。日期只选日期，不选具体几点。
 - **看清单**：默认只看“没做完”。顶部按钮可以切换“没做完 / 全部 / 做完了”，括号里的数字是各自的数量；右上角的红色小印章显示还剩多少件没做。
 - **打勾**：点待办左边的方框就算做完，事项会自动从“没做完”移到“做完了”，标题上会划一道线；再点一次可以放回清单。
@@ -141,7 +213,7 @@
 规则说明：
 
 - **初始余额**：每位同学第一次创建账号时自动获得 **100 五三币**；升级、查看余额、聊天都不会扣币。
-- **每日发放**：按**北京时间每天 0:00** 分界。普通（非 VIP）同学不会获得每日奖励；VIP 每天第一次访问或服务器定时检查时自动到账（在线、离线都会补发，离线同学下次登录时到账）。服务器每 30 秒检查一次，每天每人只发一次。
+- **每日发放**：按**北京时间每天 0:00** 分界。普通（非 VIP）同学每天可领取 20 五三币；白钻 / 金钻 / 红钻分别每日 20 / 50 / 200 五三币。每天第一次访问或服务器定时检查时自动到账（在线、离线都会补发，离线同学下次登录时到账）。服务器每 30 秒检查一次，每天每人只发一次；当天升级会补足到新等级的每日额度。
 - **Jack 的红钻**：服务器启动时会自动把 `jack` 的钱包初始化为红钻（属于“以前已经获得”的情况）；即使 Jack 还没注册，注册后也会直接是红钻。Jack 注销账号后重新注册，红钻仍然保留；其他同学注销账号时钱包会一起清空，重新注册恢复成 100 币、无 VIP。
 - **数据位置**：`data/chatroom.db` 的 `vip_wallets` 表保存等级、五三币余额、当天是否已领取和等级开通时间；同学列表接口只返回公开的 VIP 等级，不返回任何人的余额。
 - **实时同步**：申请/升级后，所有在线同学会立刻看到新的头像框、名字样式和文字颜色；本人所有设备上的余额也会同步刷新。
@@ -159,7 +231,7 @@
 
 ## 数据存储（SQLite）
 
-- 从当前版本开始，**所有运行数据都只保存在 `data/chatroom.db`**，不再使用 JSON 数据文件。数据库里的表：
+- 从当前版本开始，**所有运行数据都只保存在 `data/chatroom.db`**，不再使用 JSON 数据文件；小 AI 的加密主密钥单独保存在 `data/ai-secret.key`（也可以用 `AI_SECRET_KEY` 环境变量指定）。数据库里的表：
   - `users`：学生账号（英文名 + 随机盐 + 密码哈希）
   - `avatars`：学生自定义头像（图片原始数据 BLOB + 图片类型 + 更新时间；每个账号最多一张）
   - `sessions`：登录会话（Cookie 对应的令牌）
@@ -169,9 +241,13 @@
   - `moderation`：禁言 / 封禁记录
   - `settings`：管理员密码等设置
   - `vip_wallets`：VIP 等级、五三币余额、每日奖励领取日期与金额、等级开通时间
+  - `ai_conversations`：小 AI 对话列表（按账号隔离）
+  - `ai_messages`：小 AI 对话消息与操作记录
+  - `ai_pending_actions`：等待管理员确认的操作（10 分钟过期，防重复执行）
+  - `settings` 里还会保存 `ai_provider_config` 和 `ai_deploy_config`；里面的 API Key / GitHub Token / Railway 令牌都是加密后的密文，不是明文
 - **旧数据自动迁移**：第一次用这个版本启动时，如果 `data/` 里还有旧版的 `users.json`、`sessions.json`、`messages.json`、`private-messages.json`、`moderation.json`、`admin-password.txt`，服务器会自动把它们导入 SQLite，然后把旧文件移到 `data/legacy-json-backup/` 备份。确认新版本一切正常后，备份文件夹可以自行删除。
-- **备份**：先停止服务器，然后把 `data/chatroom.db` 复制一份即可（正在运行时数据库可能还有 `chatroom.db-wal`、`chatroom.db-shm` 临时文件，复制时最好一起复制，或者停服后再复制）。
-- **恢复**：停止服务器，用备份的 `chatroom.db` 覆盖 `data/chatroom.db`，再启动。
+- **备份**：先停止服务器，然后把 `data/chatroom.db` 和 `data/ai-secret.key` 一起复制一份（正在运行时数据库可能还有 `chatroom.db-wal`、`chatroom.db-shm` 临时文件，复制时最好一起复制，或者停服后再复制）。没有 `ai-secret.key` 时，聊天记录、账号和待办仍然能恢复，但之前保存的 AI 密钥 / 部署令牌需要重新填写。
+- **恢复**：停止服务器，用备份的 `chatroom.db` 覆盖 `data/chatroom.db`，把 `ai-secret.key` 放回 `data/`（或设置同一个 `AI_SECRET_KEY` 环境变量），再启动。
 - `data/` 里有学生账号和聊天记录，**不要上传到 GitHub / Render / Railway 的仓库**（`.gitignore` 已经忽略它）。
 - 本项目使用 Node.js 自带的 `node:sqlite` 模块，所以需要 **Node.js 22.5 或更高版本**；`package.json` 和 `.nvmrc` 已经写好，Railway / Render 部署时请确认 Node 版本是 22 或更新（在 Railway 的 Variables 里设置 `NODE_VERSION=22`，Render 的 `render.yaml` 已经带上）。
 
@@ -464,9 +540,22 @@
 
 ## 让全班都能用（部署到网上）
 
-推荐用免费的 **Render**，步骤：
+### Railway（推荐）
 
-1. 注册 GitHub 账号（建议用老师或家长的账号），新建一个仓库，把本文件夹里的代码上传上去。**必须保留 `public/`、`doc/namelist.txt`、`doc/blocked-profanity.txt`、`server.js`、`package.json`、`render.yaml`**（`doc` 文件夹里只应该有这两个 txt 文件，不要把密码等文件放进去）；`data/` 不用上传，已写进 `.gitignore`；`tools/` 里是 Windows 脚本，线上用不到，但传上去也没关系。用 GitHub 网页上传时，可以直接把 `public`、`doc` 文件夹和这些文件一起拖进去，注意保持文件夹结构。
+1. 把代码推到 GitHub 仓库。除了 `public/`、`doc/namelist.txt`、`doc/blocked-profanity.txt`、`server.js`、`package.json`，现在还要保留 **`ai-service.js`** 和 **`public/ai.html`、`public/ai.css`、`public/ai.js`**；`data/`、密钥文件和本地数据库不要上传（`.gitignore` 已忽略 `data/`）。
+2. 打开 <https://railway.com/>，用 GitHub 账号登录 → **New Project** → **Deploy from GitHub repo** → 选择仓库和 `main` 分支。Railway 会自动读取 `package.json`，用 `npm start` 启动，不需要安装第三方依赖。
+3. 在服务的 **Variables** 里确认 `NODE_VERSION=22`（项目需要 Node.js 22.5 或更新版本）、`DATA_DIR=/data`、`ADMIN_PASSWORD=你的管理员密码`。需要时再添加 AI 环境变量（`AI_PROVIDER`、`AI_API_URL`、`AI_MODEL`、`AI_API_KEY` 或对应服务商的 Key）。
+4. 在服务的 **Volumes** 里挂载一个持久卷到 **`/data`**。聊天记录、账号、待办、AI 对话、加密后的 AI / GitHub / Railway 配置都在这里，重新部署也不会丢；不挂持久卷的话，每次重新部署会被清空。
+5. 等 Deployments 显示成功，打开 Railway 给的 `https://…up.railway.app` 域名。先到 `/admin` 用管理员密码登录，再打开 `/ai` → **连接设置**，选择免费 AI 服务商、填好 API Key 并保存 / 测试；普通同学登录后就可以直接使用小 AI 的用户功能。
+6. 以后推送到 GitHub 的 `main` 分支，Railway 会自动重新部署。也可以在本机装 Railway CLI 后运行 `railway up`；如果希望小 AI 帮你部署，在 `/ai` 的 **连接设置 → GitHub 与 Railway** 里填好 GitHub Token、Railway 令牌和三个 ID（部署在 Railway 上时三个 ID 通常会自动带出，只需补令牌）。
+
+> 在 Railway 线上运行时，容器里没有本地 Git 工作区，所以小 AI 的“推送到 GitHub”只能在**本地运行网站**时使用；线上触发部署时，它会把 GitHub 当前分支的最新提交部署到 Railway。想上线新代码，先在本地 Commit + Push 到 GitHub，再在 `/ai` 里确认部署（或让 Railway 自动部署）。
+
+### Render（备用）
+
+也可以用免费的 **Render**，步骤：
+
+1. 注册 GitHub 账号（建议用老师或家长的账号），新建一个仓库，把本文件夹里的代码上传上去。**必须保留 `public/`、`doc/namelist.txt`、`doc/blocked-profanity.txt`、`server.js`、`ai-service.js`、`package.json`、`render.yaml`**（`doc` 文件夹里只应该有这两个 txt 文件，不要把密码等文件放进去）；`data/` 不用上传，已写进 `.gitignore`；`tools/` 里是 Windows 脚本，线上用不到，但传上去也没关系。用 GitHub 网页上传时，可以直接把 `public`、`doc` 文件夹和这些文件一起拖进去，注意保持文件夹结构。
 2. 打开 <https://render.com/>，用 GitHub 账号登录 → **New +** → **Blueprint** → 选择刚才的仓库，Render 会读取 `render.yaml`，确认服务名 `g5-3-chatroom` 和 Free 套餐。
 3. Render 会提示你填写环境变量 `ADMIN_PASSWORD`，填一个你自己想好的管理员密码（不设置的话，每次重启会自动生成新密码并打印在 Render 日志里）。
 4. 点 **Apply / Deploy**，等 1～2 分钟部署完成，复制它给你的 `https://xxxx.onrender.com` 地址，发到班级群就能用了。
@@ -503,3 +592,4 @@
 - 改消息颜色 / 样式：在 `public/style.css` 里修改。
 - 改单条消息长度、历史条数、限流：在 `server.js` 顶部的几个常量里调整。
 - 改撤回时限、请出冷却时长：在 `server.js` 顶部调整 `RECALL_WINDOW_MS` 和 `KICK_COOLDOWN_MS`（`public/app.js` 里的 `RECALL_LIMIT_MS` 要同步改）。
+- 改小 AI：服务商预设、工具列表、确认与部署逻辑都在根目录 `ai-service.js`（搜索 `PROVIDER_PRESETS`、`TOOL_DEFS`）；页面在 `public/ai.html`、`public/ai.css`、`public/ai.js`。改完运行 `node tools/test-ai.mjs` 做一遍本地集成测试，不会读写真实的 `data/chatroom.db`。

@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
 
-const [html, css, js, i18n, svg, namelistRaw, blockedRaw, notifySound, companyLogoRaw, vipImageRaw] = await Promise.all([
+const [html, css, paperCss, js, i18n, svg, iconSvg, namelistRaw, blockedRaw, notifySound, companyLogoRaw, vipImageRaw] = await Promise.all([
   read('public/index.html'),
   read('public/style.css'),
+  read('public/paper.css'),
   read('public/app.js'),
   read('public/i18n.js'),
   read('public/favicon.svg'),
+  read('public/branding/53-logo-icon.svg'),
   read('doc/namelist.txt').catch(() => ''),
   read('doc/blocked-profanity.txt').catch(() => ''),
   readFile(path.join(root, 'public/sounds/notify.wav')).catch(() => Buffer.alloc(0)),
@@ -55,26 +57,37 @@ const prelude = [
 const safeJs = js.replace(/<\/script/gi, '<\\/script');
 const safeI18n = i18n.replace(/<\/script/gi, '<\\/script');
 const favicon = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+const brandIcon = `data:image/svg+xml;base64,${Buffer.from(iconSvg, 'utf8').toString('base64')}`;
 const companyLogo = `data:image/svg+xml;base64,${Buffer.from(companyLogoRaw, 'utf8').toString('base64')}`;
 const vipImage = `data:image/png;base64,${vipImageRaw.toString('base64')}`;
 
 let out = html;
 out = out.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${favicon}">`);
-out = out.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>\n${css}\n</style>`);
+out = out.replace(/<link rel="stylesheet" href="\/style\.css"[^>]*>/, () => `<style>\n${css}\n${paperCss}\n</style>`);
+out = out.replace(/\s*<link rel="stylesheet" href="\/paper\.css"[^>]*>/, '');
 out = out.replace(/<script src="\/i18n\.js"[^>]*><\/script>/, () => `<script>\n${safeI18n}\n</script>`);
 out = out.replace(/<script src="\/app\.js"[^>]*><\/script>/, () => `<script>\n${prelude}${safeJs}\n</script>`);
 out = out.replace(/src="\/branding\/53-logo-primary\.svg"/g, () => `src="${companyLogo}"`);
+out = out.replace(/src="\/branding\/53-logo-icon\.svg"/g, () => `src="${brandIcon}"`);
 out = out.replace(/\s*<a class="company-apps-link"[\s\S]*?<\/a>/, '');
+// 单文件预览版没有账号系统，也不提供 /todo 与 /admin 页面，避免留下打不开的导航链接
+out = out.replace(/\s*<a href="\/todo"[^>]*>[\s\S]*?<\/a>/, '');
+out = out.replace(/\s*<a href="\/admin"[^>]*>[\s\S]*?<\/a>/, '');
+// 小 AI 需要服务器保存密钥和会话，单文件预览版不提供 /ai 导航
+out = out.replace(/\s*<a href="\/ai"[^>]*>[\s\S]*?<\/a>/, '');
 out = out.replace(/src="\/vip\/vip-tiers\.png"/g, () => `src="${vipImage}"`);
 out = out.replace(/href="\/vip\/vip-tiers\.png"/g, () => `href="${vipImage}"`);
 
 if (
   out.includes('href="/style.css"') ||
+  out.includes('href="/paper.css"') ||
+  out.includes('src="/branding/53-logo-icon.svg"') ||
   out.includes('src="/i18n.js"') ||
   out.includes('src="/app.js"') ||
   out.includes('src="/branding/53-logo-primary.svg"') ||
   out.includes('src="/vip/vip-tiers.png"') ||
   out.includes('href="/vip/vip-tiers.png"') ||
+  out.includes('href="/ai"') ||
   out.includes('class="company-apps-link"')
 ) {
   throw new Error('单文件打包失败：仍有外部文件引用');

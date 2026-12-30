@@ -47,6 +47,7 @@ let state = null;
 let pollTimer = null;
 let toastTimer = null;
 let loading = false;
+let lastStateJson = '';
 const userOptionKeys = { reset: null, wallet: null, todo: null };
 let walletFormDirty = false;
 let walletFormSyncedName = '';
@@ -115,6 +116,7 @@ async function api(path, { method = 'GET', body } = {}) {
 
 function showLogin() {
   state = null;
+  lastStateJson = '';
   userOptionKeys.reset = null;
   userOptionKeys.wallet = null;
   userOptionKeys.todo = null;
@@ -158,6 +160,14 @@ async function loadState(showError = false) {
   loading = true;
   try {
     const data = await api('/api/admin/state');
+    // now 每次请求都会变，只比较真正的业务状态，避免无意义的整页重绘
+    const { now: _now, ...comparable } = data;
+    const nextJson = JSON.stringify(comparable);
+    if (nextJson === lastStateJson && !els.dashboard.hidden) {
+      els.updatedAt.textContent = `更新于 ${formatClock(new Date())}`;
+      return;
+    }
+    lastStateJson = nextJson;
     state = data;
     if (els.dashboard.hidden) showDashboard();
     render();
@@ -167,8 +177,8 @@ async function loadState(showError = false) {
       // 打不开接口时不要停在空白页：回到登录框并说明原因
       showLogin();
       els.loginError.textContent = error.status
-        ? `${error.message}。请确认是通过聊天室服务器的地址打开后台（本机是 http://localhost:3000/admin）。`
-        : '无法连接服务器。请先在 VS Code 里启动聊天室服务器，再访问 http://localhost:3000/admin（线上则是你的网址/admin）。';
+        ? `${error.message}。请确认是通过聊天室服务器的地址打开后台。`
+        : '无法连接服务器。请先启动聊天室服务器，再通过服务器地址打开 /admin。';
       els.loginError.hidden = false;
     } else if (showError) {
       toast(error.message || '刷新失败');
@@ -180,6 +190,7 @@ async function loadState(showError = false) {
 
 function render() {
   if (!state) return;
+  const saved = captureUiState();
   els.updatedAt.textContent = `更新于 ${formatClock(new Date())}`;
   els.statOnline.textContent = state.online.length;
   els.statMessages.textContent = state.messageCount ?? state.messages.length;
@@ -193,6 +204,39 @@ function render() {
   renderResetUsers();
   renderWalletUsers();
   renderTodoUsers();
+  restoreUiState(saved);
+}
+
+function captureUiState() {
+  const active = document.activeElement;
+  const focus = active && active.dataset && active.dataset.action
+    ? {
+        action: active.dataset.action,
+        id: active.dataset.id || '',
+        uid: active.dataset.uid || '',
+        name: active.dataset.name || '',
+      }
+    : null;
+  const scroll = new Map();
+  [els.adminMessages, els.vipApplicationsList, els.mutedList, els.bannedList, els.todoAdminList]
+    .forEach((node) => {
+      if (node) scroll.set(node, node.scrollTop);
+    });
+  return { focus, scroll };
+}
+
+function restoreUiState(saved) {
+  if (!saved) return;
+  for (const [node, top] of saved.scroll) node.scrollTop = top;
+  const focus = saved.focus;
+  if (!focus) return;
+  const target = [...document.querySelectorAll('button[data-action]')].find((button) => (
+    button.dataset.action === focus.action
+    && (button.dataset.id || '') === focus.id
+    && (button.dataset.uid || '') === focus.uid
+    && (button.dataset.name || '') === focus.name
+  ));
+  if (target) target.focus({ preventScroll: true });
 }
 
 function renderResetUsers() {
@@ -224,7 +268,11 @@ function findAdminUser(name) {
 function renderWalletUsers() {
   if (!els.walletUserName || !els.walletCoins || !els.walletTier) return;
   const users = state.users || [];
-  if (syncUserOptions(els.walletUserName, users, 'wallet')) walletFormDirty = false;
+  const previousSelection = els.walletUserName.value;
+  if (syncUserOptions(els.walletUserName, users, 'wallet')) {
+    // 用户列表因新注册而变化时，只要当前选中的同学还在，就保留尚未保存的草稿
+    if (!users.some((user) => user.name === previousSelection)) walletFormDirty = false;
+  }
   if (users.length && !els.walletUserName.value) els.walletUserName.value = users[0].name;
   if (!users.length) els.walletUserName.value = '';
   syncWalletForm();
@@ -287,7 +335,7 @@ function renderTodoUser() {
       el('strong', 'todo-admin-title', todo.title),
       el('span', 'todo-admin-detail', `${formatTodoDate(todo.dueDate)} · ${todo.priority === 'high' ? '要紧' : todo.priority === 'low' ? '不急' : '一般'} · ${todo.completed ? '已完成' : '未完成'}`),
     );
-    if (todo.notes) copy.appendChild(el('span', 'muted-text', todo.notes));
+    if (todo.notes) copy.appendChild(el('span', 'todo-admin-notes', todo.notes));
     li.appendChild(copy);
     els.todoAdminList.appendChild(li);
   }
@@ -315,11 +363,13 @@ function renderVipApplications() {
     approve.dataset.action = 'approveVip';
     approve.dataset.id = application.id;
     approve.dataset.name = application.name;
+    approve.setAttribute('aria-label', `批准 ${application.name} 的 ${application.tierName} 申请`);
     const reject = el('button', 'mini-btn danger', '拒绝');
     reject.type = 'button';
     reject.dataset.action = 'rejectVip';
     reject.dataset.id = application.id;
     reject.dataset.name = application.name;
+    reject.setAttribute('aria-label', `拒绝 ${application.name} 的 ${application.tierName} 申请`);
     actions.append(approve, reject);
     li.append(copy, actions);
     els.vipApplicationsList.appendChild(li);
@@ -360,18 +410,21 @@ function renderOnline() {
     muteBtn.dataset.action = user.muted ? 'unmute' : 'mute';
     muteBtn.dataset.uid = user.uid;
     muteBtn.dataset.name = user.name;
+    muteBtn.setAttribute('aria-label', `${user.muted ? '解除' : '禁言'} ${user.name}`);
 
     const kickBtn = el('button', 'mini-btn', '请出');
     kickBtn.type = 'button';
     kickBtn.dataset.action = 'kick';
     kickBtn.dataset.uid = user.uid;
     kickBtn.dataset.name = user.name;
+    kickBtn.setAttribute('aria-label', `请出 ${user.name}`);
 
     const banBtn = el('button', 'mini-btn danger', '封禁');
     banBtn.type = 'button';
     banBtn.dataset.action = 'ban';
     banBtn.dataset.uid = user.uid;
     banBtn.dataset.name = user.name;
+    banBtn.setAttribute('aria-label', `封禁 ${user.name}`);
 
     actions.append(muteBtn, kickBtn, banBtn);
     actionsTd.appendChild(actions);
@@ -395,6 +448,7 @@ function renderNameList(listEl, items, emptyText, action, buttonText, sinceLabel
     btn.dataset.action = action;
     btn.dataset.uid = item.uid;
     btn.dataset.name = item.name;
+    btn.setAttribute('aria-label', `${buttonText} ${item.name}`);
     li.append(info, btn);
     listEl.appendChild(li);
   }
@@ -435,6 +489,7 @@ function renderMessages() {
     del.dataset.action = 'deleteMessage';
     del.dataset.id = msg.id;
     del.dataset.name = msg.name;
+    del.setAttribute('aria-label', `删除 ${msg.name} 的消息`);
     li.append(head, text, del);
     els.adminMessages.appendChild(li);
   }
@@ -508,8 +563,9 @@ function bindEvents() {
   els.logoutBtn.addEventListener('click', async () => {
     try {
       await api('/api/admin/logout', { method: 'POST' });
-    } catch {
-      // ignore
+    } catch (error) {
+      toast('退出登录失败，请检查网络后再试');
+      return;
     }
     showLogin();
     toast('已退出登录');

@@ -10,6 +10,7 @@
   const emptyState = document.getElementById('emptyState');
   const clearButton = document.getElementById('clearBtn');
   const emptyReset = document.getElementById('emptyReset');
+  const appsTitle = document.getElementById('appsTitle');
   const appsSection = document.querySelector('.apps');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -111,6 +112,7 @@
       if (appsSection) {
         appsSection.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       }
+      if (appsTitle) appsTitle.focus({ preventScroll: true });
     });
   });
 

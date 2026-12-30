@@ -163,7 +163,7 @@ const VIP_LANDING_PERKS = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
   language: 'zh',
   theme: 'ocean',
-  customColor: '#3977b7',
+  customColor: '#2f5fff',
   fontSize: 'normal',
   sound: true,
   enterToSend: true,
@@ -171,7 +171,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 });
 
 const THEME_PRESETS = Object.freeze({
-  ocean: '#3977b7',
+  ocean: '#2f5fff',
   mint: '#0f8a78',
   sunset: '#c25a20',
   berry: '#b84066',
@@ -189,16 +189,16 @@ const EMOJIS = [
 ];
 
 const AVATAR_GRADIENTS = [
-  ['#3977b7', '#69a5d6'],
-  ['#5c88a7', '#86b5d2'],
-  ['#4f83a8', '#77a6bd'],
-  ['#2e6f9f', '#5f96b8'],
-  ['#557da3', '#7da1c2'],
-  ['#397f9d', '#66a2b7'],
-  ['#6687a7', '#91aabd'],
-  ['#4d7396', '#769ebc'],
-  ['#36709a', '#5e91b2'],
-  ['#607f9d', '#88a5bd'],
+  ['#2f5fff', '#7c9bff'],
+  ['#1f8a7a', '#8fe4d1'],
+  ['#b44a31', '#ee9a7e'],
+  ['#5946b3', '#a79bf2'],
+  ['#1c6b8f', '#8cc6dd'],
+  ['#8d3f64', '#e6a0bb'],
+  ['#2c6d5d', '#a6d9c0'],
+  ['#3e4a75', '#9aa8d0'],
+  ['#a66327', '#efbb79'],
+  ['#3a5ca8', '#9fb8e6'],
 ];
 
 let me = { name: '', cid: '', uid: '', avatar: '' };
@@ -236,6 +236,27 @@ let authMode = 'signup';
 let authRole = 'user';
 let settingsReturnFocus = null;
 let appliedLanguage = null;
+let authSyncChannel = null;
+
+// 同一浏览器多个标签页共享登录 Cookie：账号变化时通知其他标签页重新核对身份
+try {
+  authSyncChannel = new BroadcastChannel('g5-3-auth-sync');
+  authSyncChannel.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.type !== 'auth-changed') return;
+    if (String(data.name || '') !== String(me.name || '')) window.location.reload();
+  });
+} catch {
+  authSyncChannel = null;
+}
+
+function notifyAuthChanged(name) {
+  try {
+    if (authSyncChannel) authSyncChannel.postMessage({ type: 'auth-changed', name: name || '' });
+  } catch {
+    // ignore
+  }
+}
 
 // 直接双击打开 HTML 文件时（file://）启用本地预览模式
 const IS_LOCAL = location.protocol === 'file:';
@@ -537,7 +558,7 @@ function applySettings() {
   root.dataset.reduceMotion = String(settings.reduceMotion);
   root.lang = currentLanguage() === 'en' ? 'en' : 'zh-CN';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme.accent);
+  if (meta) meta.setAttribute('content', '#f3eee3');
   applyStaticTranslations();
   refreshLocalizedUI();
   if (previousLanguage !== null && previousLanguage !== appliedLanguage && connected) {
@@ -671,13 +692,16 @@ function normalizeVipProfile(raw) {
   return {
     tier,
     coins: Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0,
-    dailyCoins: tier
-      ? Number.isFinite(daily) && daily > 0
-        ? daily
-        : tierDailyCoins(tier)
-      : 0,
+    dailyCoins: Number.isFinite(daily) && daily >= 0
+      ? daily
+      : tier
+        ? tierDailyCoins(tier)
+        : 20,
     nextRewardAt: Number.isFinite(next) && next > 0 ? next : 0,
     tierSince: Number(source.tierSince) || 0,
+    pendingTiers: Array.isArray(source.pendingTiers)
+      ? [...new Set(source.pendingTiers.filter((item) => Boolean(VIP_TIERS[item])))]
+      : [],
   };
 }
 
@@ -780,6 +804,10 @@ function renderLandingVipSummary() {
         tier: tierDisplayName(myVip.tier),
         n: myVip.dailyCoins,
       });
+    } else if (myVip.dailyCoins > 0) {
+      els.landingVipStatus.textContent = t('当前未开通 VIP · 每日仍可领取 {n} 五三币', {
+        n: myVip.dailyCoins,
+      });
     } else {
       els.landingVipStatus.textContent = t('当前未开通 VIP · 剩余 {coins} 五三币', {
         coins: myVip.coins,
@@ -799,25 +827,29 @@ function renderLandingVipSummary() {
     if (dailyEl) dailyEl.textContent = t('每日 +{n} 五三币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
     if (perksEl) perksEl.textContent = t(VIP_LANDING_PERKS[optionTier]);
     const current = loggedIn && myVip.tier === optionTier;
+    const pending = loggedIn && Array.isArray(myVip.pendingTiers) && myVip.pendingTiers.includes(optionTier);
     button.classList.toggle('current', current);
-    button.disabled = loggedIn && (current || vipBusy);
+    button.classList.toggle('pending', pending);
+    button.disabled = loggedIn && (current || pending || vipBusy);
     button.setAttribute('aria-pressed', String(current));
     if (actionEl) {
       actionEl.textContent = !loggedIn
         ? t('登录后开通')
         : current
           ? t('当前等级')
-          : vipBusy
-            ? t('申请中…')
-            : myVip.tier
-              ? t('升级')
-              : t('申请开通');
+          : pending
+            ? t('审核中…')
+            : vipBusy
+              ? t('申请中…')
+              : myVip.tier
+                ? t('升级')
+                : t('申请开通');
     }
   });
 }
 
 function updateVipCountdown() {
-  if (!els.vipNext || !myVip || !myVip.tier) return;
+  if (!els.vipNext || !myVip || !(myVip.dailyCoins > 0)) return;
   let target = myVip.nextRewardAt;
   if (!target) {
     // 以北京时间 0 点为一天的分界
@@ -844,11 +876,11 @@ function renderVipModal() {
   }
   if (els.vipCoins) els.vipCoins.textContent = String(myVip.coins);
   if (els.vipDaily) {
-    els.vipDaily.textContent = tier
+    els.vipDaily.textContent = myVip.dailyCoins > 0
       ? t('每日可领取 {n} 五三币', { n: myVip.dailyCoins })
       : t('开通 VIP 后每天可领取 五三币');
   }
-  if (els.vipNext) els.vipNext.hidden = !tier;
+  if (els.vipNext) els.vipNext.hidden = !(myVip.dailyCoins > 0);
 
   if (els.vipTierOptions) {
     els.vipTierOptions.querySelectorAll('[data-vip-tier]').forEach((button) => {
@@ -861,17 +893,21 @@ function renderVipModal() {
       if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
       if (dailyEl) dailyEl.textContent = t('每日 +{n} 五三币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
       const current = tier === optionTier;
+      const pending = !current && Array.isArray(myVip.pendingTiers) && myVip.pendingTiers.includes(optionTier);
       button.classList.toggle('current', current);
-      button.disabled = current || vipBusy;
+      button.classList.toggle('pending', pending);
+      button.disabled = current || pending || vipBusy;
       button.setAttribute('aria-pressed', String(current));
       if (actionEl) {
         actionEl.textContent = current
           ? t('当前等级')
-          : vipBusy
-            ? t('申请中…')
-            : tier
-              ? t('升级')
-              : t('申请开通');
+          : pending
+            ? t('审核中…')
+            : vipBusy
+              ? t('申请中…')
+              : tier
+                ? t('升级')
+                : t('申请开通');
       }
     });
   }
@@ -936,10 +972,14 @@ async function applyVipTier(tier) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(localizeMessage(data.error || t('VIP 申请失败，请稍后再试')));
     if (data.vip) setMyVip(data.vip);
-    const appliedTier = data.vip && data.vip.tier ? data.vip.tier : tier;
-    toast(data.pending
-      ? t('VIP 申请已发送到后台，等待管理员批准：{tier}', { tier: tierDisplayName(appliedTier) })
-      : t('VIP 申请已发送到后台，等待管理员批准'));
+    const appliedTier = data.vip && data.vip.pendingTiers && data.vip.pendingTiers.includes(tier)
+      ? tier
+      : data.vip && data.vip.tier
+        ? data.vip.tier
+        : tier;
+    toast(data.duplicate
+      ? t('这项 VIP 申请正在后台等待审核：{tier}', { tier: tierDisplayName(appliedTier) })
+      : t('VIP 申请已发送到后台，等待管理员批准：{tier}', { tier: tierDisplayName(appliedTier) }));
   } catch (error) {
     toast(localizeMessage(error.message || t('VIP 申请失败，请稍后再试')));
   } finally {
@@ -955,7 +995,7 @@ function openVipModal() {
   if (me.name && !IS_LOCAL) refreshMyVip();
   clearInterval(vipCountdownTimer);
   vipCountdownTimer = setInterval(() => {
-    if (els.vipModal.hidden || !myVip || !myVip.tier) return;
+    if (els.vipModal.hidden || !myVip || !(myVip.dailyCoins > 0)) return;
     updateVipCountdown();
   }, 1000);
 }
@@ -1016,6 +1056,9 @@ function setConnected(value, phase = value ? 'online' : 'connecting') {
     els.connText.textContent = phase === 'reconnecting' ? t('重连中…') : t('连接中…');
     els.chatSub.textContent = t('正在努力连接服务器…');
   }
+  const connLabel = els.connText.textContent;
+  els.connPill.title = connLabel;
+  els.connPill.setAttribute('aria-label', connLabel);
   updateSendButton();
   updatePrivateChatPanelState();
 }
@@ -1225,6 +1268,7 @@ function openPrivateChat(name) {
   els.privateChatAvatar.textContent = avatarChar(name);
   applyAvatar(els.privateChatAvatar, name);
   els.privateChatInput.value = '';
+  els.privateChatInput.style.height = 'auto';
   els.privateChatPanel.hidden = false;
   updatePrivateChatPanelState();
   renderPrivateChatMessages();
@@ -1239,6 +1283,7 @@ function closePrivateChat() {
   els.privateChatPanel.hidden = true;
   privateChatPeer = '';
   els.privateChatInput.value = '';
+  els.privateChatInput.style.height = 'auto';
 }
 
 function renderPrivateChatMessages() {
@@ -1708,7 +1753,7 @@ function connect() {
     else vipTiers.delete(data.name);
     if (data.name === me.name && myVip && myVip.tier !== (data.tier || '')) {
       myVip.tier = data.tier || '';
-      myVip.dailyCoins = myVip.tier ? tierDailyCoins(myVip.tier) : 0;
+      myVip.dailyCoins = myVip.tier ? tierDailyCoins(myVip.tier) : 20;
       updateVipUI();
     }
     renderOnline(currentOnlineNames);
@@ -1721,6 +1766,22 @@ function connect() {
   source.addEventListener('vipSelf', (event) => {
     const data = JSON.parse(event.data);
     if (data && data.vip) setMyVip(data.vip);
+  });
+
+  source.addEventListener('vipApplicationStatus', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || data.name !== me.name || !VIP_TIERS[data.tier]) return;
+    if (data.status === 'approved') {
+      toast(t('VIP 申请已通过：{tier}', { tier: tierDisplayName(data.tier) }));
+    } else if (data.status === 'rejected') {
+      toast(t('VIP 申请未通过：{tier}，可以稍后再试。', { tier: tierDisplayName(data.tier) }));
+    }
+    refreshMyVip();
   });
 
   source.addEventListener('moderation', (event) => {
@@ -1762,6 +1823,22 @@ function connect() {
   source.addEventListener('kicked', (event) => {
     const data = JSON.parse(event.data);
     showBlocked('kicked', data.reason);
+  });
+
+  source.addEventListener('password_reset', (event) => {
+    let reason = '你的密码已被管理员重置，请重新登录。';
+    try {
+      const data = JSON.parse(event.data);
+      if (data && data.reason) reason = String(data.reason);
+    } catch {
+      // ignore malformed payload
+    }
+    leaveChat();
+    showLanding();
+    showAuth('login');
+    els.loginError.textContent = localizeMessage(reason);
+    els.loginError.hidden = false;
+    toast(localizeMessage(reason));
   });
 
   source.onopen = () => {
@@ -2008,7 +2085,7 @@ function getMentionContext() {
   if (at === -1) return null;
   if (at > 0 && !/\s/.test(before[at - 1])) return null;
   const query = before.slice(at + 1);
-  if (!/^[A-Za-z ]*$/.test(query)) return null;
+  if (!/^[A-Za-z\u3400-\u9fff ]*$/.test(query)) return null;
   return { at, pos, query };
 }
 
@@ -2641,6 +2718,7 @@ async function handleDeleteAccount(event) {
       return;
     }
     closeDeleteAccountModal();
+    notifyAuthChanged('');
     leaveChat();
     showLanding();
     toast(t('账号已注销'));
@@ -2713,9 +2791,11 @@ async function handleSignupSubmit(event) {
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
   if (data.admin) {
+    notifyAuthChanged(data.name || name || '');
     window.location.href = '/admin';
     return;
   }
+  notifyAuthChanged(data.name || name || '');
   showLandingWithAccount(data);
   toast(t('注册成功，欢迎你，{name}！', { name: data.name || name }));
 }
@@ -2739,9 +2819,11 @@ async function handleLoginSubmit(event) {
   if (!data) return;
   els.loginPassword.value = '';
   if (data.admin) {
+    notifyAuthChanged(data.name || name || '');
     window.location.href = '/admin';
     return;
   }
+  notifyAuthChanged(data.name || name || '');
   showLandingWithAccount(data);
   toast(t('欢迎回来，{name}！', { name: data.name || name }));
 }
@@ -2749,10 +2831,13 @@ async function handleLoginSubmit(event) {
 async function handleLogout() {
   if (!window.confirm(t('确定要 Logout 吗？'))) return;
   try {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (!response.ok) throw new Error('logout failed');
   } catch {
-    // ignore
+    toast(t('连不上服务器，暂时没有退出登录，请稍后再试。'));
+    return;
   }
+  notifyAuthChanged('');
   leaveChat();
   showLanding();
   toast(t('已退出登录'));
@@ -2903,7 +2988,7 @@ function bindEvents() {
         renderMentionPicker();
         return;
       }
-      if (event.key === 'Enter' || event.key === 'Tab') {
+      if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
         event.preventDefault();
         selectMention(mentionState.candidates[mentionState.activeIndex]);
         return;

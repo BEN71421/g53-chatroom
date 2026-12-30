@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/todo.css">
     <script src="/todo.js" defer></script>
   </head>
-  <body>
+  <body data-page="todo">
     <a class="skip-link" href="#main">跳到主要内容</a>
     <div class="paper-bg" aria-hidden="true"></div>
 
@@ -27,6 +27,7 @@
         <nav class="topnav" aria-label="网站导航">
           <a href="/apps">应用中心</a>
           <a href="/">聊天室</a>
+          <a href="/ai">小 AI</a>
         </nav>
 
         <div class="account-area">
@@ -70,6 +71,7 @@
               id="aiTaskText"
               rows="4"
               maxlength="4000"
+              aria-labelledby="aiComposeTitle"
               placeholder="例如：明天上午交数学作业，下午3点去图书馆还书，周六整理科学实验报告"
             ></textarea>
             <div class="ai-compose-actions">
@@ -170,7 +172,7 @@
               <button class="text-btn" id="emptyAction" type="button" hidden>看看做过的</button>
             </div>
 
-            <ul class="task-list" id="taskList" aria-live="polite"></ul>
+            <ul class="task-list" id="taskList"></ul>
           </div>
         </section>
       </div>

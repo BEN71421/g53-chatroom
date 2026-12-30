@@ -4,46 +4,65 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#3977b7">
+  <meta name="theme-color" content="#f3eee3">
   <title>管理后台 · G5-3 聊天室</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin.css">
 </head>
-<body>
+<body data-page="admin">
   <div class="bg-deco" aria-hidden="true"><span class="deco-1"></span><span class="deco-2"></span></div>
 
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-logo">G5-3</div>
-        <div>
-          <h1>聊天室管理后台</h1>
-          <p>G5-3 聊天室 · 老师 / 管理员专用</p>
-        </div>
-      </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/apps" aria-label="53 公司应用中心">
+        <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38">
+        <span class="brand-text">
+          <strong>53 公司</strong>
+          <span>聊天室管理后台</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="网站导航">
+        <a href="/apps">应用中心</a>
+        <a href="/">聊天室</a>
+        <a href="/todo">五三待办</a>
+        <a href="/ai">小 AI</a>
+      </nav>
       <div class="top-actions">
         <span class="updated" id="updatedAt">—</span>
         <button class="ghost-btn" id="openUserModeBtn" type="button" hidden>进入用户模式</button>
         <button class="ghost-btn" id="refreshBtn" type="button">刷新</button>
         <button class="ghost-btn danger" id="logoutBtn" type="button" hidden>退出登录</button>
       </div>
-    </header>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="admin-heading">
+      <div>
+        <p class="eyebrow">G5-3 · 管理员工作台</p>
+        <h1>聊天室管理后台</h1>
+        <p class="admin-sub">管理在线同学、消息、五三币、VIP 和全班待办。老师 / 管理员专用。</p>
+      </div>
+      <div class="admin-stamp" aria-hidden="true">
+        <span>管理</span><strong>53</strong>
+      </div>
+    </div>
 
     <!-- 登录 -->
     <section class="login-view" id="loginView" hidden>
       <div class="login-card">
         <div class="login-icon">🔐</div>
         <h2>管理员登录</h2>
-        <p class="login-desc">请输入管理员密码。第一次运行服务器时，密码会打印在启动它的终端里（也保存在 <code>data/admin-password.txt</code>）。</p>
+        <p class="login-desc">请输入管理员密码。密码会打印在启动服务器的终端里；未设置环境变量时保存在 <code>data/chatroom.db</code> 的 <code>settings</code> 表中，也可以用 <code>ADMIN_PASSWORD</code> 环境变量指定。</p>
         <div class="file-warning" id="fileWarning" hidden>
           请双击 <code>tools</code> 文件夹里的 <code>管理后台.cmd</code>：它会自动启动服务器、把管理员密码复制到剪贴板，并打开后台。<br>
-          也可以手动访问 <code>http://localhost:3000/admin</code>（部署后是 <code>https://你的网址/admin</code>）。<br>
-          <a class="file-warning-link" href="http://localhost:3000/admin">服务器已经启动的话，点这里打开后台 →</a>
+          也可以手动访问 <code>/admin</code>（本机默认是 <code>http://localhost:3000/admin</code>，或你启动服务器时使用的端口）。<br>
+          <a class="file-warning-link" href="/admin">服务器已经启动的话，点这里打开后台 →</a>
         </div>
         <form id="loginForm" novalidate>
           <input id="nameInput" type="text" autocomplete="username" placeholder="Benjamin 的英文名（可选）" aria-label="管理员英文名">
-          <input id="passwordInput" type="password" autocomplete="current-password" placeholder="管理员密码" aria-label="管理员密码">
-          <p class="form-error" id="loginError" hidden></p>
+          <input id="passwordInput" type="password" autocomplete="current-password" placeholder="管理员密码" aria-label="管理员密码" aria-describedby="loginError">
+          <p class="form-error" id="loginError" role="alert" hidden></p>
           <button class="primary-btn" type="submit" id="loginBtn">登录后台 →</button>
         </form>
         <a class="back-link" id="backLink" href="/">← 回到聊天室</a>

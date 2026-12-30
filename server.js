@@ -8,6 +8,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { createAiService } from './ai-service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -30,6 +31,7 @@ const AVATAR_MAX_BYTES = 512 * 1024; // 自定义头像图片最大 512 KB
 const AI_API_URL = String(process.env.AI_API_URL || 'https://api.deepseek.com/v1/chat/completions').trim();
 const AI_API_KEY = String(process.env.AI_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
 const AI_MODEL = String(process.env.AI_MODEL || 'deepseek-chat').trim();
+let aiRuntime = null;
 const RATE_WINDOW_MS = 10_000;    // 限流窗口：10 秒
 const RATE_MAX_MESSAGES = 8;      // 10 秒内最多发 8 条
 const RECALL_WINDOW_MS = 2 * 60 * 1000;   // 发出后 2 分钟内可以撤回
@@ -58,6 +60,7 @@ const STATIC_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/paper.css': ['paper.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -75,6 +78,10 @@ const STATIC_FILES = {
   '/todo.html': ['todo.html', 'text/html; charset=utf-8'],
   '/todo.css': ['todo.css', 'text/css; charset=utf-8'],
   '/todo.js': ['todo.js', 'text/javascript; charset=utf-8'],
+  '/ai': ['ai.html', 'text/html; charset=utf-8'],
+  '/ai.html': ['ai.html', 'text/html; charset=utf-8'],
+  '/ai.css': ['ai.css', 'text/css; charset=utf-8'],
+  '/ai.js': ['ai.js', 'text/javascript; charset=utf-8'],
   '/vip/vip-tiers.png': ['vip/vip-tiers.png', 'image/png'],
   '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
@@ -170,8 +177,38 @@ db.exec(`
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS ai_conversations (
+    id TEXT PRIMARY KEY,
+    owner_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ai_messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    events TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ai_pending_actions (
+    id TEXT PRIMARY KEY,
+    owner_key TEXT NOT NULL,
+    conversation_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    args TEXT NOT NULL DEFAULT '{}',
+    summary TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    result TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(time);
   CREATE INDEX IF NOT EXISTS idx_private_messages_time ON private_messages(time);
+  CREATE INDEX IF NOT EXISTS idx_ai_conversations_owner ON ai_conversations(owner_key, updated_at);
+  CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_ai_pending_owner ON ai_pending_actions(owner_key, status);
 `);
 try {
   const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
@@ -394,6 +431,18 @@ function persistSessions() {
   }
 }
 
+function revokeSessionsForUser(nameKey) {
+  let changed = false;
+  for (const [token, session] of Object.entries(sessions)) {
+    if (session && normalizeNameKey(session.name) === nameKey) {
+      delete sessions[token];
+      changed = true;
+    }
+  }
+  if (changed) persistSessions();
+  return changed;
+}
+
 function pruneSessions() {
   const now = Date.now();
   let changed = false;
@@ -602,9 +651,10 @@ function buildVipProfile(key, options = {}) {
     tier: info ? info.id : '',
     tierName: info ? info.name : '',
     coins: Math.max(0, Number(wallet.coins) || 0),
-    dailyCoins: info ? info.dailyCoins : 0,
+    dailyCoins: info ? info.dailyCoins : VIP_NO_TIER_DAILY_COINS,
     nextRewardAt: nextVipRewardAt(),
     tierSince: info ? wallet.tierSince || 0 : 0,
+    pendingTiers: pendingVipTiers(key),
   };
 }
 
@@ -707,6 +757,20 @@ function notifyVipChanged(key) {
   sendToUsers('vipSelf', { name: user.name, vip: buildVipProfile(key) }, [user.name]);
 }
 
+function pendingVipTiers(key) {
+  try {
+    return db.prepare(
+      `SELECT tier FROM vip_applications
+       WHERE name_key = ? AND status = 'pending'
+       ORDER BY created_at ASC`,
+    ).all(String(key || ''))
+      .map((row) => row.tier)
+      .filter((tier) => Boolean(VIP_TIERS[tier]));
+  } catch {
+    return [];
+  }
+}
+
 function claimAllVipRewards(now = Date.now()) {
   let changed = 0;
   for (const key of Object.keys(users)) {
@@ -801,45 +865,71 @@ function parsePrivateMention(rawText) {
 }
 
 // ---------- 待办自然语言拆分 ----------
-function localTodoDate(value) {
+const TODO_BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+function beijingToday(nowMs = Date.now()) {
+  const shifted = new Date(nowMs + TODO_BEIJING_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    weekday: shifted.getUTCDay(),
+  };
+}
+
+function todoDateFromParts(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return '';
+  if (year < 2000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return '';
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day
+  ) return '';
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function shiftTodoDate(parts, days) {
+  const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
+  return todoDateFromParts(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
+function normalizeTodoDueDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim());
+  if (!match) return '';
+  return todoDateFromParts(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+function localTodoDate(value, nowMs = Date.now()) {
   const text = String(value || '').trim();
-  const now = new Date();
   if (!text) return '';
+  const today = beijingToday(nowMs);
 
   const iso = text.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);
-  if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+  if (iso) return todoDateFromParts(Number(iso[1]), Number(iso[2]), Number(iso[3]));
 
   const md = text.match(/(\d{1,2})月(\d{1,2})日?/);
-  if (md) return `${now.getFullYear()}-${String(md[1]).padStart(2, '0')}-${String(md[2]).padStart(2, '0')}`;
+  if (md) return todoDateFromParts(today.year, Number(md[1]), Number(md[2]));
 
-  if (/今天|今日/.test(text)) return formatTodoDateOnly(now);
-  if (/明天/.test(text)) {
-    const date = new Date(now);
-    date.setDate(date.getDate() + 1);
-    return formatTodoDateOnly(date);
-  }
-  if (/后天/.test(text)) {
-    const date = new Date(now);
-    date.setDate(date.getDate() + 2);
-    return formatTodoDateOnly(date);
-  }
-  if (/今天/.test(text)) return formatTodoDateOnly(now);
+  if (/今天|今日/.test(text)) return shiftTodoDate(today, 0);
+  if (/明天/.test(text)) return shiftTodoDate(today, 1);
+  if (/后天/.test(text)) return shiftTodoDate(today, 2);
 
   const weekdays = { 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+  const nextWeekMatch = text.match(/下(?:周|星期)([一二三四五六日天])/);
+  if (nextWeekMatch) {
+    const target = weekdays[nextWeekMatch[1]];
+    const nextMondayOffset = 7 - ((today.weekday + 6) % 7);
+    const targetOffset = nextMondayOffset + ((target + 6) % 7);
+    return shiftTodoDate(today, targetOffset);
+  }
   const weekMatch = text.match(/周([一二三四五六日天])/);
   if (weekMatch) {
     const target = weekdays[weekMatch[1]];
-    const date = new Date(now);
-    let diff = target - date.getDay();
-    if (diff < 0) diff += 7;
-    date.setDate(date.getDate() + diff);
-    return formatTodoDateOnly(date);
+    const diff = (target - today.weekday + 7) % 7;
+    return shiftTodoDate(today, diff);
   }
   return '';
-}
-
-function formatTodoDateOnly(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function localParseTodoText(rawText) {
@@ -875,8 +965,7 @@ function normalizeTodoAiTask(raw) {
   if (!title) return null;
   let dueDate = '';
   const rawDue = String(raw.dueDate ?? raw.date ?? '').trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDue)) dueDate = rawDue;
-  else dueDate = localTodoDate(rawDue);
+  dueDate = normalizeTodoDueDate(rawDue) || localTodoDate(rawDue);
   const priority = ['high', 'normal', 'low'].includes(String(raw.priority).toLowerCase())
     ? String(raw.priority).toLowerCase()
     : 'normal';
@@ -889,13 +978,15 @@ function normalizeTodoAiTask(raw) {
 }
 
 async function aiParseTodoText(text) {
-  if (!AI_API_KEY) {
+  if (!aiRuntime?.providerConfigured()) {
     return { tasks: localParseTodoText(text), source: 'local' };
   }
-  const now = new Date();
+  const now = Date.now();
+  const beijingNow = new Date(now + TODO_BEIJING_OFFSET_MS).toISOString();
+  const beijingStamp = `${beijingNow.slice(0, 10)} ${beijingNow.slice(11, 16)}`;
   const prompt = [
     '你是一个严格的待办事项拆分助手。',
-    `当前北京时间是 ${now.toISOString()}，请把自然语言转换成 JSON 数组，不要输出任何解释或 Markdown。`,
+    `当前北京时间是 ${beijingStamp}（UTC+8），请把自然语言转换成 JSON 数组，不要输出任何解释或 Markdown。`,
     '每个对象包含 title、notes、dueDate、priority。',
     'dueDate 必须是 YYYY-MM-DD 或空字符串。相对日期要按当前时间推算。',
     'priority 必须是 high、normal、low 三者之一。',
@@ -903,28 +994,7 @@ async function aiParseTodoText(text) {
     '只返回 JSON 数组。',
   ].join('\n');
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
-    const response = await fetch(AI_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${AI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        temperature: 0.2,
-        messages: [
-          { role: 'system', content: prompt },
-          { role: 'user', content: text },
-        ],
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!response.ok) throw new Error(`AI 请求失败（${response.status}）`);
-    const data = await response.json();
-    let content = data?.choices?.[0]?.message?.content;
+    let content = await aiRuntime.completeForTodo(prompt, text);
     if (typeof content !== 'string') throw new Error('AI 返回格式异常');
     content = content.trim();
     const first = content.indexOf('[');
@@ -1529,7 +1599,7 @@ function buildAdminState() {
     online: onlineUsers(),
     muted: [...muted.entries()].map(([uid, info]) => ({ uid, ...info })),
     banned: [...banned.entries()].map(([uid, info]) => ({ uid, ...info })),
-    messages: history.slice(-200),
+    messages: [...history],
     messageCount: history.length,
     vipApplications: listPendingVipApplications().map((item) => ({
       id: item.id,
@@ -1622,6 +1692,7 @@ async function handleAdminAction(body, res) {
       hash: hashStudentPassword(password, salt),
     };
     await persistUsers();
+    revokeSessionsForUser(key);
     closeUidByName(key, 'password_reset');
     sendJson(res, 200, { ok: true, state: buildAdminState() });
     return;
@@ -1718,6 +1789,182 @@ async function handleAdminAction(body, res) {
   sendJson(res, 200, { ok: true, state: buildAdminState() });
 }
 
+// ---------- 小 AI 使用的站点操作（都要经过服务端权限校验） ----------
+async function aiSendAnnouncement(text) {
+  const cleaned = String(text ?? '').replace(/\r\n/g, '\n').trim();
+  if (!cleaned) throw new Error('公告内容不能为空');
+  if (cleaned.length > MAX_TEXT_LENGTH) throw new Error(`公告太长了，最多 ${MAX_TEXT_LENGTH} 个字`);
+  if (await findBlockedTerm(cleaned)) throw new Error('公告里有被屏蔽的不文明用语，请换一种说法');
+  const message = {
+    id: randomUUID(),
+    name: '小 AI',
+    cid: 'ai-assistant',
+    uid: 'ai-assistant',
+    text: cleaned,
+    time: Date.now(),
+    vip: '',
+  };
+  history.push(message);
+  if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+  await persistHistory();
+  broadcast('message', message);
+  return message;
+}
+
+async function aiModerateByName(rawName, action) {
+  const key = normalizeNameKey(rawName);
+  const live = [...clients.values()].filter((client) => normalizeNameKey(client.name) === key);
+  const matchingMuted = [...muted.entries()].filter(([, info]) => normalizeNameKey(info.name) === key);
+  const matchingBanned = [...banned.entries()].filter(([, info]) => normalizeNameKey(info.name) === key);
+  const displayName = users[key]?.name || live[0]?.name || matchingMuted[0]?.[1]?.name || matchingBanned[0]?.[1]?.name || String(rawName || '').trim();
+  const uidSet = new Set(live.map((client) => client.uid));
+  if (action === 'unmute') for (const [uid] of matchingMuted) uidSet.add(uid);
+  if (action === 'unban') for (const [uid] of matchingBanned) uidSet.add(uid);
+  const uids = [...uidSet];
+  if (!uids.length) {
+    throw new Error(`找不到 ${displayName || '这名同学'}：禁言、请出、封禁只能对在线同学或已经有处理记录的同学生效`);
+  }
+  const now = Date.now();
+  if (action === 'mute') {
+    if (uids.every((uid) => banned.has(uid))) throw new Error(`${displayName} 已被封禁，无需再禁言`);
+    for (const uid of uids) {
+      if (banned.has(uid)) continue;
+      muted.set(uid, { name: displayName, since: now });
+      notifyUid(uid, 'moderation', { muted: true });
+    }
+    await persistModeration();
+    return { ok: true, message: `已禁言 ${displayName}` };
+  }
+  if (action === 'unmute') {
+    const active = matchingMuted.length || uids.some((uid) => muted.has(uid));
+    if (!active) throw new Error(`${displayName} 当前没有被禁言`);
+    for (const uid of uids) {
+      if (muted.delete(uid)) notifyUid(uid, 'moderation', { muted: false });
+    }
+    await persistModeration();
+    return { ok: true, message: `已解除 ${displayName} 的禁言` };
+  }
+  if (action === 'kick') {
+    for (const uid of uids) {
+      kicks.set(uid, now + KICK_COOLDOWN_MS);
+      closeUid(uid, 'kicked', { reason: '你被管理员请出了聊天室，1 分钟后再刷新页面试试吧。' });
+    }
+    return { ok: true, message: `已把 ${displayName} 请出聊天室（1 分钟冷却）` };
+  }
+  if (action === 'ban') {
+    if (uids.every((uid) => banned.has(uid))) throw new Error(`${displayName} 已经被封禁`);
+    for (const uid of uids) {
+      banned.set(uid, { name: displayName, since: now });
+      muted.delete(uid);
+      kicks.delete(uid);
+      closeUid(uid, 'banned', { reason: '你已被管理员移出聊天室，无法继续发言。' });
+    }
+    await persistModeration();
+    return { ok: true, message: `已封禁 ${displayName}` };
+  }
+  if (action === 'unban') {
+    if (!matchingBanned.length) throw new Error(`${displayName} 当前没有被封禁`);
+    for (const uid of uids) banned.delete(uid);
+    await persistModeration();
+    return { ok: true, message: `已解除 ${displayName} 的封禁` };
+  }
+  throw new Error('不支持的管理动作');
+}
+
+async function aiDeleteMessage(id) {
+  const index = history.findIndex((message) => message.id === String(id || ''));
+  if (index === -1) throw new Error('消息不存在或已经被删除了');
+  history.splice(index, 1);
+  await persistHistory();
+  broadcast('delete', { id: String(id), notice: '管理员删除了一条消息' });
+  return { ok: true };
+}
+
+async function aiClearMessages() {
+  const count = history.length;
+  history = [];
+  await persistHistory();
+  broadcast('clear', { notice: '管理员清空了聊天记录' });
+  return count;
+}
+
+async function aiSetUserWallet(rawName, rawCoins, rawTier) {
+  const key = normalizeNameKey(rawName);
+  const user = users[key];
+  if (!user) throw new Error('找不到这个用户账号');
+  const coins = Number(rawCoins);
+  if (!Number.isInteger(coins) || coins < 0 || coins > 100000000) {
+    throw new Error('五三币数量需要是 0 到 100000000 的整数');
+  }
+  const requestedTier = String(rawTier ?? 'none').trim().toLowerCase();
+  if (requestedTier !== 'none' && !VIP_TIERS[requestedTier]) throw new Error('VIP 等级不正确');
+  const tier = requestedTier === 'none' ? '' : requestedTier;
+  const wallet = ensureVipWallet(key);
+  const previousTier = normalizeVipTier(wallet.tier);
+  const now = Date.now();
+  wallet.coins = coins;
+  if (tier) {
+    wallet.tier = tier;
+    if (previousTier !== tier || !wallet.tierSince) wallet.tierSince = now;
+  } else {
+    wallet.tier = '';
+    wallet.tierSince = null;
+  }
+  wallet.lastDailyDay = vipDayKey(now);
+  wallet.lastDailyAmount = tier ? VIP_TIERS[tier].dailyCoins : VIP_NO_TIER_DAILY_COINS;
+  persistVipWallet(key);
+  notifyVipChanged(key);
+  return {
+    ok: true,
+    message: `已将 ${user.name} 的五三币设为 ${coins}，VIP 等级设为「${tier ? VIP_TIERS[tier].name : '无 VIP'}」`,
+    data: { name: user.name, coins, tier: tier || 'none' },
+  };
+}
+
+async function aiReviewVipApplication(id, approved) {
+  const reviewed = reviewVipApplication(String(id || ''), Boolean(approved));
+  if (!reviewed) throw new Error('VIP 申请不存在或已经处理过了');
+  if (reviewed.insufficient) throw new Error('申请者的五三币不足，申请已自动拒绝，不会扣币');
+  const tierName = VIP_TIERS[reviewed.tier]?.name || reviewed.tier;
+  const cost = Number(reviewed.cost) || VIP_TIERS[reviewed.tier]?.unlockCost || 0;
+  return {
+    ok: true,
+    message: approved
+      ? `已通过 ${reviewed.name} 的${tierName}申请，并扣除 ${cost} 五三币`
+      : `已拒绝 ${reviewed.name} 的${tierName}申请`,
+  };
+}
+
+aiRuntime = createAiService({
+  db,
+  rootDir: __dirname,
+  dataDir: DATA_DIR,
+  roomName: ROOM_NAME,
+  env: process.env,
+  defaultAi: { apiUrl: AI_API_URL, apiKey: AI_API_KEY, model: AI_MODEL },
+  getSetting,
+  setSetting,
+  getSession: getSessionFromRequest,
+  isAdmin,
+  normalizeNameKey,
+  getUsers: () => users,
+  vipTiers: VIP_TIERS,
+  buildAdminState,
+  onlineUsers,
+  getHistory: () => history,
+  buildVipProfile: (key) => buildVipProfile(key, { claim: true }),
+  findBlockedTerm,
+  normalizeTodoDueDate,
+  readJsonBody,
+  maxTextLength: MAX_TEXT_LENGTH,
+  aiSendAnnouncement,
+  aiModerateByName,
+  aiDeleteMessage,
+  aiClearMessages,
+  aiSetUserWallet,
+  aiReviewVipApplication,
+});
+
 // ---------- 路由 ----------
 async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -1740,6 +1987,18 @@ async function handleRequest(req, res) {
   if (req.method === 'GET' && pathname === '/todo/') {
     res.writeHead(302, { Location: `/todo${url.search}` });
     res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/ai/') {
+    res.writeHead(302, { Location: `/ai${url.search}` });
+    res.end();
+    return;
+  }
+
+  // 小 AI：状态、连接设置、会话、聊天与操作确认
+  if (pathname.startsWith('/api/ai/')) {
+    await aiRuntime.handleRequest(req, res, url);
     return;
   }
 
@@ -1848,7 +2107,7 @@ async function handleRequest(req, res) {
       return;
     }
     const notes = String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1000);
-    const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate ?? '')) ? String(body.dueDate) : '';
+    const dueDate = normalizeTodoDueDate(body.dueDate);
     const priority = ['high', 'normal', 'low'].includes(String(body.priority)) ? String(body.priority) : 'normal';
     const id = randomUUID();
     const now = Date.now();
@@ -1910,7 +2169,7 @@ async function handleRequest(req, res) {
     const notes = body.notes === undefined ? String(row.notes) : String(body.notes).replace(/\r\n/g, '\n').trim().slice(0, 1000);
     const dueDate = body.dueDate === undefined
       ? String(row.due_date)
-      : (/^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate)) ? String(body.dueDate) : '');
+      : normalizeTodoDueDate(body.dueDate);
     const priority = body.priority === undefined
       ? (['high', 'normal', 'low'].includes(row.priority) ? row.priority : 'normal')
       : (['high', 'normal', 'low'].includes(String(body.priority)) ? String(body.priority) : 'normal');

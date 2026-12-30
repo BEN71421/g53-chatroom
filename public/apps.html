@@ -8,9 +8,10 @@
     <title>53 应用中心 · 五三公司</title>
     <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/apps.css">
+    <link rel="stylesheet" href="/paper.css">
     <script src="/apps.js" defer></script>
   </head>
-  <body>
+  <body data-page="apps">
     <a class="skip-link" href="#main">跳到主要内容</a>
 
     <div class="page-bg" aria-hidden="true">
@@ -67,6 +68,7 @@
             <span class="quick-label">热门</span>
             <button type="button" class="quick-tag" data-quick-search="Outlook">Outlook</button>
             <button type="button" class="quick-tag" data-quick-search="Teams">Teams</button>
+            <button type="button" class="quick-tag" data-quick-search="小 AI">小 AI</button>
             <button type="button" class="quick-tag" data-quick-search="聊天室">聊天室</button>
             <button type="button" class="quick-tag" data-quick-search="日历">日历</button>
           </div>
@@ -125,7 +127,7 @@
         <div class="section-head">
           <div>
             <p class="section-kicker">WORKSPACE</p>
-            <h2 id="appsTitle">全部应用</h2>
+            <h2 id="appsTitle" tabindex="-1">全部应用</h2>
           </div>
           <div class="filters" role="group" aria-label="应用分类">
             <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -136,7 +138,7 @@
         </div>
 
         <div class="apps-bar">
-          <p id="resultInfo" aria-live="polite">共 18 个应用</p>
+          <p id="resultInfo" aria-live="polite">共 19 个应用</p>
           <button class="clear-btn" id="clearBtn" type="button" hidden>清除筛选</button>
         </div>
 
@@ -175,6 +177,27 @@
             </span>
             <span class="app-name">五三待办</span>
             <span class="app-desc">待办与 AI 拆分</span>
+            <span class="app-go" aria-hidden="true">→</span>
+          </a>
+
+          <!-- 53 内部：小 AI -->
+          <a
+            class="app-tile app-tile--ai"
+            href="/ai"
+            title="小 AI（聊天 · 操控网站 · 部署上线）"
+            data-category="internal"
+            data-featured="true"
+            data-search="小 ai 小ai 助手 智能 聊天 免费 ai 操控 网站 部署 github railway gpt deepseek gemini openrouter assistant"
+          >
+            <span class="app-icon icon-ai" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M16 4.5c.8 5.1 2.9 7.2 8 8-5.1.8-7.2 2.9-8 8-.8-5.1-2.9-7.2-8-8 5.1-.8 7.2-2.9 8-8Z" fill="currentColor"></path>
+                <path d="M24.2 19.4c.4 2.6 1.5 3.7 4.1 4.1-2.6.4-3.7 1.5-4.1 4.1-.4-2.6-1.5-3.7-4.1-4.1 2.6-.4 3.7-1.5 4.1-4.1Z" fill="currentColor" opacity=".8"></path>
+                <circle cx="8" cy="23.5" r="2" fill="currentColor" opacity=".7"></circle>
+              </svg>
+            </span>
+            <span class="app-name">小 AI</span>
+            <span class="app-desc">聊天 · 操控网站 · 部署</span>
             <span class="app-go" aria-hidden="true">→</span>
           </a>
 
@@ -540,6 +563,7 @@
         </div>
         <nav class="footer-links" aria-label="页脚导航">
           <a href="/">五三聊天室</a>
+          <a href="/ai">小 AI</a>
           <a href="/admin">管理后台</a>
           <a href="https://www.microsoft365.com/" target="_blank" rel="noopener noreferrer">Microsoft 365 ↗</a>
         </nav>

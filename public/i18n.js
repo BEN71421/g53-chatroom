@@ -331,6 +331,7 @@ window.G53_EN = Object.freeze({
   '申请开通': 'Apply',
   '升级': 'Upgrade',
   '申请中…': 'Applying…',
+  '审核中…': 'Under review…',
   '当前等级': 'Current tier',
   '提交解锁费用后发送到后台，管理员批准才会生效。':
     'Submit the unlock cost to send the application to the admin. It takes effect only after approval.',
@@ -338,4 +339,39 @@ window.G53_EN = Object.freeze({
   '请先登录后再申请 VIP': 'Please log in before applying for VIP',
   '请选择白钻、金钻或红钻': 'Please choose White, Gold or Red Diamond.',
   'VIP 申请没有成功，请稍后再试': "The VIP application didn't go through. Please try again later.",
+  '剩余 五三币': '53 Coins balance',
+  '白钻 / 金钻 / 红钻 · 每日领取 五三币': 'White / Gold / Red Diamond · collect 53 Coins daily',
+  '查看权益图': 'View benefits',
+  'VIP 会员分类': 'VIP membership tiers',
+  '每日 +20': '+20 daily',
+  '每日 +50': '+50 daily',
+  '每日 +200': '+200 daily',
+  '返回起始页查看剩余 五三币和 VIP 分类': 'Back to start to view your 53 Coins and VIP tiers',
+  '起始页 · 五三币与 VIP': 'Start · Coins & VIP',
+  '当前 {tier} · 每日可领取 {n} 五三币': 'Current: {tier} · {n} 53 Coins daily',
+  '当前未开通 VIP · 剩余 {coins} 五三币': 'No VIP yet · {coins} 53 Coins',
+  '当前未开通 VIP · 每日仍可领取 {n} 五三币': 'No VIP yet · still earns {n} 53 Coins daily',
+  '登录后开通': 'Log in to apply',
+  '还没有和 {peer} 的私聊记录。\n发一条消息打个招呼吧！':
+    'No private messages with {peer} yet.\nSend a message to say hi!',
+  '专属头像框 · 专属名称': 'Exclusive avatar frame · name style',
+  '白钻全部权益 · 专属文字颜色': 'All White perks · exclusive text color',
+  '金钻全部权益 · 更豪华装扮': 'All Gold perks · deluxe styling',
+  '普通同学每日可领取 20 五三币；VIP 每日 20 / 50 / 200 五三币。申请需拥有足够五三币，管理员批准后扣费并生效；每日 0:00（北京时间）发放。':
+    'Everyone collects 20 53 Coins daily; VIP tiers collect 20 / 50 / 200 daily. You need enough Coins to apply, and the fee is charged only after admin approval. Rewards are issued at 00:00 Beijing time.',
+  '登录后查看余额；每日登录可领取 五三币': 'Log in to view your balance and collect 53 Coins daily',
+  '注册送 100 五三币': 'Get 100 53 Coins on signup',
+  '每位同学注册即得 100 五三币，每天登录还可领取 20 五三币；VIP 申请在管理员批准后扣除解锁费用并生效。':
+    'Everyone gets 100 53 Coins on signup and can collect 20 more each day. VIP applications are charged and activated only after admin approval.',
+  '申请时需拥有足够五三币；管理员批准后扣除解锁费用并生效。':
+    'You need enough 53 Coins to apply. The unlock cost is charged and VIP activates only after admin approval.',
+  '你的密码已被管理员重置，请重新登录。': 'Your password was reset by an admin. Please log in again.',
+  '连不上服务器，暂时没有退出登录，请稍后再试。':
+    "Can't reach the server, so you're still logged in. Please try again.",
+  '初始 100 五三币': 'Starts with 100 53 Coins',
+  '每位同学初始获得 100 五三币；VIP 申请需扣除解锁费用并等待批准。':
+    'Everyone starts with 100 53 Coins. VIP applications are charged after approval.',
+  '这项 VIP 申请正在后台等待审核：{tier}': 'This VIP application is already awaiting review: {tier}',
+  'VIP 申请已通过：{tier}': 'VIP application approved: {tier}',
+  'VIP 申请未通过：{tier}，可以稍后再试。': 'VIP application rejected: {tier}. You can try again later.',
 });
