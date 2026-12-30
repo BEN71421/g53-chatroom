@@ -787,6 +787,7 @@
     els.aiAddBtn.disabled = true;
     els.aiAddBtn.textContent = '正在添加…';
     let added = 0;
+    let failed = 0;
     for (const task of selected) {
       const result = await api('/api/todo/tasks', {
         method: 'POST',
@@ -802,10 +803,13 @@
         return;
       }
       if (result.ok && result.data.task) {
-        state.tasks.push(normalizeTask(result.data.task));
         added += 1;
+      } else {
+        failed += 1;
       }
     }
+    if (state.filter === 'done') state.filter = 'open';
+    await loadTasks();
     state.aiAdding = false;
     els.aiAddBtn.disabled = false;
     els.aiAddBtn.textContent = '添加选中的待办';
@@ -813,10 +817,14 @@
     els.aiTaskText.value = '';
     renderAiPreview();
     els.aiSourceBadge.textContent = '智能模式';
-    sortTasks();
-    if (state.filter === 'done') state.filter = 'open';
-    render();
-    showToast(added ? `已添加 ${added} 条待办。` : '没有添加成功，再试一次。');
+    if (added > 0 && failed === 0) {
+      showToast(`已添加 ${added} 条待办。`);
+    } else if (added > 0) {
+      showToast(`已添加 ${added} 条，${failed} 条没有添加成功。`);
+    } else {
+      showToast('没有添加成功，再试一次。');
+      setFormError(els.aiError, '没有添加成功，请检查登录状态或网络后再试。');
+    }
   }
 
   function bindEvents() {
