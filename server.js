@@ -68,6 +68,10 @@ const STATIC_FILES = {
   '/apps.html': ['apps.html', 'text/html; charset=utf-8'],
   '/apps.css': ['apps.css', 'text/css; charset=utf-8'],
   '/apps.js': ['apps.js', 'text/javascript; charset=utf-8'],
+  '/todo': ['todo.html', 'text/html; charset=utf-8'],
+  '/todo.html': ['todo.html', 'text/html; charset=utf-8'],
+  '/todo.css': ['todo.css', 'text/css; charset=utf-8'],
+  '/todo.js': ['todo.js', 'text/javascript; charset=utf-8'],
   '/vip/vip-tiers.png': ['vip/vip-tiers.png', 'image/png'],
   '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
@@ -150,6 +154,18 @@ db.exec(`
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
     reviewer TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS todo_items (
+    id TEXT PRIMARY KEY,
+    name_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    due_date TEXT,
+    priority TEXT NOT NULL DEFAULT 'normal',
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_messages_time ON messages(time);
   CREATE INDEX IF NOT EXISTS idx_private_messages_time ON private_messages(time);
@@ -1243,6 +1259,21 @@ function cleanCid(value) {
   return /^[A-Za-z0-9_-]{1,64}$/.test(cid) ? cid : '';
 }
 
+// 待办事项的日期使用纯日期字符串（YYYY-MM-DD），同时确认是真实存在的日期
+function isValidDateOnly(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 // ---------- 自定义头像 ----------
 function avatarUrlFor(user) {
   if (!user || !user.avatar) return '';
@@ -1567,6 +1598,189 @@ async function handleRequest(req, res) {
       avatar: avatarUrlFor(user),
       vip: buildVipProfile(key, { claim: true }),
     });
+    return;
+  }
+
+  // 2.9) 待办事项：每个账号拥有独立任务列表
+  if (pathname.startsWith('/api/todo/tasks')) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再使用待办事项' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    if (!users[key]) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+
+    const todoMatch = pathname.match(/^\/api\/todo\/tasks\/([A-Za-z0-9_-]+)$/);
+    const taskId = todoMatch ? todoMatch[1] : '';
+
+    if (req.method === 'GET' && pathname === '/api/todo/tasks') {
+      try {
+        const rows = db.prepare(
+          `SELECT id, title, notes, due_date, priority, completed, completed_at, created_at, updated_at
+           FROM todo_items
+           WHERE name_key = ?
+           ORDER BY completed ASC,
+                    CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END,
+                    due_date ASC,
+                    CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
+                    created_at DESC`,
+        ).all(key);
+        sendJson(res, 200, {
+          ok: true,
+          tasks: rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            notes: row.notes,
+            dueDate: row.due_date || '',
+            priority: row.priority,
+            completed: Boolean(row.completed),
+            completedAt: row.completed_at || null,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at,
+          })),
+        });
+      } catch (error) {
+        console.error('读取待办事项失败：', error.message);
+        sendJson(res, 500, { error: '待办事项没有加载成功，请稍后再试' });
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/todo/tasks') {
+      let body;
+      try {
+        body = await readJsonBody(req, 20_000);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.message });
+        return;
+      }
+      const title = String(body.title || '').replace(/\s+/g, ' ').trim();
+      const notes = String(body.notes || '').trim();
+      const dueDate = String(body.dueDate || '').trim();
+      const priority = ['low', 'normal', 'high'].includes(body.priority) ? body.priority : 'normal';
+      if (!title) {
+        sendJson(res, 400, { error: '请输入待办事项名称' });
+        return;
+      }
+      if ([...title].length > 120) {
+        sendJson(res, 400, { error: '待办事项名称最多 120 个字' });
+        return;
+      }
+      if ([...notes].length > 1000) {
+        sendJson(res, 400, { error: '备注最多 1000 个字' });
+        return;
+      }
+      if (dueDate && !isValidDateOnly(dueDate)) {
+        sendJson(res, 400, { error: '截止日期格式不正确' });
+        return;
+      }
+      const now = Date.now();
+      const id = randomUUID();
+      try {
+        db.prepare(
+          `INSERT INTO todo_items
+           (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,0,NULL,?,?)`,
+        ).run(id, key, title, notes, dueDate || null, priority, now, now);
+        sendJson(res, 201, {
+          ok: true,
+          task: {
+            id, title, notes, dueDate, priority, completed: false,
+            completedAt: null, createdAt: now, updatedAt: now,
+          },
+        });
+      } catch (error) {
+        console.error('创建待办事项失败：', error.message);
+        sendJson(res, 500, { error: '待办事项没有创建成功，请稍后再试' });
+      }
+      return;
+    }
+
+    if (taskId && (req.method === 'PUT' || req.method === 'PATCH')) {
+      let body;
+      try {
+        body = await readJsonBody(req, 20_000);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.message });
+        return;
+      }
+      const current = db.prepare(
+        'SELECT id,title,notes,due_date,priority,completed FROM todo_items WHERE id=? AND name_key=?',
+      ).get(taskId, key);
+      if (!current) {
+        sendJson(res, 404, { error: '找不到这条待办事项' });
+        return;
+      }
+      const title = body.title === undefined
+        ? current.title
+        : String(body.title).replace(/\s+/g, ' ').trim();
+      const notes = body.notes === undefined ? current.notes : String(body.notes).trim();
+      const dueDate = body.dueDate === undefined ? (current.due_date || '') : String(body.dueDate).trim();
+      const priority = body.priority === undefined
+        ? current.priority
+        : (['low', 'normal', 'high'].includes(body.priority) ? body.priority : current.priority);
+      const completed = body.completed === undefined
+        ? Boolean(current.completed)
+        : Boolean(body.completed);
+      if (!title) {
+        sendJson(res, 400, { error: '待办事项名称不能为空' });
+        return;
+      }
+      if ([...title].length > 120 || [...notes].length > 1000) {
+        sendJson(res, 400, { error: '名称最多 120 个字，备注最多 1000 个字' });
+        return;
+      }
+      if (dueDate && !isValidDateOnly(dueDate)) {
+        sendJson(res, 400, { error: '截止日期格式不正确' });
+        return;
+      }
+      const now = Date.now();
+      try {
+        db.prepare(
+          `UPDATE todo_items
+           SET title=?, notes=?, due_date=?, priority=?, completed=?, completed_at=?,
+               updated_at=?
+           WHERE id=? AND name_key=?`,
+        ).run(
+          title, notes, dueDate || null, priority, completed ? 1 : 0,
+          completed ? now : null, now, taskId, key,
+        );
+        sendJson(res, 200, {
+          ok: true,
+          task: {
+            id: taskId, title, notes, dueDate, priority, completed,
+            completedAt: completed ? now : null, updatedAt: now,
+          },
+        });
+      } catch (error) {
+        console.error('更新待办事项失败：', error.message);
+        sendJson(res, 500, { error: '待办事项没有更新成功，请稍后再试' });
+      }
+      return;
+    }
+
+    if (taskId && req.method === 'DELETE') {
+      try {
+        const result = db.prepare(
+          'DELETE FROM todo_items WHERE id=? AND name_key=?',
+        ).run(taskId, key);
+        if (!result.changes) {
+          sendJson(res, 404, { error: '找不到这条待办事项' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, id: taskId });
+      } catch (error) {
+        console.error('删除待办事项失败：', error.message);
+        sendJson(res, 500, { error: '待办事项没有删除成功，请稍后再试' });
+      }
+      return;
+    }
+
+    sendJson(res, 404, { error: '待办事项接口不存在' });
     return;
   }
 

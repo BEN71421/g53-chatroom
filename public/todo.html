@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3eee3">
+    <meta name="description" content="五三待办：记下要做的事，做完就划掉。">
+    <title>五三待办 · 53 公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/todo.css">
+    <script src="/todo.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="paper-bg" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/todo" aria-label="五三待办首页">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>五三待办</span>
+          </span>
+        </a>
+
+        <nav class="topnav" aria-label="网站导航">
+          <a href="/apps">应用中心</a>
+          <a href="/">聊天室</a>
+        </nav>
+
+        <div class="account-area">
+          <span class="user-chip" id="userChip" hidden>
+            <span class="account-avatar" id="userAvatar" aria-hidden="true">?</span>
+            <span class="user-name" id="userName"></span>
+          </span>
+          <a class="login-link" id="loginLink" href="/" hidden>去登录</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section class="page-head" aria-labelledby="pageTitle">
+        <div>
+          <p class="today" id="todayLine">今天</p>
+          <h1 id="pageTitle">我的待办</h1>
+          <p class="lede">想到什么先记下，做完就划掉。</p>
+        </div>
+        <div class="count-stamp" id="countStamp" hidden aria-live="polite">
+          <span>还剩</span><strong id="openCount">0</strong><span>件</span>
+        </div>
+      </section>
+
+      <div class="board">
+        <!-- 新增待办 -->
+        <section class="compose" id="composeCard" aria-labelledby="composeTitle" hidden>
+          <span class="tape" aria-hidden="true"></span>
+          <p class="section-kicker">随手记</p>
+          <h2 id="composeTitle">记一件事</h2>
+
+          <form id="addForm" novalidate>
+            <label class="field-label" for="taskTitle">要做什么</label>
+            <input
+              id="taskTitle"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="比如：周五带海报、还图书馆的书"
+            >
+
+            <div class="field-row">
+              <div class="field">
+                <label class="field-label" for="taskDue">哪天做</label>
+                <input id="taskDue" type="date">
+              </div>
+              <div class="field">
+                <label class="field-label" for="taskPriority">要紧吗</label>
+                <select id="taskPriority">
+                  <option value="normal" selected>一般</option>
+                  <option value="high">要紧</option>
+                  <option value="low">不急</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="field-label" for="taskNotes">备注（可不填）</label>
+            <textarea
+              id="taskNotes"
+              rows="2"
+              maxlength="1000"
+              placeholder="要带什么、交给谁，写在这里"
+            ></textarea>
+
+            <p class="form-error" id="addError" role="alert" hidden></p>
+            <button class="primary-btn" id="addBtn" type="submit">记下来</button>
+          </form>
+
+          <p class="privacy-note">只保存在你的账号里，别的同学看不到。</p>
+        </section>
+
+        <!-- 待办清单 -->
+        <section class="list-area" aria-labelledby="listTitle">
+          <div class="list-head">
+            <div>
+              <p class="section-kicker">清单</p>
+              <h2 id="listTitle">要做的和做完的</h2>
+            </div>
+            <div class="filters" id="filters" role="group" aria-label="筛选待办" hidden>
+              <button class="filter-btn" type="button" data-filter="open" aria-pressed="true">
+                没做完 <span data-count="open">0</span>
+              </button>
+              <button class="filter-btn" type="button" data-filter="all" aria-pressed="false">
+                全部 <span data-count="all">0</span>
+              </button>
+              <button class="filter-btn" type="button" data-filter="done" aria-pressed="false">
+                做完了 <span data-count="done">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="list-paper" id="listPaper">
+            <p class="loading" id="loadingState">正在打开清单…</p>
+
+            <div class="state" id="signedOutState" hidden>
+              <p class="state-title">先登录一下</p>
+              <p>待办是跟着账号保存的。登录以后，你记下的东西才会留在这里。</p>
+              <a class="primary-btn state-btn" href="/">去聊天室登录</a>
+            </div>
+
+            <div class="state" id="errorState" hidden>
+              <p class="state-title">清单没打开</p>
+              <p id="errorText">可能是网络不太稳。</p>
+              <button class="secondary-btn state-btn" id="retryBtn" type="button">再试一次</button>
+            </div>
+
+            <div class="state" id="emptyState" hidden>
+              <p class="state-title" id="emptyTitle">清单还是空的</p>
+              <p id="emptyText">在上面记一条，做完就划掉。</p>
+              <button class="text-btn" id="emptyAction" type="button" hidden>看看做过的</button>
+            </div>
+
+            <ul class="task-list" id="taskList" aria-live="polite"></ul>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 修改待办 -->
+    <dialog class="edit-dialog" id="editDialog" aria-labelledby="editHeading">
+      <form class="dialog-card" id="editForm" novalidate>
+        <div class="dialog-head">
+          <div>
+            <p class="section-kicker">改一下</p>
+            <h2 id="editHeading">这条待办</h2>
+          </div>
+          <button class="icon-close" id="editCloseBtn" type="button" aria-label="关闭">×</button>
+        </div>
+
+        <label class="field-label" for="editTaskTitle">要做什么</label>
+        <input id="editTaskTitle" type="text" maxlength="120" autocomplete="off">
+
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label" for="editTaskDue">哪天做</label>
+            <input id="editTaskDue" type="date">
+          </div>
+          <div class="field">
+            <label class="field-label" for="editTaskPriority">要紧吗</label>
+            <select id="editTaskPriority">
+              <option value="normal">一般</option>
+              <option value="high">要紧</option>
+              <option value="low">不急</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label" for="editTaskNotes">备注（可不填）</label>
+        <textarea id="editTaskNotes" rows="3" maxlength="1000"></textarea>
+
+        <p class="form-error" id="editError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="secondary-btn" id="editCancelBtn" type="button">先不改</button>
+          <button class="primary-btn" id="editSaveBtn" type="submit">保存修改</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
