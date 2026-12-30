@@ -2622,7 +2622,8 @@ async function handleRequest(req, res) {
       return;
     }
     const message = history[index];
-    if (message.cid !== cid) {
+    // 账号登录后，同一个账号换页面或换设备也能撤回自己 2 分钟内发的消息
+    if (normalizeNameKey(message.name) !== normalizeNameKey(session.name)) {
       sendJson(res, 403, { error: '只能撤回自己的消息哦' });
       return;
     }
@@ -2635,6 +2636,7 @@ async function handleRequest(req, res) {
     broadcast('delete', {
       id,
       cid: message.cid,
+      name: message.name,
       notice: `${message.name} 撤回了一条消息`,
     });
     sendJson(res, 200, { ok: true });

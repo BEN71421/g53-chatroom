@@ -1365,11 +1365,21 @@ function playNotifySound() {
   }
 }
 
+// 服务器版的 cid 每次打开页面都会变，自己的消息要按登录账号判断；
+// 单文件预览版没有账号系统，继续用当前标签页的 cid。
+function isOwnMessage(msg) {
+  if (!msg) return false;
+  if (!IS_LOCAL && me.name && msg.name) {
+    return normalizeNameKey(msg.name) === normalizeNameKey(me.name);
+  }
+  return Boolean(msg.cid && msg.cid === me.cid);
+}
+
 function appendMessage(msg, animate) {
   if (!msg || seenIds.has(msg.id)) return;
   seenIds.add(msg.id);
   const near = isNearBottom();
-  const mine = msg.cid === me.cid;
+  const mine = isOwnMessage(msg);
 
   const row = document.createElement('div');
   row.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' new' : '');
@@ -1723,7 +1733,10 @@ function connect() {
     const data = JSON.parse(event.data);
     removeMessage(data.id);
     let notice = localizeMessage(data.notice || t('一条消息已被撤回'));
-    if (data.cid && data.cid === me.cid) notice = t('你撤回了一条消息');
+    const mine =
+      (data.cid && data.cid === me.cid) ||
+      (me.name && data.name && normalizeNameKey(data.name) === normalizeNameKey(me.name));
+    if (mine) notice = t('你撤回了一条消息');
     addNotice(notice);
   });
 
