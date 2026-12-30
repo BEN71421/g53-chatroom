@@ -38,15 +38,17 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 学生登录有效期 30 天
 const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 64;
 
-// ---------- VIP 会员与 53 币 ----------
+// ---------- VIP 会员与 五三币 ----------
 const VIP_TIERS = Object.freeze({
   white: { id: 'white', name: '白钻', rank: 1, dailyCoins: 20, unlockCost: 500 },
   gold: { id: 'gold', name: '金钻', rank: 2, dailyCoins: 50, unlockCost: 2000 },
   red: { id: 'red', name: '红钻', rank: 3, dailyCoins: 200, unlockCost: 10000 },
 });
-const VIP_INITIAL_COINS = 100;            // 每位同学初始 100 53 币
+const VIP_INITIAL_COINS = 100;            // 每位同学初始 100 五三币
+const VIP_NO_TIER_DAILY_COINS = 20;       // 没有 VIP 的同学每天仍可获得 20 五三币
 const VIP_DAY_OFFSET_MS = 8 * 60 * 60 * 1000; // 每天按北京时间 0 点刷新
 const VIP_LEGACY_RED_NAMES = new Set(['jack']); // 以前就获得红钻的同学（Jack）
+const ADMIN_NAMES = new Set(['benjamin', 'andrew', '安助']); // 可使用管理员身份的学生账号
 
 // 静态文件白名单：网址 -> [文件名, Content-Type]
 const STATIC_FILES = {
@@ -436,7 +438,7 @@ function verifyStudentPassword(password, user) {
   }
 }
 
-// ---------- VIP 钱包（53 币） ----------
+// ---------- VIP 钱包（五三币） ----------
 let vipWallets = new Map(); // nameKey -> { tier, coins, lastDailyDay, lastDailyAmount, tierSince }
 
 function normalizeVipTier(value) {
@@ -520,7 +522,7 @@ async function loadVipWallets() {
       });
     }
     vipWallets = next;
-    // 旧版本已经注册的同学，第一次启动时补发初始 100 53 币
+    // 旧版本已经注册的同学，第一次启动时补发初始 100 五三币
     for (const key of Object.keys(users)) ensureVipWallet(key);
     // Jack 以前就获得了红钻，直接在数据库里补上；即使他还没注册也会在注册后生效
     for (const key of VIP_LEGACY_RED_NAMES) {
@@ -550,20 +552,21 @@ function vipTierMap() {
   return map;
 }
 
-// 每天第一次访问时领取当天的 VIP 奖励；当天升级会补足到新等级的每日额度
+// 每天第一次访问时领取奖励：无 VIP 也有 20 币；升级会补足当天 VIP 等级差额
 function claimVipDaily(key, now = Date.now()) {
   const wallet = vipWallets.get(key);
-  const info = wallet && VIP_TIERS[wallet.tier];
-  if (!info) return 0;
+  if (!wallet) return 0;
+  const info = VIP_TIERS[wallet.tier] || null;
+  const dailyCoins = info ? info.dailyCoins : VIP_NO_TIER_DAILY_COINS;
   const day = vipDayKey(now);
   let gained = 0;
   if (wallet.lastDailyDay !== day) {
-    gained = info.dailyCoins;
+    gained = dailyCoins;
     wallet.lastDailyDay = day;
-    wallet.lastDailyAmount = info.dailyCoins;
-  } else if ((wallet.lastDailyAmount || 0) < info.dailyCoins) {
-    gained = info.dailyCoins - (wallet.lastDailyAmount || 0);
-    wallet.lastDailyAmount = info.dailyCoins;
+    wallet.lastDailyAmount = dailyCoins;
+  } else if ((wallet.lastDailyAmount || 0) < dailyCoins) {
+    gained = dailyCoins - (wallet.lastDailyAmount || 0);
+    wallet.lastDailyAmount = dailyCoins;
   }
   if (gained > 0) {
     wallet.coins = Math.max(0, Number(wallet.coins) || 0) + gained;
@@ -1204,6 +1207,20 @@ function closeUid(uid, event, data) {
   if (removed) broadcastOnline();
 }
 
+function closeUidByName(nameKey, event) {
+  for (const [connId, client] of [...clients]) {
+    if (normalizeNameKey(client.name) !== nameKey) continue;
+    try {
+      sendEvent(client.res, event, { reason: '你的密码已被管理员重置，请重新登录。' });
+      client.res.end();
+    } catch {
+      // ignore
+    }
+    clients.delete(connId);
+  }
+  broadcastOnline();
+}
+
 function findClientByCid(cid) {
   let found = null;
   for (const client of clients.values()) {
@@ -1339,6 +1356,9 @@ function buildAdminState() {
       cost: Number(item.cost) || VIP_TIERS[item.tier]?.unlockCost || 0,
       createdAt: item.created_at,
     })),
+    users: Object.values(users)
+      .map((user) => ({ name: user.name, createdAt: user.createdAt || 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
     limits: {
       maxHistory: MAX_HISTORY,
       maxTextLength: MAX_TEXT_LENGTH,
@@ -1350,6 +1370,30 @@ function buildAdminState() {
 async function handleAdminAction(body, res) {
   const action = String(body.action || '');
   const uid = cleanCid(body.uid);
+
+  if (action === 'resetUserPassword') {
+    const name = String(body.name || '').replace(/\s+/g, ' ').trim();
+    const password = typeof body.password === 'string' ? body.password : '';
+    const key = normalizeNameKey(name);
+    if (!key || !users[key]) {
+      sendJson(res, 404, { error: '找不到这个用户账号' });
+      return;
+    }
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      sendJson(res, 400, { error: `新密码需要 ${MIN_PASSWORD_LENGTH} 到 ${MAX_PASSWORD_LENGTH} 位` });
+      return;
+    }
+    const salt = randomBytes(16).toString('hex');
+    users[key] = {
+      ...users[key],
+      salt,
+      hash: hashStudentPassword(password, salt),
+    };
+    await persistUsers();
+    closeUidByName(key, 'password_reset');
+    sendJson(res, 200, { ok: true, state: buildAdminState() });
+    return;
+  }
 
   if (['mute', 'unmute', 'kick', 'ban', 'unban'].includes(action) && !uid) {
     sendJson(res, 400, { error: '缺少用户标识' });
@@ -1377,7 +1421,7 @@ async function handleAdminAction(body, res) {
         return;
       }
       if (reviewed.insufficient) {
-        sendJson(res, 409, { error: '申请者的 53 币不足，申请已拒绝，不会扣币', state: buildAdminState() });
+        sendJson(res, 409, { error: '申请者的 五三币不足，申请已拒绝，不会扣币', state: buildAdminState() });
         return;
       }
       break;
@@ -1526,7 +1570,7 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // 2.9) VIP 会员中心：查看自己的 VIP 等级和 53 币余额
+  // 2.9) VIP 会员中心：查看自己的 VIP 等级和 五三币余额
   if (req.method === 'GET' && pathname === '/api/vip/me') {
     const session = getSessionFromRequest(req);
     if (!session) {
@@ -1575,7 +1619,7 @@ async function handleRequest(req, res) {
     const application = submitVipApplication(key, user.name, tier);
     if (application && application.insufficient) {
       sendJson(res, 400, {
-        error: `53 币不足：解锁${VIP_TIERS[tier].name}需要 ${application.cost} 53 币，你当前还有 ${application.coins} 53 币`,
+        error: `五三币不足：解锁${VIP_TIERS[tier].name}需要 ${application.cost} 五三币，你当前还有 ${application.coins} 五三币`,
         cost: application.cost,
         coins: application.coins,
       });
@@ -1745,8 +1789,8 @@ async function handleRequest(req, res) {
       return;
     }
     const role = String(body.role || 'user').toLowerCase();
-    if (role === 'admin' && key !== 'benjamin') {
-      sendJson(res, 403, { error: '只有 Benjamin 可以使用管理员身份' });
+    if (role === 'admin' && !ADMIN_NAMES.has(key)) {
+      sendJson(res, 403, { error: '只有管理员账号可以使用管理员身份' });
       return;
     }
 
@@ -1759,7 +1803,7 @@ async function handleRequest(req, res) {
 
     const token = await createSession(canonical);
     const adminCookies = [];
-    if (role === 'admin' && key === 'benjamin') {
+    if (role === 'admin' && ADMIN_NAMES.has(key)) {
       const adminToken = randomBytes(24).toString('hex');
       adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
       adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
@@ -1773,7 +1817,7 @@ async function handleRequest(req, res) {
         ...adminCookies,
       ],
     });
-    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '', vip, admin: role === 'admin' && key === 'benjamin' }));
+    res.end(JSON.stringify({ ok: true, name: canonical, avatar: '', vip, admin: role === 'admin' && ADMIN_NAMES.has(key) }));
     return;
   }
 
@@ -1801,8 +1845,9 @@ async function handleRequest(req, res) {
       return;
     }
     const role = String(body.role || 'user').toLowerCase();
-    if (role === 'admin' && normalizeNameKey(canonical) !== 'benjamin') {
-      sendJson(res, 403, { error: '只有 Benjamin 可以使用管理员身份' });
+    const loginKey = normalizeNameKey(canonical);
+    if (role === 'admin' && !ADMIN_NAMES.has(loginKey)) {
+      sendJson(res, 403, { error: '只有管理员账号可以使用管理员身份' });
       return;
     }
     studentLoginFailures.delete(getClientIp(req));
@@ -1811,7 +1856,7 @@ async function handleRequest(req, res) {
     ensureVipWallet(key);
     const vip = buildVipProfile(key, { claim: true });
     const adminCookies = [];
-    if (role === 'admin' && key === 'benjamin') {
+    if (role === 'admin' && ADMIN_NAMES.has(key)) {
       const adminToken = randomBytes(24).toString('hex');
       adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
       adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
@@ -1825,7 +1870,7 @@ async function handleRequest(req, res) {
         ...adminCookies,
       ],
     });
-    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user), vip, admin: role === 'admin' && key === 'benjamin' }));
+    res.end(JSON.stringify({ ok: true, name: user.name, avatar: avatarUrlFor(user), vip, admin: role === 'admin' && ADMIN_NAMES.has(key) }));
     return;
   }
 
@@ -2193,16 +2238,17 @@ async function handleRequest(req, res) {
       return;
     }
     attempt.count += 1;
-    const benjaminName = typeof body.name === 'string'
+    const adminName = typeof body.name === 'string'
       ? String(body.name).trim()
       : '';
-    const benjaminKey = normalizeNameKey(benjaminName);
-    const benjaminUser = benjaminKey === 'benjamin' ? users.benjamin : null;
-    const benjaminLogin = benjaminKey === 'benjamin'
-      && benjaminUser
+    const adminKey = normalizeNameKey(adminName);
+    const adminUser = ADMIN_NAMES.has(adminKey) ? users[adminKey] : null;
+    const namedAdminLogin = Boolean(
+      adminUser
       && typeof body.password === 'string'
-      && verifyStudentPassword(body.password, benjaminUser);
-    if (!passwordMatches(body.password) && !benjaminLogin) {
+      && verifyStudentPassword(body.password, adminUser),
+    );
+    if (!passwordMatches(body.password) && !namedAdminLogin) {
       sendJson(res, 401, { error: '密码不对，再试一次' });
       return;
     }
@@ -2210,8 +2256,8 @@ async function handleRequest(req, res) {
     const token = randomBytes(24).toString('hex');
     adminTokens.set(token, now + ADMIN_TOKEN_TTL_MS);
     let userCookie = '';
-    if (benjaminLogin) {
-      const sessionToken = await createSession(benjaminUser.name);
+    if (namedAdminLogin) {
+      const sessionToken = await createSession(adminUser.name);
       userCookie = sessionCookie(req, sessionToken, Math.floor(SESSION_TTL_MS / 1000));
     }
     res.writeHead(200, {

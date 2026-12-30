@@ -426,7 +426,7 @@ function setAuthRole(role) {
   }
   if (els.authRoleNote) {
     els.authRoleNote.textContent = authRole === 'admin'
-      ? t('管理员身份仅 Benjamin 可用，登录后可直接进入后台')
+      ? t('管理员身份仅 Benjamin、Andrew、安助可用，登录后可直接进入后台')
       : t('普通用户身份可登录聊天室和查看个人 VIP');
   }
 }
@@ -651,7 +651,7 @@ function toast(message) {
   }, 2800);
 }
 
-// ---------- VIP 会员与 53 币界面 ----------
+// ---------- VIP 会员与 五三币界面 ----------
 function tierDisplayName(tier) {
   const info = VIP_TIERS[tier];
   return info ? t(info.name) : '';
@@ -763,7 +763,7 @@ function renderLandingAccount() {
     els.welcomeAccountCoins.textContent = String(myVip ? myVip.coins : 0);
   }
   if (els.landingVipQuickValue) {
-    els.landingVipQuickValue.textContent = t('剩余 {coins} 53 币 · {tier}', {
+    els.landingVipQuickValue.textContent = t('剩余 {coins} 五三币 · {tier}', {
       coins: myVip ? myVip.coins : 0,
       tier: tier ? tierDisplayName(tier) : t('未开通 VIP'),
     });
@@ -774,14 +774,14 @@ function renderLandingVipSummary() {
   const loggedIn = landingLoggedIn && Boolean(me.name) && Boolean(myVip);
   if (els.landingVipStatus) {
     if (!loggedIn) {
-      els.landingVipStatus.textContent = t('登录后查看你的 53 币余额和 VIP 等级');
+      els.landingVipStatus.textContent = t('登录后查看你的 五三币余额和 VIP 等级');
     } else if (myVip.tier) {
-      els.landingVipStatus.textContent = t('当前 {tier} · 每日可领取 {n} 53 币', {
+      els.landingVipStatus.textContent = t('当前 {tier} · 每日可领取 {n} 五三币', {
         tier: tierDisplayName(myVip.tier),
         n: myVip.dailyCoins,
       });
     } else {
-      els.landingVipStatus.textContent = t('当前未开通 VIP · 剩余 {coins} 53 币', {
+      els.landingVipStatus.textContent = t('当前未开通 VIP · 剩余 {coins} 五三币', {
         coins: myVip.coins,
       });
     }
@@ -796,7 +796,7 @@ function renderLandingVipSummary() {
     const perksEl = button.querySelector('[data-landing-tier-perks]');
     const actionEl = button.querySelector('[data-landing-tier-action]');
     if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-    if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
+    if (dailyEl) dailyEl.textContent = t('每日 +{n} 五三币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
     if (perksEl) perksEl.textContent = t(VIP_LANDING_PERKS[optionTier]);
     const current = loggedIn && myVip.tier === optionTier;
     button.classList.toggle('current', current);
@@ -845,8 +845,8 @@ function renderVipModal() {
   if (els.vipCoins) els.vipCoins.textContent = String(myVip.coins);
   if (els.vipDaily) {
     els.vipDaily.textContent = tier
-      ? t('每日可领取 {n} 53 币', { n: myVip.dailyCoins })
-      : t('开通 VIP 后每天可领取 53 币');
+      ? t('每日可领取 {n} 五三币', { n: myVip.dailyCoins })
+      : t('开通 VIP 后每天可领取 五三币');
   }
   if (els.vipNext) els.vipNext.hidden = !tier;
 
@@ -859,7 +859,7 @@ function renderVipModal() {
       const dailyEl = button.querySelector('[data-vip-option-daily]');
       const actionEl = button.querySelector('[data-vip-action]');
       if (nameEl) nameEl.textContent = tierDisplayName(optionTier);
-      if (dailyEl) dailyEl.textContent = t('每日 +{n} 53 币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
+      if (dailyEl) dailyEl.textContent = t('每日 +{n} 五三币 · 解锁 {cost}', { n: info.dailyCoins, cost: info.unlockCost });
       const current = tier === optionTier;
       button.classList.toggle('current', current);
       button.disabled = current || vipBusy;
@@ -2483,7 +2483,7 @@ async function enterChat(name, avatar = '', vip) {
   connect();
 }
 
-// 登录 / 注册后先留在起始页：直接显示剩余的 53 币和可申请的 VIP 分类
+// 登录 / 注册后先留在起始页：直接显示剩余的 五三币和可申请的 VIP 分类
 function showLandingWithAccount(data) {
   landingLoggedIn = true;
   closeVipModal();
@@ -2504,7 +2504,7 @@ function showLandingWithAccount(data) {
   updateSettingsTriggers();
 }
 
-// 从聊天室返回起始页（保持登录）：仍然能看到自己的 53 币余额与 VIP 分类
+// 从聊天室返回起始页（保持登录）：仍然能看到自己的 五三币余额与 VIP 分类
 function goHome() {
   if (IS_LOCAL || !me.name || !myVip) {
     showLanding();

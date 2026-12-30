@@ -278,54 +278,54 @@ window.G53_EN = Object.freeze({
   '完成': 'Done',
   '已恢复默认设置': 'Settings reset to defaults',
 
-  // ---------- VIP 会员与 53 币 ----------
+  // ---------- VIP 会员与 五三币 ----------
   'VIP': 'VIP',
   'VIP 会员中心': 'VIP Member Center',
   '关闭 VIP 窗口': 'Close VIP window',
   '查看 VIP 权益': 'View VIP benefits',
-  '三种钻石会员 · 每日领取 53 币': 'Three diamond tiers · Collect 53 Coins every day',
+  '三种钻石会员 · 每日领取 五三币': 'Three diamond tiers · Collect 53 Coins every day',
   '查看大图': 'View full-size image',
-  'VIP 会员权益：白钻每日 20 53 币，金钻每日 50 53 币，红钻每日 200 53 币':
+  'VIP 会员权益：白钻每日 20 五三币，金钻每日 50 五三币，红钻每日 200 五三币':
     'VIP benefits: White Diamond earns 20 53 Coins per day, Gold Diamond 50, Red Diamond 200.',
-  '登录后查看你的 53 币余额和 VIP 等级': 'Log in to view your 53 Coin balance and VIP tier',
-  '登录后查看剩余 53 币额度和 VIP 等级': 'Log in to view your remaining 53 Coin balance and VIP tier',
-  '查看 VIP 与 53 币': 'View VIP & 53 Coins',
+  '登录后查看你的 五三币余额和 VIP 等级': 'Log in to view your 53 Coin balance and VIP tier',
+  '登录后查看剩余 五三币额度和 VIP 等级': 'Log in to view your remaining 53 Coin balance and VIP tier',
+  '查看 VIP 与 五三币': 'View VIP & 53 Coins',
   '登录后查看余额和 VIP 分类': 'Log in to view balance and VIP tiers',
-  '剩余 {coins} 53 币 · {tier}': '{coins} 53 Coins remaining · {tier}',
-  '初始 100 53 币': 'Starts with 100 53 Coins',
+  '剩余 {coins} 五三币 · {tier}': '{coins} 53 Coins remaining · {tier}',
+  '初始 100 五三币': 'Starts with 100 53 Coins',
   '头像框 · 名称': 'Avatar frame · Name',
   '白钻权益 · 文字色': 'White Diamond perks · Text color',
   '金钻权益 · 豪华装扮': 'Gold Diamond perks · Deluxe styling',
-  '每位同学初始获得 100 53 币；所有 VIP 申请自动通过。':
+  '每位同学初始获得 100 五三币；所有 VIP 申请自动通过。':
     'Everyone starts with 100 53 Coins. All VIP applications are approved automatically.',
-  '每位同学初始获得 100 53 币；VIP 申请需扣除解锁费用并等待批准。':
+  '每位同学初始获得 100 五三币；VIP 申请需扣除解锁费用并等待批准。':
     'Everyone starts with 100 53 Coins. VIP applications require the unlock cost and administrator approval.',
-  'VIP 申请需提交对应 53 币并等待后台批准；每日 0:00（北京时间）发放。':
+  'VIP 申请需提交对应 五三币并等待后台批准；每日 0:00（北京时间）发放。':
     'VIP applications require the matching 53 Coins and administrator approval; rewards are granted at 00:00 (Beijing time).',
-  '53 币余额': '53 Coin balance',
-  '53 币': '53 Coins',
-  '我的 53 币': 'My 53 Coins',
+  '五三币余额': '53 Coin balance',
+  '五三币': '53 Coins',
+  '我的 五三币': 'My 53 Coins',
   '进入聊天室': 'Enter chatroom',
   '未开通 VIP': 'No VIP yet',
   '白钻': 'White Diamond',
   '金钻': 'Gold Diamond',
   '红钻': 'Red Diamond',
-  '每日领取 53 币 · 专属头像框与名称':
+  '每日领取 五三币 · 专属头像框与名称':
     'Collect 53 Coins daily · Exclusive avatar frame & name style',
-  '当前：{tier} · {coins} 53 币': 'Current: {tier} · {coins} 53 Coins',
-  '当前：未开通 VIP · {coins} 53 币': 'Current: No VIP · {coins} 53 Coins',
-  '每日 +{n} 53 币': '+{n} 53 Coins per day',
-  '每日 +{n} 53 币 · 解锁 {cost}': '+{n} 53 Coins per day · unlock cost {cost}',
+  '当前：{tier} · {coins} 五三币': 'Current: {tier} · {coins} 53 Coins',
+  '当前：未开通 VIP · {coins} 五三币': 'Current: No VIP · {coins} 53 Coins',
+  '每日 +{n} 五三币': '+{n} 53 Coins per day',
+  '每日 +{n} 五三币 · 解锁 {cost}': '+{n} 53 Coins per day · unlock cost {cost}',
   'VIP 申请已发送到后台，等待管理员批准：{tier}':
     'VIP application sent to admin for approval: {tier}',
   'VIP 申请已发送到后台，等待管理员批准':
     'VIP application sent to admin for approval',
-  '管理员身份仅 Benjamin 可用，登录后可直接进入后台':
-    'Admin identity is available only to Benjamin; opening the admin dashboard after login',
+  '管理员身份仅 Benjamin、Andrew、安助可用，登录后可直接进入后台':
+    'Admin identity is available only to Benjamin, Andrew, or 安助; opening the admin dashboard after login',
   '普通用户身份可登录聊天室和查看个人 VIP':
     'User identity opens the chatroom and personal VIP view',
-  '每日可领取 {n} 53 币': 'Daily reward: {n} 53 Coins',
-  '开通 VIP 后每天可领取 53 币': 'Become a VIP to collect 53 Coins every day',
+  '每日可领取 {n} 五三币': 'Daily reward: {n} 53 Coins',
+  '开通 VIP 后每天可领取 五三币': 'Become a VIP to collect 53 Coins every day',
   '距离下一次发放还有 {time}': 'Next reward in {time}',
   '选择 VIP 等级': 'Choose your VIP tier',
   '申请开通': 'Apply',

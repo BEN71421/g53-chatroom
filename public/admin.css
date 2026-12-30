@@ -646,6 +646,31 @@ button {
   font-weight: 700;
 }
 
+.reset-user-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.reset-user-form select,
+.reset-user-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #ddd8ef;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+}
+
+@media (max-width: 720px) {
+  .reset-user-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .vip-admin-empty,
 .name-empty,
 .empty-note {

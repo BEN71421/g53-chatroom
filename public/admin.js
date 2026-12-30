@@ -16,6 +16,10 @@ const els = {
   openUserModeBtn: $('openUserModeBtn'),
   reloadVipBtn: $('reloadVipBtn'),
   vipApplicationsList: $('vipApplicationsList'),
+  resetUserForm: $('resetUserForm'),
+  resetUserName: $('resetUserName'),
+  resetUserPassword: $('resetUserPassword'),
+  resetUserSubmit: $('resetUserSubmit'),
   reloadOnlineBtn: $('reloadOnlineBtn'),
   updatedAt: $('updatedAt'),
   statOnline: $('statOnline'),
@@ -170,6 +174,24 @@ function render() {
   renderBanned();
   renderMessages();
   renderVipApplications();
+  renderResetUsers();
+}
+
+function renderResetUsers() {
+  if (!els.resetUserName) return;
+  const previous = els.resetUserName.value;
+  els.resetUserName.innerHTML = '';
+  for (const user of state.users || []) {
+    const option = el('option', '', user.name);
+    option.value = user.name;
+    els.resetUserName.appendChild(option);
+  }
+  if ([...(state.users || [])].some((user) => user.name === previous)) {
+    els.resetUserName.value = previous;
+  }
+  if ([...(state.users || [])].some((user) => user.name === 'Leo')) {
+    els.resetUserName.value = 'Leo';
+  }
 }
 
 function renderVipApplications() {
@@ -185,7 +207,7 @@ function renderVipApplications() {
     const copy = el('div', 'vip-admin-copy');
     copy.append(
       el('strong', 'vip-admin-name', application.name),
-      el('span', 'vip-admin-detail', `${application.tierName} · 提交 ${application.cost} 53 币`),
+      el('span', 'vip-admin-detail', `${application.tierName} · 提交 ${application.cost} 五三币`),
       el('span', 'muted-text', `申请于 ${formatTime(application.createdAt)}`),
     );
     const actions = el('div', 'row-actions');
@@ -401,6 +423,37 @@ function bindEvents() {
   els.reloadVipBtn.addEventListener('click', () => loadState(true));
   els.reloadOnlineBtn.addEventListener('click', () => loadState(true));
   els.clearBtn.addEventListener('click', () => doAction('clearMessages'));
+  els.resetUserForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = els.resetUserName.value;
+    const password = els.resetUserPassword.value;
+    if (!name) {
+      toast('请先选择用户');
+      return;
+    }
+    if (password.length < 6) {
+      toast('新密码至少需要 6 位');
+      return;
+    }
+    if (!window.confirm(`确定把「${name}」的密码重置为新密码吗？旧密码会立即失效。`)) return;
+    els.resetUserSubmit.disabled = true;
+    try {
+      const data = await api('/api/admin/action', {
+        method: 'POST',
+        body: { action: 'resetUserPassword', name, password },
+      });
+      if (data.state) {
+        state = data.state;
+        render();
+      }
+      els.resetUserPassword.value = '';
+      toast(`已重置「${name}」的密码`);
+    } catch (error) {
+      toast(error.message || '重置密码失败');
+    } finally {
+      els.resetUserSubmit.disabled = false;
+    }
+  });
   els.searchInput.addEventListener('input', renderMessages);
 
   els.onlineBody.addEventListener('click', handleDelegatedClick);

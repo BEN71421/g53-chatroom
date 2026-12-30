@@ -102,11 +102,25 @@
         <div class="panel-head">
           <div>
             <h2>VIP 申请审核</h2>
-            <p>申请者提交对应 53 币；批准后扣除费用并立即解锁等级。</p>
+            <p>申请者提交对应五三币；批准后扣除费用并立即解锁等级。</p>
           </div>
           <button class="ghost-btn" id="reloadVipBtn" type="button">刷新申请</button>
         </div>
         <ul class="vip-admin-list" id="vipApplicationsList"></ul>
+      </section>
+
+      <section class="panel" id="userPasswordPanel">
+        <div class="panel-head">
+          <div>
+            <h2>重置用户密码</h2>
+            <p>系统不会显示原密码，只能为账号设置新密码。</p>
+          </div>
+        </div>
+        <form class="reset-user-form" id="resetUserForm">
+          <select id="resetUserName" aria-label="选择用户"></select>
+          <input id="resetUserPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="新密码（至少 6 位）" aria-label="新密码">
+          <button class="mini-btn" id="resetUserSubmit" type="submit">重置密码</button>
+        </form>
       </section>
 
       <section class="panel">
