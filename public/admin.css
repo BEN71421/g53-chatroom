@@ -665,6 +665,69 @@ button {
   font-family: inherit;
 }
 
+#walletUserForm {
+  grid-template-columns: minmax(150px, 1fr) minmax(150px, 0.7fr) minmax(150px, 0.7fr) auto;
+}
+
+.todo-admin-summary {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #f7f8fc;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.todo-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo-admin-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid #eeeaf7;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.todo-admin-item.done .todo-admin-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.todo-admin-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.todo-admin-title {
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.todo-admin-detail,
+.todo-admin-empty {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.todo-admin-empty {
+  padding: 8px 2px;
+  list-style: none;
+}
+
 @media (max-width: 720px) {
   .reset-user-form {
     grid-template-columns: 1fr;

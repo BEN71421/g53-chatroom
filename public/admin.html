@@ -123,6 +123,38 @@
         </form>
       </section>
 
+      <section class="panel" id="userEconomyPanel">
+        <div class="panel-head">
+          <div>
+            <h2>每位同学的五三币与 VIP</h2>
+            <p>选择用户后，直接设置五三币数量和 VIP 等级。</p>
+          </div>
+        </div>
+        <form class="reset-user-form" id="walletUserForm">
+          <select id="walletUserName" aria-label="选择用户"></select>
+          <input id="walletCoins" type="number" min="0" max="100000000" step="1" inputmode="numeric" placeholder="五三币数量" aria-label="五三币数量">
+          <select id="walletTier" aria-label="VIP 等级">
+            <option value="none">未开通 VIP</option>
+            <option value="white">白钻</option>
+            <option value="gold">金钻</option>
+            <option value="red">红钻</option>
+          </select>
+          <button class="mini-btn" id="walletSaveBtn" type="submit">保存五三币与 VIP</button>
+        </form>
+      </section>
+
+      <section class="panel" id="todoAdminPanel">
+        <div class="panel-head">
+          <div>
+            <h2>全班待办清单</h2>
+            <p>查看每位同学的待办、日期、优先级和完成状态。</p>
+          </div>
+          <select id="todoUserName" aria-label="选择查看待办的用户"></select>
+        </div>
+        <div class="todo-admin-summary" id="todoAdminSummary">请选择用户</div>
+        <ul class="todo-admin-list" id="todoAdminList"></ul>
+      </section>
+
       <section class="panel">
         <div class="panel-head">
           <div>

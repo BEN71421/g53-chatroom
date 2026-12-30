@@ -1500,6 +1500,29 @@ function blockReason(uid) {
 }
 
 function buildAdminState() {
+  const todoRows = db.prepare(
+    `SELECT id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at
+     FROM todo_tasks
+     ORDER BY name_key ASC, completed ASC,
+       CASE WHEN due_date='' THEN '9999-12-31' ELSE due_date END ASC,
+       CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
+       created_at DESC`,
+  ).all();
+  const todosByName = new Map();
+  for (const row of todoRows) {
+    if (!todosByName.has(row.name_key)) todosByName.set(row.name_key, []);
+    todosByName.get(row.name_key).push({
+      id: row.id,
+      title: String(row.title),
+      notes: String(row.notes),
+      dueDate: String(row.due_date),
+      priority: ['high', 'normal', 'low'].includes(row.priority) ? row.priority : 'normal',
+      completed: Boolean(row.completed),
+      completedAt: row.completed_at ? Number(row.completed_at) : null,
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at),
+    });
+  }
   return {
     now: Date.now(),
     room: ROOM_NAME,
@@ -1517,7 +1540,17 @@ function buildAdminState() {
       createdAt: item.created_at,
     })),
     users: Object.values(users)
-      .map((user) => ({ name: user.name, createdAt: user.createdAt || 0 }))
+      .map((user) => {
+        const key = normalizeNameKey(user.name);
+        const wallet = ensureVipWallet(key);
+        return {
+          name: user.name,
+          createdAt: user.createdAt || 0,
+          tier: normalizeVipTier(wallet.tier),
+          coins: Math.max(0, Number(wallet.coins) || 0),
+          todos: todosByName.get(key) || [],
+        };
+      })
       .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
     limits: {
       maxHistory: MAX_HISTORY,
@@ -1530,6 +1563,35 @@ function buildAdminState() {
 async function handleAdminAction(body, res) {
   const action = String(body.action || '');
   const uid = cleanCid(body.uid);
+
+  if (action === 'setUserWallet') {
+    const name = String(body.name || '').replace(/\s+/g, ' ').trim();
+    const key = normalizeNameKey(name);
+    if (!key || !users[key]) {
+      sendJson(res, 404, { error: '找不到这个用户账号' });
+      return;
+    }
+    const coins = Math.floor(Number(body.coins));
+    if (!Number.isFinite(coins) || coins < 0 || coins > 100000000) {
+      sendJson(res, 400, { error: '五三币数量需要是 0 到 100000000 的整数' });
+      return;
+    }
+    const tier = normalizeVipTier(body.tier);
+    const wallet = ensureVipWallet(key);
+    wallet.coins = coins;
+    if (tier) {
+      wallet.tier = tier;
+      wallet.tierSince = wallet.tierSince || Date.now();
+    } else if (String(body.tier || '') === 'none') {
+      wallet.tier = '';
+      wallet.tierSince = null;
+      wallet.lastDailyAmount = 0;
+    }
+    persistVipWallet(key);
+    notifyVipChanged(key);
+    sendJson(res, 200, { ok: true, state: buildAdminState() });
+    return;
+  }
 
   if (action === 'resetUserPassword') {
     const name = String(body.name || '').replace(/\s+/g, ' ').trim();

@@ -20,6 +20,14 @@ const els = {
   resetUserName: $('resetUserName'),
   resetUserPassword: $('resetUserPassword'),
   resetUserSubmit: $('resetUserSubmit'),
+  walletUserForm: $('walletUserForm'),
+  walletUserName: $('walletUserName'),
+  walletCoins: $('walletCoins'),
+  walletTier: $('walletTier'),
+  walletSaveBtn: $('walletSaveBtn'),
+  todoUserName: $('todoUserName'),
+  todoAdminSummary: $('todoAdminSummary'),
+  todoAdminList: $('todoAdminList'),
   reloadOnlineBtn: $('reloadOnlineBtn'),
   updatedAt: $('updatedAt'),
   statOnline: $('statOnline'),
@@ -175,6 +183,8 @@ function render() {
   renderMessages();
   renderVipApplications();
   renderResetUsers();
+  renderWalletUsers();
+  renderTodoUsers();
 }
 
 function renderResetUsers() {
@@ -185,6 +195,82 @@ function renderResetUsers() {
     const option = el('option', '', user.name);
     option.value = user.name;
     els.resetUserName.appendChild(option);
+  }
+
+  function renderWalletUsers() {
+    if (!els.walletUserName || !els.todoUserName) return;
+    const walletPrevious = els.walletUserName.value;
+    const todoPrevious = els.todoUserName.value;
+    els.walletUserName.innerHTML = '';
+    els.todoUserName.innerHTML = '';
+    for (const user of state.users || []) {
+      const walletOption = el('option', '', user.name);
+      walletOption.value = user.name;
+      els.walletUserName.appendChild(walletOption);
+      const todoOption = el('option', '', user.name);
+      todoOption.value = user.name;
+      els.todoUserName.appendChild(todoOption);
+    }
+    if ([...(state.users || [])].some((user) => user.name === walletPrevious)) {
+      els.walletUserName.value = walletPrevious;
+    }
+    if ([...(state.users || [])].some((user) => user.name === todoPrevious)) {
+      els.todoUserName.value = todoPrevious;
+    }
+    syncWalletForm();
+    renderTodoUser();
+  }
+
+  function findAdminUser(name) {
+    return (state.users || []).find((user) => user.name === name) || null;
+  }
+
+  function syncWalletForm() {
+    if (!els.walletUserName || !els.walletCoins || !els.walletTier) return;
+    const user = findAdminUser(els.walletUserName.value);
+    if (!user) {
+      els.walletCoins.value = '0';
+      els.walletTier.value = 'none';
+      return;
+    }
+    els.walletCoins.value = String(user.coins || 0);
+    els.walletTier.value = user.tier || 'none';
+  }
+
+  function formatTodoDate(value) {
+    if (!value) return '没定日期';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return match ? `${match[1]}年${Number(match[2])}月${Number(match[3])}日` : value;
+  }
+
+  function renderTodoUser() {
+    if (!els.todoUserName || !els.todoAdminList || !els.todoAdminSummary) return;
+    const user = findAdminUser(els.todoUserName.value);
+    els.todoAdminList.innerHTML = '';
+    if (!user) {
+      els.todoAdminSummary.textContent = '请选择用户';
+      return;
+    }
+    const todos = Array.isArray(user.todos) ? user.todos : [];
+    const openCount = todos.filter((todo) => !todo.completed).length;
+    const doneCount = todos.filter((todo) => todo.completed).length;
+    els.todoAdminSummary.textContent = `${user.name} · 未完成 ${openCount} 条 · 已完成 ${doneCount} 条`;
+    if (!todos.length) {
+      const li = el('li', 'todo-admin-empty', '这个同学还没有待办');
+      els.todoAdminList.appendChild(li);
+      return;
+    }
+    for (const todo of todos) {
+      const li = el('li', `todo-admin-item ${todo.completed ? 'done' : ''}`);
+      const copy = el('div', 'todo-admin-copy');
+      copy.append(
+        el('strong', 'todo-admin-title', todo.title),
+        el('span', 'todo-admin-detail', `${formatTodoDate(todo.dueDate)} · ${todo.priority === 'high' ? '要紧' : todo.priority === 'low' ? '不急' : '一般'} · ${todo.completed ? '已完成' : '未完成'}`),
+      );
+      if (todo.notes) copy.appendChild(el('span', 'muted-text', todo.notes));
+      li.appendChild(copy);
+      els.todoAdminList.appendChild(li);
+    }
   }
   if ([...(state.users || [])].some((user) => user.name === previous)) {
     els.resetUserName.value = previous;
@@ -452,6 +538,39 @@ function bindEvents() {
       toast(error.message || '重置密码失败');
     } finally {
       els.resetUserSubmit.disabled = false;
+    }
+  });
+  els.walletUserName.addEventListener('change', syncWalletForm);
+  els.todoUserName.addEventListener('change', renderTodoUser);
+  els.walletUserForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = els.walletUserName.value;
+    const coins = Number(els.walletCoins.value);
+    const tier = els.walletTier.value;
+    if (!name) {
+      toast('请先选择用户');
+      return;
+    }
+    if (!Number.isInteger(coins) || coins < 0 || coins > 100000000) {
+      toast('五三币数量需要是 0 到 100000000 的整数');
+      return;
+    }
+    if (!window.confirm(`确定把「${name}」的五三币改为 ${coins}，VIP 设为 ${tier === 'none' ? '未开通' : tier === 'white' ? '白钻' : tier === 'gold' ? '金钻' : '红钻'} 吗？`)) return;
+    els.walletSaveBtn.disabled = true;
+    try {
+      const data = await api('/api/admin/action', {
+        method: 'POST',
+        body: { action: 'setUserWallet', name, coins, tier },
+      });
+      if (data.state) {
+        state = data.state;
+        render();
+      }
+      toast(`已更新「${name}」的五三币和 VIP`);
+    } catch (error) {
+      toast(error.message || '更新失败');
+    } finally {
+      els.walletSaveBtn.disabled = false;
     }
   });
   els.searchInput.addEventListener('input', renderMessages);
