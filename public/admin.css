@@ -729,6 +729,7 @@ button {
 }
 
 @media (max-width: 720px) {
+  #walletUserForm,
   .reset-user-form {
     grid-template-columns: 1fr;
   }

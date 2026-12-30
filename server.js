@@ -1571,22 +1571,32 @@ async function handleAdminAction(body, res) {
       sendJson(res, 404, { error: '找不到这个用户账号' });
       return;
     }
-    const coins = Math.floor(Number(body.coins));
-    if (!Number.isFinite(coins) || coins < 0 || coins > 100000000) {
+    const rawCoins = String(body.coins ?? '').trim();
+    const coins = Number(rawCoins);
+    if (!rawCoins || !Number.isInteger(coins) || coins < 0 || coins > 100000000) {
       sendJson(res, 400, { error: '五三币数量需要是 0 到 100000000 的整数' });
       return;
     }
-    const tier = normalizeVipTier(body.tier);
+    const requestedTier = String(body.tier ?? 'none').trim().toLowerCase();
+    if (requestedTier !== 'none' && !VIP_TIERS[requestedTier]) {
+      sendJson(res, 400, { error: 'VIP 等级不正确' });
+      return;
+    }
+    const tier = requestedTier === 'none' ? '' : requestedTier;
     const wallet = ensureVipWallet(key);
+    const previousTier = normalizeVipTier(wallet.tier);
+    const now = Date.now();
     wallet.coins = coins;
     if (tier) {
       wallet.tier = tier;
-      wallet.tierSince = wallet.tierSince || Date.now();
-    } else if (String(body.tier || '') === 'none') {
+      if (previousTier !== tier || !wallet.tierSince) wallet.tierSince = now;
+    } else {
       wallet.tier = '';
       wallet.tierSince = null;
-      wallet.lastDailyAmount = 0;
     }
+    // 管理员设置的是“此刻的准确余额”：今天的每日奖励视为已结算，明天再按新等级发放
+    wallet.lastDailyDay = vipDayKey(now);
+    wallet.lastDailyAmount = tier ? VIP_TIERS[tier].dailyCoins : VIP_NO_TIER_DAILY_COINS;
     persistVipWallet(key);
     notifyVipChanged(key);
     sendJson(res, 200, { ok: true, state: buildAdminState() });

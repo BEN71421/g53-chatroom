@@ -127,12 +127,12 @@
         <div class="panel-head">
           <div>
             <h2>每位同学的五三币与 VIP</h2>
-            <p>选择用户后，直接设置五三币数量和 VIP 等级。</p>
+            <p>选择用户后，直接设置五三币数量和 VIP 等级。保存后立刻生效；今天的每日奖励不会重复补发，明天开始按新等级发放。</p>
           </div>
         </div>
         <form class="reset-user-form" id="walletUserForm">
           <select id="walletUserName" aria-label="选择用户"></select>
-          <input id="walletCoins" type="number" min="0" max="100000000" step="1" inputmode="numeric" placeholder="五三币数量" aria-label="五三币数量">
+          <input id="walletCoins" type="number" min="0" max="100000000" step="1" inputmode="numeric" placeholder="五三币数量" aria-label="五三币数量" required>
           <select id="walletTier" aria-label="VIP 等级">
             <option value="none">未开通 VIP</option>
             <option value="white">白钻</option>
@@ -147,7 +147,7 @@
         <div class="panel-head">
           <div>
             <h2>全班待办清单</h2>
-            <p>查看每位同学的待办、日期、优先级和完成状态。</p>
+            <p>查看每位同学的待办、日期、优先级、备注和完成状态。这里只能查看，不会改动同学的清单。</p>
           </div>
           <select id="todoUserName" aria-label="选择查看待办的用户"></select>
         </div>
