@@ -27,6 +27,9 @@ const MAX_PRIVATE_HISTORY = 500;  // 最多保留最近 500 条私聊消息
 const MAX_TEXT_LENGTH = 500;      // 单条消息最多 500 个字符
 const MAX_NAME_LENGTH = 32;       // 昵称最多 32 个字符（最终还要在班级名单里）
 const AVATAR_MAX_BYTES = 512 * 1024; // 自定义头像图片最大 512 KB
+const AI_API_URL = String(process.env.AI_API_URL || 'https://api.deepseek.com/v1/chat/completions').trim();
+const AI_API_KEY = String(process.env.AI_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
+const AI_MODEL = String(process.env.AI_MODEL || 'deepseek-chat').trim();
 const RATE_WINDOW_MS = 10_000;    // 限流窗口：10 秒
 const RATE_MAX_MESSAGES = 8;      // 10 秒内最多发 8 条
 const RECALL_WINDOW_MS = 2 * 60 * 1000;   // 发出后 2 分钟内可以撤回
@@ -155,12 +158,12 @@ db.exec(`
     reviewed_at INTEGER,
     reviewer TEXT NOT NULL DEFAULT ''
   );
-  CREATE TABLE IF NOT EXISTS todo_items (
+  CREATE TABLE IF NOT EXISTS todo_tasks (
     id TEXT PRIMARY KEY,
     name_key TEXT NOT NULL,
     title TEXT NOT NULL,
     notes TEXT NOT NULL DEFAULT '',
-    due_date TEXT,
+    due_date TEXT NOT NULL DEFAULT '',
     priority TEXT NOT NULL DEFAULT 'normal',
     completed INTEGER NOT NULL DEFAULT 0,
     completed_at INTEGER,
@@ -797,6 +800,147 @@ function parsePrivateMention(rawText) {
   return { error: '找不到要私聊的同学，请用 @ 从在线列表里选人' };
 }
 
+// ---------- 待办自然语言拆分 ----------
+function localTodoDate(value) {
+  const text = String(value || '').trim();
+  const now = new Date();
+  if (!text) return '';
+
+  const iso = text.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);
+  if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+
+  const md = text.match(/(\d{1,2})月(\d{1,2})日?/);
+  if (md) return `${now.getFullYear()}-${String(md[1]).padStart(2, '0')}-${String(md[2]).padStart(2, '0')}`;
+
+  if (/今天|今日/.test(text)) return formatTodoDateOnly(now);
+  if (/明天/.test(text)) {
+    const date = new Date(now);
+    date.setDate(date.getDate() + 1);
+    return formatTodoDateOnly(date);
+  }
+  if (/后天/.test(text)) {
+    const date = new Date(now);
+    date.setDate(date.getDate() + 2);
+    return formatTodoDateOnly(date);
+  }
+  if (/今天/.test(text)) return formatTodoDateOnly(now);
+
+  const weekdays = { 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+  const weekMatch = text.match(/周([一二三四五六日天])/);
+  if (weekMatch) {
+    const target = weekdays[weekMatch[1]];
+    const date = new Date(now);
+    let diff = target - date.getDay();
+    if (diff < 0) diff += 7;
+    date.setDate(date.getDate() + diff);
+    return formatTodoDateOnly(date);
+  }
+  return '';
+}
+
+function formatTodoDateOnly(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function localParseTodoText(rawText) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const pieces = text
+    .split(/\n|[。！？；;，,]/u)
+    .map((item) => item.replace(/^(?:然后|接着|之后|还有)\s*/u, '').trim())
+    .filter(Boolean);
+  const tasks = [];
+  for (const piece of pieces) {
+    let priority = 'normal';
+    if (/紧急|非常重要|马上|立刻|最高优先|要紧/.test(piece)) priority = 'high';
+    if (/不急|有空再|低优先/.test(piece)) priority = 'low';
+    const cleaned = piece
+      .replace(/^(?:我要|我需要|记得|别忘了|计划)\s*/u, '')
+      .replace(/^(?:在|于)\s*/u, '')
+      .trim();
+    if (!cleaned) continue;
+    tasks.push({
+      title: cleaned.slice(0, 120),
+      notes: '',
+      dueDate: localTodoDate(cleaned),
+      priority,
+    });
+  }
+  return tasks.slice(0, 30);
+}
+
+function normalizeTodoAiTask(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title ?? raw.task ?? '').replace(/\s+/g, ' ').trim();
+  if (!title) return null;
+  let dueDate = '';
+  const rawDue = String(raw.dueDate ?? raw.date ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDue)) dueDate = rawDue;
+  else dueDate = localTodoDate(rawDue);
+  const priority = ['high', 'normal', 'low'].includes(String(raw.priority).toLowerCase())
+    ? String(raw.priority).toLowerCase()
+    : 'normal';
+  return {
+    title: title.slice(0, 120),
+    notes: String(raw.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1000),
+    dueDate,
+    priority,
+  };
+}
+
+async function aiParseTodoText(text) {
+  if (!AI_API_KEY) {
+    return { tasks: localParseTodoText(text), source: 'local' };
+  }
+  const now = new Date();
+  const prompt = [
+    '你是一个严格的待办事项拆分助手。',
+    `当前北京时间是 ${now.toISOString()}，请把自然语言转换成 JSON 数组，不要输出任何解释或 Markdown。`,
+    '每个对象包含 title、notes、dueDate、priority。',
+    'dueDate 必须是 YYYY-MM-DD 或空字符串。相对日期要按当前时间推算。',
+    'priority 必须是 high、normal、low 三者之一。',
+    '把多个任务拆成多个对象；不确定时使用 normal 和空 dueDate。',
+    '只返回 JSON 数组。',
+  ].join('\n');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
+    const response = await fetch(AI_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${AI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: prompt },
+          { role: 'user', content: text },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!response.ok) throw new Error(`AI 请求失败（${response.status}）`);
+    const data = await response.json();
+    let content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string') throw new Error('AI 返回格式异常');
+    content = content.trim();
+    const first = content.indexOf('[');
+    const last = content.lastIndexOf(']');
+    if (first >= 0 && last > first) content = content.slice(first, last + 1);
+    const parsed = JSON.parse(content);
+    if (!Array.isArray(parsed)) throw new Error('AI 没有返回任务数组');
+    const tasks = parsed.map(normalizeTodoAiTask).filter(Boolean).slice(0, 30);
+    if (!tasks.length) throw new Error('AI 没有拆出待办事项');
+    return { tasks, source: 'ai' };
+  } catch (error) {
+    console.warn('AI 待办拆分失败，使用本地拆分：', error.message);
+    return { tasks: localParseTodoText(text), source: 'local' };
+  }
+}
+
 // ---------- 屏蔽词（脏话 / 侮辱性用语 / 首字母缩写） ----------
 const FILTER_LEET_MAP = {
   '0': 'o',
@@ -1259,21 +1403,6 @@ function cleanCid(value) {
   return /^[A-Za-z0-9_-]{1,64}$/.test(cid) ? cid : '';
 }
 
-// 待办事项的日期使用纯日期字符串（YYYY-MM-DD），同时确认是真实存在的日期
-function isValidDateOnly(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
 // ---------- 自定义头像 ----------
 function avatarUrlFor(user) {
   if (!user || !user.avatar) return '';
@@ -1536,6 +1665,12 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/todo/') {
+    res.writeHead(302, { Location: `/todo${url.search}` });
+    res.end();
+    return;
+  }
+
   // 1) 静态文件
   if (req.method === 'GET' && STATIC_FILES[pathname]) {
     const [file, contentType] = STATIC_FILES[pathname];
@@ -1550,6 +1685,192 @@ async function handleRequest(req, res) {
     } catch {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('网页文件还没准备好，请检查 public 文件夹。');
+    }
+    return;
+  }
+
+  // 1.5) 五三待办：自然语言拆分、查看、新增、修改和删除
+  if (req.method === 'POST' && pathname === '/api/todo/parse') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录再使用智能待办' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 8000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const text = String(body.text ?? '').replace(/\r\n/g, '\n').trim();
+    if (!text) {
+      sendJson(res, 400, { error: '先写一下你什么时候要做什么' });
+      return;
+    }
+    if (text.length > 4000) {
+      sendJson(res, 400, { error: '描述太长了，请控制在 4000 个字符以内' });
+      return;
+    }
+    const result = await aiParseTodoText(text);
+    sendJson(res, 200, { ok: true, ...result });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/todo/tasks') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录再查看待办' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    try {
+      const tasks = db.prepare(
+        `SELECT id,title,notes,due_date,priority,completed,completed_at,created_at,updated_at
+         FROM todo_tasks
+         WHERE name_key=?
+         ORDER BY
+           CASE WHEN completed=0 THEN 0 ELSE 1 END,
+           CASE WHEN due_date='' THEN '9999-12-31' ELSE due_date END,
+           CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
+           created_at DESC`,
+      ).all(key).map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        notes: String(row.notes),
+        dueDate: String(row.due_date),
+        priority: ['high', 'normal', 'low'].includes(row.priority) ? row.priority : 'normal',
+        completed: Boolean(row.completed),
+        completedAt: row.completed_at ? Number(row.completed_at) : null,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      }));
+      sendJson(res, 200, { ok: true, tasks });
+    } catch (error) {
+      console.error('读取待办失败：', error.message);
+      sendJson(res, 500, { error: '待办清单暂时没打开，请稍后再试' });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/todo/tasks') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录再添加待办' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 5000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const title = String(body.title ?? '').replace(/\s+/g, ' ').trim();
+    if (!title) {
+      sendJson(res, 400, { error: '待办名称不能为空' });
+      return;
+    }
+    if (title.length > 120) {
+      sendJson(res, 400, { error: '待办名称最多 120 个字' });
+      return;
+    }
+    const notes = String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1000);
+    const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate ?? '')) ? String(body.dueDate) : '';
+    const priority = ['high', 'normal', 'low'].includes(String(body.priority)) ? String(body.priority) : 'normal';
+    const id = randomUUID();
+    const now = Date.now();
+    try {
+      db.prepare(
+        `INSERT INTO todo_tasks
+         (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,0,NULL,?,?)`,
+      ).run(id, normalizeNameKey(session.name), title, notes, dueDate, priority, now, now);
+      sendJson(res, 201, {
+        ok: true,
+        task: { id, title, notes, dueDate, priority, completed: false, completedAt: null, createdAt: now, updatedAt: now },
+      });
+    } catch (error) {
+      console.error('添加待办失败：', error.message);
+      sendJson(res, 500, { error: '待办没有记上，请稍后再试' });
+    }
+    return;
+  }
+
+  const todoTaskMatch = pathname.match(/^\/api\/todo\/tasks\/([A-Za-z0-9-]+)$/);
+  if (todoTaskMatch && ['PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录再修改待办' });
+      return;
+    }
+    const id = todoTaskMatch[1];
+    const key = normalizeNameKey(session.name);
+    const row = db.prepare('SELECT * FROM todo_tasks WHERE id=? AND name_key=?').get(id, key);
+    if (!row) {
+      sendJson(res, 404, { error: '这条待办不存在或已经被删掉了' });
+      return;
+    }
+    if (req.method === 'DELETE') {
+      db.prepare('DELETE FROM todo_tasks WHERE id=? AND name_key=?').run(id, key);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 5000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const now = Date.now();
+    const title = body.title === undefined
+      ? String(row.title)
+      : String(body.title).replace(/\s+/g, ' ').trim();
+    if (!title) {
+      sendJson(res, 400, { error: '待办名称不能为空' });
+      return;
+    }
+    if (title.length > 120) {
+      sendJson(res, 400, { error: '待办名称最多 120 个字' });
+      return;
+    }
+    const notes = body.notes === undefined ? String(row.notes) : String(body.notes).replace(/\r\n/g, '\n').trim().slice(0, 1000);
+    const dueDate = body.dueDate === undefined
+      ? String(row.due_date)
+      : (/^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate)) ? String(body.dueDate) : '');
+    const priority = body.priority === undefined
+      ? (['high', 'normal', 'low'].includes(row.priority) ? row.priority : 'normal')
+      : (['high', 'normal', 'low'].includes(String(body.priority)) ? String(body.priority) : 'normal');
+    const completed = body.completed === undefined
+      ? Boolean(row.completed)
+      : Boolean(body.completed);
+    const completedAt = completed
+      ? (body.completed ? now : (row.completed_at ? Number(row.completed_at) : now))
+      : null;
+    try {
+      db.prepare(
+        `UPDATE todo_tasks
+         SET title=?,notes=?,due_date=?,priority=?,completed=?,completed_at=?,updated_at=?
+         WHERE id=? AND name_key=?`,
+      ).run(title, notes, dueDate, priority, completed ? 1 : 0, completedAt, now, id, key);
+      sendJson(res, 200, {
+        ok: true,
+        task: {
+          id,
+          title,
+          notes,
+          dueDate,
+          priority,
+          completed,
+          completedAt,
+          createdAt: Number(row.created_at),
+          updatedAt: now,
+        },
+      });
+    } catch (error) {
+      console.error('修改待办失败：', error.message);
+      sendJson(res, 500, { error: '待办没有改好，请稍后再试' });
     }
     return;
   }
@@ -1598,189 +1919,6 @@ async function handleRequest(req, res) {
       avatar: avatarUrlFor(user),
       vip: buildVipProfile(key, { claim: true }),
     });
-    return;
-  }
-
-  // 2.9) 待办事项：每个账号拥有独立任务列表
-  if (pathname.startsWith('/api/todo/tasks')) {
-    const session = getSessionFromRequest(req);
-    if (!session) {
-      sendJson(res, 401, { error: '请先登录后再使用待办事项' });
-      return;
-    }
-    const key = normalizeNameKey(session.name);
-    if (!users[key]) {
-      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
-      return;
-    }
-
-    const todoMatch = pathname.match(/^\/api\/todo\/tasks\/([A-Za-z0-9_-]+)$/);
-    const taskId = todoMatch ? todoMatch[1] : '';
-
-    if (req.method === 'GET' && pathname === '/api/todo/tasks') {
-      try {
-        const rows = db.prepare(
-          `SELECT id, title, notes, due_date, priority, completed, completed_at, created_at, updated_at
-           FROM todo_items
-           WHERE name_key = ?
-           ORDER BY completed ASC,
-                    CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END,
-                    due_date ASC,
-                    CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
-                    created_at DESC`,
-        ).all(key);
-        sendJson(res, 200, {
-          ok: true,
-          tasks: rows.map((row) => ({
-            id: row.id,
-            title: row.title,
-            notes: row.notes,
-            dueDate: row.due_date || '',
-            priority: row.priority,
-            completed: Boolean(row.completed),
-            completedAt: row.completed_at || null,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at,
-          })),
-        });
-      } catch (error) {
-        console.error('读取待办事项失败：', error.message);
-        sendJson(res, 500, { error: '待办事项没有加载成功，请稍后再试' });
-      }
-      return;
-    }
-
-    if (req.method === 'POST' && pathname === '/api/todo/tasks') {
-      let body;
-      try {
-        body = await readJsonBody(req, 20_000);
-      } catch (error) {
-        sendJson(res, error.status || 400, { error: error.message });
-        return;
-      }
-      const title = String(body.title || '').replace(/\s+/g, ' ').trim();
-      const notes = String(body.notes || '').trim();
-      const dueDate = String(body.dueDate || '').trim();
-      const priority = ['low', 'normal', 'high'].includes(body.priority) ? body.priority : 'normal';
-      if (!title) {
-        sendJson(res, 400, { error: '请输入待办事项名称' });
-        return;
-      }
-      if ([...title].length > 120) {
-        sendJson(res, 400, { error: '待办事项名称最多 120 个字' });
-        return;
-      }
-      if ([...notes].length > 1000) {
-        sendJson(res, 400, { error: '备注最多 1000 个字' });
-        return;
-      }
-      if (dueDate && !isValidDateOnly(dueDate)) {
-        sendJson(res, 400, { error: '截止日期格式不正确' });
-        return;
-      }
-      const now = Date.now();
-      const id = randomUUID();
-      try {
-        db.prepare(
-          `INSERT INTO todo_items
-           (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,0,NULL,?,?)`,
-        ).run(id, key, title, notes, dueDate || null, priority, now, now);
-        sendJson(res, 201, {
-          ok: true,
-          task: {
-            id, title, notes, dueDate, priority, completed: false,
-            completedAt: null, createdAt: now, updatedAt: now,
-          },
-        });
-      } catch (error) {
-        console.error('创建待办事项失败：', error.message);
-        sendJson(res, 500, { error: '待办事项没有创建成功，请稍后再试' });
-      }
-      return;
-    }
-
-    if (taskId && (req.method === 'PUT' || req.method === 'PATCH')) {
-      let body;
-      try {
-        body = await readJsonBody(req, 20_000);
-      } catch (error) {
-        sendJson(res, error.status || 400, { error: error.message });
-        return;
-      }
-      const current = db.prepare(
-        'SELECT id,title,notes,due_date,priority,completed FROM todo_items WHERE id=? AND name_key=?',
-      ).get(taskId, key);
-      if (!current) {
-        sendJson(res, 404, { error: '找不到这条待办事项' });
-        return;
-      }
-      const title = body.title === undefined
-        ? current.title
-        : String(body.title).replace(/\s+/g, ' ').trim();
-      const notes = body.notes === undefined ? current.notes : String(body.notes).trim();
-      const dueDate = body.dueDate === undefined ? (current.due_date || '') : String(body.dueDate).trim();
-      const priority = body.priority === undefined
-        ? current.priority
-        : (['low', 'normal', 'high'].includes(body.priority) ? body.priority : current.priority);
-      const completed = body.completed === undefined
-        ? Boolean(current.completed)
-        : Boolean(body.completed);
-      if (!title) {
-        sendJson(res, 400, { error: '待办事项名称不能为空' });
-        return;
-      }
-      if ([...title].length > 120 || [...notes].length > 1000) {
-        sendJson(res, 400, { error: '名称最多 120 个字，备注最多 1000 个字' });
-        return;
-      }
-      if (dueDate && !isValidDateOnly(dueDate)) {
-        sendJson(res, 400, { error: '截止日期格式不正确' });
-        return;
-      }
-      const now = Date.now();
-      try {
-        db.prepare(
-          `UPDATE todo_items
-           SET title=?, notes=?, due_date=?, priority=?, completed=?, completed_at=?,
-               updated_at=?
-           WHERE id=? AND name_key=?`,
-        ).run(
-          title, notes, dueDate || null, priority, completed ? 1 : 0,
-          completed ? now : null, now, taskId, key,
-        );
-        sendJson(res, 200, {
-          ok: true,
-          task: {
-            id: taskId, title, notes, dueDate, priority, completed,
-            completedAt: completed ? now : null, updatedAt: now,
-          },
-        });
-      } catch (error) {
-        console.error('更新待办事项失败：', error.message);
-        sendJson(res, 500, { error: '待办事项没有更新成功，请稍后再试' });
-      }
-      return;
-    }
-
-    if (taskId && req.method === 'DELETE') {
-      try {
-        const result = db.prepare(
-          'DELETE FROM todo_items WHERE id=? AND name_key=?',
-        ).run(taskId, key);
-        if (!result.changes) {
-          sendJson(res, 404, { error: '找不到这条待办事项' });
-          return;
-        }
-        sendJson(res, 200, { ok: true, id: taskId });
-      } catch (error) {
-        console.error('删除待办事项失败：', error.message);
-        sendJson(res, 500, { error: '待办事项没有删除成功，请稍后再试' });
-      }
-      return;
-    }
-
-    sendJson(res, 404, { error: '待办事项接口不存在' });
     return;
   }
 

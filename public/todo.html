@@ -58,6 +58,37 @@
           <p class="section-kicker">随手记</p>
           <h2 id="composeTitle">记一件事</h2>
 
+          <section class="ai-compose" aria-labelledby="aiComposeTitle">
+            <div class="ai-compose-head">
+              <div>
+                <p class="section-kicker">AI 智能拆分</p>
+                <h3 id="aiComposeTitle">说一句你要做的事</h3>
+              </div>
+              <span class="ai-badge" id="aiSourceBadge">智能模式</span>
+            </div>
+            <textarea
+              id="aiTaskText"
+              rows="4"
+              maxlength="4000"
+              placeholder="例如：明天上午交数学作业，下午3点去图书馆还书，周六整理科学实验报告"
+            ></textarea>
+            <div class="ai-compose-actions">
+              <span class="ai-tip">AI 会自动拆成多条待办并识别日期、优先级。</span>
+              <button class="primary-btn ai-btn" id="aiParseBtn" type="button">AI 自动整理</button>
+            </div>
+            <p class="form-error" id="aiError" role="alert" hidden></p>
+            <div class="ai-preview" id="aiPreview" hidden>
+              <div class="ai-preview-head">
+                <strong>拆出来的待办</strong>
+                <button class="text-btn" id="aiSelectAllBtn" type="button">全选</button>
+              </div>
+              <ul class="ai-preview-list" id="aiPreviewList"></ul>
+              <button class="secondary-btn ai-add-btn" id="aiAddBtn" type="button">添加选中的待办</button>
+            </div>
+          </section>
+
+          <div class="compose-divider"><span>或手动记一条</span></div>
+
           <form id="addForm" novalidate>
             <label class="field-label" for="taskTitle">要做什么</label>
             <input

@@ -19,6 +19,14 @@
     taskNotes: $('taskNotes'),
     addError: $('addError'),
     addBtn: $('addBtn'),
+    aiTaskText: $('aiTaskText'),
+    aiParseBtn: $('aiParseBtn'),
+    aiError: $('aiError'),
+    aiSourceBadge: $('aiSourceBadge'),
+    aiPreview: $('aiPreview'),
+    aiPreviewList: $('aiPreviewList'),
+    aiSelectAllBtn: $('aiSelectAllBtn'),
+    aiAddBtn: $('aiAddBtn'),
     loadingState: $('loadingState'),
     signedOutState: $('signedOutState'),
     errorState: $('errorState'),
@@ -57,6 +65,9 @@
     editingId: null,
     savingEdit: false,
     busyIds: new Set(),
+    aiTasks: [],
+    aiParsing: false,
+    aiAdding: false,
   };
 
   let toastTimer = null;
@@ -659,11 +670,172 @@
     showToast('删掉了。');
   }
 
+  function normalizeAiTask(raw, index) {
+    const source = raw && typeof raw === 'object' ? raw : {};
+    return {
+      id: `ai-${index}-${Date.now()}`,
+      title: String(source.title || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      notes: String(source.notes || '').replace(/\r\n/g, '\n').trim().slice(0, 1000),
+      dueDate: /^\d{4}-\d{2}-\d{2}$/.test(String(source.dueDate || ''))
+        ? String(source.dueDate)
+        : '',
+      priority: ['high', 'normal', 'low'].includes(source.priority) ? source.priority : 'normal',
+      selected: true,
+    };
+  }
+
+  function renderAiPreview() {
+    if (!els.aiPreview || !els.aiPreviewList) return;
+    els.aiPreview.hidden = state.aiTasks.length === 0;
+    els.aiPreviewList.innerHTML = '';
+    for (const task of state.aiTasks) {
+      const li = document.createElement('li');
+      li.className = 'ai-preview-item';
+      li.dataset.aiId = task.id;
+
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = task.selected;
+      check.setAttribute('aria-label', `选择「${task.title}」`);
+      check.addEventListener('change', () => {
+        task.selected = check.checked;
+      });
+
+      const copy = document.createElement('div');
+      copy.className = 'ai-preview-copy';
+      const title = document.createElement('strong');
+      title.textContent = task.title;
+      copy.appendChild(title);
+
+      const meta = document.createElement('span');
+      const due = task.dueDate ? dueInfo(task.dueDate, false).text : '没定日期';
+      const priority = PRIORITY_LABEL[task.priority] || '一般';
+      meta.textContent = `${due} · ${priority}`;
+      copy.appendChild(meta);
+
+      if (task.notes) {
+        const notes = document.createElement('p');
+        notes.textContent = task.notes;
+        copy.appendChild(notes);
+      }
+
+      li.append(check, copy);
+      els.aiPreviewList.appendChild(li);
+    }
+  }
+
+  async function parseAiTasks() {
+    if (state.aiParsing) return;
+    const text = els.aiTaskText.value.replace(/\r\n/g, '\n').trim();
+    if (!text) {
+      setFormError(els.aiError, '先写一下什么时候要做什么。');
+      els.aiTaskText.focus();
+      return;
+    }
+    setFormError(els.aiError, '');
+    state.aiParsing = true;
+    els.aiParseBtn.disabled = true;
+    els.aiParseBtn.textContent = '正在整理…';
+    els.aiSourceBadge.textContent = '智能处理中';
+    try {
+      const result = await api('/api/todo/parse', {
+        method: 'POST',
+        body: { text },
+      });
+      if (result.status === 401) {
+        sessionExpired();
+        return;
+      }
+      if (!result.ok || !Array.isArray(result.data.tasks)) {
+        throw new Error(result.data.error || 'AI 没有整理出来，再试一次。');
+      }
+      state.aiTasks = result.data.tasks
+        .map(normalizeAiTask)
+        .filter((task) => task.title);
+      els.aiSourceBadge.textContent = result.data.source === 'ai' ? 'AI 已整理' : '智能本地整理';
+      renderAiPreview();
+      if (!state.aiTasks.length) {
+        setFormError(els.aiError, '没有拆出待办，请把事情说得再具体一点。');
+      } else {
+        showToast(`整理出了 ${state.aiTasks.length} 条待办。`);
+      }
+    } catch (error) {
+      setFormError(els.aiError, error.message || '整理失败，请再试一次。');
+    } finally {
+      state.aiParsing = false;
+      els.aiParseBtn.disabled = false;
+      els.aiParseBtn.textContent = 'AI 自动整理';
+    }
+  }
+
+  function selectAllAiTasks() {
+    const selectedCount = state.aiTasks.filter((task) => task.selected).length;
+    const next = selectedCount !== state.aiTasks.length;
+    for (const task of state.aiTasks) task.selected = next;
+    renderAiPreview();
+  }
+
+  async function addSelectedAiTasks() {
+    if (state.aiAdding) return;
+    const selected = state.aiTasks.filter((task) => task.selected);
+    if (!selected.length) {
+      setFormError(els.aiError, '先选择至少一条待办。');
+      return;
+    }
+    setFormError(els.aiError, '');
+    state.aiAdding = true;
+    els.aiAddBtn.disabled = true;
+    els.aiAddBtn.textContent = '正在添加…';
+    let added = 0;
+    for (const task of selected) {
+      const result = await api('/api/todo/tasks', {
+        method: 'POST',
+        body: {
+          title: task.title,
+          notes: task.notes,
+          dueDate: task.dueDate,
+          priority: task.priority,
+        },
+      });
+      if (result.status === 401) {
+        sessionExpired();
+        return;
+      }
+      if (result.ok && result.data.task) {
+        state.tasks.push(normalizeTask(result.data.task));
+        added += 1;
+      }
+    }
+    state.aiAdding = false;
+    els.aiAddBtn.disabled = false;
+    els.aiAddBtn.textContent = '添加选中的待办';
+    state.aiTasks = [];
+    els.aiTaskText.value = '';
+    renderAiPreview();
+    els.aiSourceBadge.textContent = '智能模式';
+    sortTasks();
+    if (state.filter === 'done') state.filter = 'open';
+    render();
+    showToast(added ? `已添加 ${added} 条待办。` : '没有添加成功，再试一次。');
+  }
+
   function bindEvents() {
     els.addForm.addEventListener('submit', addTask);
     els.addForm.addEventListener('input', () => {
       if (!els.addError.hidden) setFormError(els.addError, '');
     });
+    els.aiParseBtn.addEventListener('click', parseAiTasks);
+    els.aiTaskText.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        parseAiTasks();
+      }
+    });
+    els.aiTaskText.addEventListener('input', () => {
+      if (!els.aiError.hidden) setFormError(els.aiError, '');
+    });
+    els.aiSelectAllBtn.addEventListener('click', selectAllAiTasks);
+    els.aiAddBtn.addEventListener('click', addSelectedAiTasks);
 
     els.filters.addEventListener('click', (event) => {
       const button = event.target.closest('.filter-btn');
