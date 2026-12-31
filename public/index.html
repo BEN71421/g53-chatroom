@@ -318,6 +318,7 @@
           <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
           <div class="composer-box">
             <button class="icon-btn emoji-btn" id="emojiBtn" type="button" title="选择表情" aria-label="选择表情" data-i18n-title="选择表情" data-i18n-aria-label="选择表情">😊</button>
+            <button class="icon-btn voice-btn" id="voiceBtn" type="button" title="发语音" aria-label="发语音">🎤</button>
             <textarea id="input" rows="1" maxlength="500" placeholder="说点什么吧… 输入 @ 可以私聊同学" disabled></textarea>
             <button class="send-btn" id="sendBtn" type="button" disabled>
               <span data-i18n="发送">发送</span>
@@ -338,16 +339,48 @@
             <h3 id="privateChatTitle" data-i18n="私聊">私聊</h3>
             <p id="privateChatStatus">…</p>
           </div>
+          <button class="icon-btn call-start-btn" id="privateCallBtn" type="button" title="语音通话" aria-label="语音通话">📞</button>
           <button class="icon-btn" id="privateChatCloseBtn" type="button" aria-label="关闭私聊" data-i18n-aria-label="关闭私聊">✕</button>
         </div>
         <div class="private-chat-messages" id="privateChatMessages"></div>
         <div class="private-chat-notice" id="privateChatNotice" hidden></div>
         <footer class="private-chat-composer">
+          <button class="icon-btn voice-btn" id="privateVoiceBtn" type="button" title="发语音" aria-label="发语音">🎤</button>
           <textarea id="privateChatInput" rows="1" maxlength="500" placeholder="输入私聊内容…" data-i18n-placeholder="输入私聊内容…"></textarea>
           <button class="send-btn" id="privateChatSendBtn" type="button" disabled data-i18n="发送">发送</button>
         </footer>
       </div>
     </div>
+
+    <!-- 录音条：点 🎤 开始，点「发送语音」结束并发送 -->
+    <div class="voice-recorder" id="voiceRecorder" hidden role="status" aria-live="polite">
+      <span class="voice-rec-dot" aria-hidden="true"></span>
+      <span class="voice-rec-label">正在录音</span>
+      <strong id="voiceRecTime">0:00</strong>
+      <span class="voice-rec-hint">最长 60 秒</span>
+      <button class="voice-rec-btn voice-rec-cancel" id="voiceCancelBtn" type="button">取消</button>
+      <button class="voice-rec-btn voice-rec-send" id="voiceSendBtn" type="button">发送语音</button>
+    </div>
+
+    <!-- 语音通话：来电 / 呼叫 / 通话中 -->
+    <div class="call-overlay" id="callOverlay" hidden>
+      <section class="call-card" role="dialog" aria-modal="true" aria-labelledby="callTitle">
+        <div class="avatar call-avatar" id="callAvatar" aria-hidden="true">?</div>
+        <p class="call-eyebrow" id="callEyebrow">语音通话</p>
+        <h2 class="call-title" id="callTitle">…</h2>
+        <p class="call-status" id="callStatus">…</p>
+        <div class="call-actions" id="callActions">
+          <button class="call-btn call-btn-accept" id="callAcceptBtn" type="button">接听</button>
+          <button class="call-btn call-btn-decline" id="callDeclineBtn" type="button">拒绝</button>
+        </div>
+        <div class="call-actions" id="callInCallActions" hidden>
+          <button class="call-btn call-btn-mute" id="callMuteBtn" type="button">静音</button>
+          <button class="call-btn call-btn-decline" id="callHangupBtn" type="button">挂断</button>
+        </div>
+        <p class="call-tip" id="callTip">只在本站内语音通话，不会拨打电话号码。</p>
+      </section>
+    </div>
+    <audio id="callAudio" autoplay playsinline hidden></audio>
 
     <!-- 昵称弹窗 -->
     <div class="modal-overlay" id="nameModal" hidden>
@@ -583,6 +616,16 @@
                 </span>
                 <span class="switch">
                   <input type="checkbox" id="soundToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="setting-row" for="pushToggle">
+                <span class="setting-copy">
+                  <span class="setting-name">离线通知</span>
+                  <span class="setting-desc" id="pushStatusText">开启后，即使网页没打开，收到新消息也会弹系统通知。</span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="pushToggle">
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>

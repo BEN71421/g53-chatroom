@@ -3,12 +3,25 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import {
+  createCipheriv,
+  createECDH,
+  createHash,
+  createHmac,
+  createPrivateKey,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  scryptSync,
+  sign as signPayload,
+  timingSafeEqual,
+} from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createAiService } from './ai-service.js';
+import { encryptWebPushPayload } from './web-push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -42,6 +55,10 @@ const SESSION_COOKIE = 'g53_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 学生登录有效期 30 天
 const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 64;
+const VOICE_MAX_BYTES = 1_500_000;       // 单条语音最大约 1.5 MB（60 秒以内）
+const VOICE_MAX_DURATION_MS = 60_000;    // 单条语音最长 60 秒
+const CALL_RING_TIMEOUT_MS = 60_000;     // 电话响铃 60 秒无人接听自动结束
+const PUSH_TTL_SECONDS = 3600;
 
 // ---------- VIP 会员与 五三币 ----------
 const VIP_TIERS = Object.freeze({
@@ -65,7 +82,9 @@ const STATIC_FILES = {
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/branding/53-logo-primary.svg': ['branding/53-logo-primary.svg', 'image/svg+xml'],
+  '/branding/53-logo-icon.png': ['branding/53-logo-icon.png', 'image/png'],
   '/sounds/notify.wav': ['sounds/notify.wav', 'audio/wav'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
   '/admin': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.html': ['admin.html', 'text/html; charset=utf-8'],
   '/admin.css': ['admin.css', 'text/css; charset=utf-8'],
@@ -205,6 +224,27 @@ db.exec(`
     created_at INTEGER NOT NULL,
     PRIMARY KEY (poll_id, name_key)
   );
+  CREATE TABLE IF NOT EXISTS voice_clips (
+    id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL DEFAULT 'public',
+    from_name TEXT NOT NULL,
+    to_name TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    size INTEGER NOT NULL DEFAULT 0,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    expiration_time INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS ai_conversations (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
@@ -239,6 +279,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ai_pending_owner ON ai_pending_actions(owner_key, status);
   CREATE INDEX IF NOT EXISTS idx_polls_created ON polls(created_at);
   CREATE INDEX IF NOT EXISTS idx_poll_votes_poll ON poll_votes(poll_id);
+  CREATE INDEX IF NOT EXISTS idx_voice_clips_scope ON voice_clips(scope);
+  CREATE INDEX IF NOT EXISTS idx_push_subscriptions_name ON push_subscriptions(name_key);
 `);
 try {
   const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
@@ -289,8 +331,31 @@ const banned = new Map();
 // uid -> 解禁时间戳（被"请出"后的冷却时间，不写入磁盘）
 const kicks = new Map();
 
+function loadVoiceMeta(scope) {
+  const map = new Map();
+  try {
+    const rows = db.prepare('SELECT id, mime, duration_ms, size FROM voice_clips WHERE scope = ?').all(scope);
+    for (const row of rows) {
+      map.set(String(row.id), {
+        mime: String(row.mime || ''),
+        durationMs: Number(row.duration_ms) || 0,
+        size: Number(row.size) || 0,
+      });
+    }
+  } catch (error) {
+    console.warn('⚠️ 读取语音信息失败：', error.message);
+  }
+  return map;
+}
+
+function withVoiceFields(message, voiceMap) {
+  const voice = voiceMap.get(String(message.id));
+  return voice ? { ...message, kind: 'voice', voice } : message;
+}
+
 async function loadHistory() {
   try {
+    const voiceMap = loadVoiceMeta('public');
     history = db
       .prepare('SELECT id, name, cid, uid, text, time FROM messages ORDER BY time ASC, rowid ASC')
       .all()
@@ -302,7 +367,8 @@ async function loadHistory() {
         text: String(m.text),
         time: Number(m.time),
       }))
-      .slice(-MAX_HISTORY);
+      .slice(-MAX_HISTORY)
+      .map((m) => withVoiceFields(m, voiceMap));
   } catch (error) {
     console.warn('⚠️ 读取聊天记录失败，将使用空记录：', error.message);
   }
@@ -314,6 +380,7 @@ function persistHistory() {
     runInTransaction(() => {
       db.exec('DELETE FROM messages');
       for (const m of history) insert.run(m.id, m.name, m.cid, m.uid, m.text, m.time);
+      db.exec("DELETE FROM voice_clips WHERE scope = 'public' AND id NOT IN (SELECT id FROM messages)");
     });
   } catch (error) {
     console.error('⚠️ 保存聊天记录失败：', error.message);
@@ -322,6 +389,7 @@ function persistHistory() {
 
 async function loadPrivateHistory() {
   try {
+    const voiceMap = loadVoiceMeta('private');
     privateHistory = db
       .prepare('SELECT id, from_name, to_name, text, time FROM private_messages ORDER BY time ASC, rowid ASC')
       .all()
@@ -333,7 +401,8 @@ async function loadPrivateHistory() {
         text: String(m.text),
         time: Number(m.time),
       }))
-      .slice(-MAX_PRIVATE_HISTORY);
+      .slice(-MAX_PRIVATE_HISTORY)
+      .map((m) => withVoiceFields(m, voiceMap));
   } catch (error) {
     console.warn('⚠️ 读取私聊记录失败，将使用空记录：', error.message);
   }
@@ -345,6 +414,7 @@ function persistPrivateHistory() {
     runInTransaction(() => {
       db.exec('DELETE FROM private_messages');
       for (const m of privateHistory) insert.run(m.id, m.from, m.to, m.text, m.time);
+      db.exec("DELETE FROM voice_clips WHERE scope = 'private' AND id NOT IN (SELECT id FROM private_messages)");
     });
   } catch (error) {
     console.error('⚠️ 保存私聊记录失败：', error.message);
@@ -1410,6 +1480,7 @@ function removeClient(connId) {
   if (!clients.has(connId)) return;
   clients.delete(connId);
   broadcastOnline();
+  cleanupCallsForOffline();
 }
 
 function broadcast(event, data) {
@@ -1740,6 +1811,242 @@ function buildLeaderboardPayload(viewerKey) {
   };
 }
 
+// ---------- 语音消息、语音通话信令、离线推送（Web Push） ----------
+const VOICE_MESSAGE_TEXT = '[语音消息]';
+
+function normalizeVoiceMime(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (!raw) return '';
+  const parts = raw.split(';').map((part) => part.trim()).filter(Boolean);
+  const base = parts.shift();
+  const allowed = new Set([
+    'audio/webm',
+    'audio/ogg',
+    'audio/mp4',
+    'audio/mpeg',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/x-m4a',
+    'audio/aac',
+  ]);
+  if (!allowed.has(base)) return '';
+  let codecs = '';
+  for (const part of parts) {
+    if (part.startsWith('codecs=')) codecs = part.slice(7).replace(/["']/g, '').trim();
+  }
+  if (codecs && !/^[a-z0-9._,+-]{1,60}$/i.test(codecs)) return base;
+  return codecs ? `${base};codecs=${codecs}` : base;
+}
+
+function parseVoiceDataUrl(value) {
+  if (typeof value !== 'string') return null;
+  const comma = value.indexOf(',');
+  if (comma < 0) return null;
+  const head = value.slice(0, comma);
+  if (!head.startsWith('data:') || !head.endsWith(';base64')) return null;
+  const mime = normalizeVoiceMime(head.slice('data:'.length, -';base64'.length));
+  if (!mime) return null;
+  const base64 = value.slice(comma + 1);
+  if (base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+  if (base64.length > Math.ceil(VOICE_MAX_BYTES / 3) * 4) return null;
+  const data = Buffer.from(base64, 'base64');
+  if (!data.length || data.length > VOICE_MAX_BYTES) return null;
+  return { mime, data };
+}
+
+// —— 语音通话：服务器只做信令转发（SDP / ICE），声音是同学之间 WebRTC 直连 ——
+const calls = new Map(); // callId -> { id, callerKey, callerName, calleeKey, calleeName, status, createdAt, lastActivity }
+
+function isNameOnline(name) {
+  const key = normalizeNameKey(name);
+  for (const client of clients.values()) {
+    if (normalizeNameKey(client.name) === key) return true;
+  }
+  return false;
+}
+
+function findActiveCall(nameKey) {
+  for (const call of calls.values()) {
+    if (call.callerKey === nameKey || call.calleeKey === nameKey) return call;
+  }
+  return null;
+}
+
+function cleanupStaleCalls(now = Date.now()) {
+  for (const [id, call] of [...calls]) {
+    if (call.status === 'ringing' && now - call.createdAt >= CALL_RING_TIMEOUT_MS) {
+      calls.delete(id);
+      sendToUsers('callEnded', { callId: id, reason: 'timeout' }, [call.callerName, call.calleeName]);
+      continue;
+    }
+    // 已经接通的通话不会自动超时；只有异常残留很长时间才清掉，避免一直占线
+    if (call.status !== 'ringing' && now - (call.lastActivity || call.createdAt) > 2 * 60 * 60 * 1000) {
+      calls.delete(id);
+    }
+  }
+}
+
+function cleanupCallsForOffline() {
+  for (const [id, call] of [...calls]) {
+    const callerOnline = isNameOnline(call.callerName);
+    const calleeOnline = isNameOnline(call.calleeName);
+    if (callerOnline && calleeOnline) continue;
+    calls.delete(id);
+    sendToUsers('callEnded', { callId: id, reason: 'ended' }, [call.callerName, call.calleeName]);
+  }
+}
+
+// —— 离线推送：网页没打开（没有 SSE 连接）时，由系统通知提醒 ——
+let vapidCache = null;
+
+function getVapidKeys() {
+  if (vapidCache) return vapidCache;
+  try {
+    const stored = JSON.parse(getSetting('web_push_vapid') || 'null');
+    if (stored && typeof stored.publicKey === 'string' && stored.privateKeyJwk && stored.privateKeyJwk.d) {
+      vapidCache = {
+        publicKey: stored.publicKey,
+        privateKey: createPrivateKey({ key: stored.privateKeyJwk, format: 'jwk' }),
+      };
+      return vapidCache;
+    }
+  } catch {
+    // 密钥损坏时重新生成
+  }
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const privateKeyJwk = pair.privateKey.export({ format: 'jwk' });
+  const publicKey = Buffer.concat([
+    Buffer.from([0x04]),
+    Buffer.from(privateKeyJwk.x, 'base64url'),
+    Buffer.from(privateKeyJwk.y, 'base64url'),
+  ]).toString('base64url');
+  setSetting('web_push_vapid', JSON.stringify({ publicKey, privateKeyJwk }));
+  vapidCache = { publicKey, privateKey: createPrivateKey({ key: privateKeyJwk, format: 'jwk' }) };
+  return vapidCache;
+}
+
+function buildVapidAuthorization(endpoint) {
+  const vapid = getVapidKeys();
+  const audience = new URL(endpoint).origin;
+  const header = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url');
+  const claims = Buffer.from(
+    JSON.stringify({
+      aud: audience,
+      exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
+      sub: String(process.env.WEB_PUSH_SUBJECT || 'https://g5-3-chatroom-production.up.railway.app/').slice(0, 240),
+    }),
+  ).toString('base64url');
+  const unsigned = `${header}.${claims}`;
+  const signature = signPayload('sha256', Buffer.from(unsigned), {
+    key: vapid.privateKey,
+    dsaEncoding: 'ieee-p1363',
+  }).toString('base64url');
+  return `vapid t=${unsigned}.${signature}, k=${vapid.publicKey}`;
+}
+
+async function sendWebPush(subscription, payload) {
+  if (!subscription || !subscription.endpoint || !subscription.p256dh || !subscription.auth) return false;
+  let endpointUrl;
+  try {
+    endpointUrl = new URL(subscription.endpoint);
+  } catch {
+    return false;
+  }
+  if (endpointUrl.protocol !== 'https:') return false;
+  let body;
+  try {
+    body = encryptWebPushPayload(subscription, Buffer.from(JSON.stringify(payload), 'utf8'));
+  } catch (error) {
+    console.warn('⚠️ Web Push 加密失败：', error.message);
+    return false;
+  }
+  let authorization;
+  try {
+    authorization = buildVapidAuthorization(subscription.endpoint);
+  } catch (error) {
+    console.warn('⚠️ Web Push 签名失败：', error.message);
+    return false;
+  }
+  try {
+    const response = await fetch(subscription.endpoint, {
+      method: 'POST',
+      headers: {
+        TTL: String(PUSH_TTL_SECONDS),
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        Urgency: 'normal',
+        Authorization: authorization,
+      },
+      body,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return true;
+    const detail = await response.text().catch(() => '');
+    if (response.status === 404 || response.status === 410) {
+      try {
+        db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(subscription.endpoint);
+      } catch {
+        // ignore
+      }
+    } else {
+      console.warn('⚠️ Web Push 被推送服务拒绝：', response.status, detail.slice(0, 200));
+    }
+  } catch (error) {
+    console.warn('⚠️ Web Push 发送失败：', error.message);
+  }
+  return false;
+}
+
+function buildPushPreview(message, isPrivate) {
+  let preview = message && message.kind === 'voice'
+    ? '🎤 发来一条语音消息'
+    : String((message && message.text) || '').replace(/\s+/g, ' ').trim();
+  if (!preview) preview = '有新消息';
+  const chars = [...preview];
+  if (chars.length > 90) preview = `${chars.slice(0, 90).join('')}…`;
+  return isPrivate ? preview : `${message.name}：${preview}`;
+}
+
+function scheduleOfflinePush(message, isPrivate = false) {
+  try {
+    const onlineKeys = new Set([...clients.values()].map((client) => normalizeNameKey(client.name)));
+    setImmediate(() => {
+      (async () => {
+        let rows = [];
+        try {
+          rows = db.prepare('SELECT endpoint, name_key, p256dh, auth FROM push_subscriptions').all();
+        } catch {
+          return;
+        }
+        if (!rows.length) return;
+        const senderKey = normalizeNameKey(isPrivate ? message.from : message.name);
+        const recipientKey = isPrivate ? normalizeNameKey(message.to) : '';
+        for (const row of rows) {
+          const key = String(row.name_key || '');
+          if (isPrivate) {
+            if (key !== recipientKey) continue;
+          } else if (key === senderKey) {
+            continue;
+          }
+          if (onlineKeys.has(key)) continue; // 页面开着，会收到原来的“清泉叮咚”和实时消息
+          const payload = {
+            title: isPrivate ? `${message.from} 私聊了你` : 'G5-3 聊天室',
+            body: buildPushPreview(message, isPrivate),
+            icon: '/branding/53-logo-icon.png',
+            badge: '/branding/53-logo-icon.png',
+            url: '/',
+            tag: `g53-${isPrivate ? 'pm' : 'msg'}-${message.id}`,
+            at: message.time,
+          };
+          await sendWebPush(row, payload);
+        }
+      })().catch((error) => console.warn('⚠️ 离线推送出错：', error.message));
+    });
+  } catch (error) {
+    console.warn('⚠️ 准备离线推送失败：', error.message);
+  }
+}
+
 function buildAdminState() {
   const todoRows = db.prepare(
     `SELECT id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at
@@ -1979,6 +2286,7 @@ async function aiSendAnnouncement(text) {
   if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
   await persistHistory();
   broadcast('message', message);
+  scheduleOfflinePush(message, false);
   return message;
 }
 
@@ -3009,6 +3317,11 @@ async function handleRequest(req, res) {
     } catch (error) {
       console.warn('⚠️ 删除账号时清理头像失败：', error.message);
     }
+    try {
+      db.prepare('DELETE FROM push_subscriptions WHERE name_key = ?').run(key);
+    } catch (error) {
+      console.warn('⚠️ 删除账号时清理离线通知订阅失败：', error.message);
+    }
     // Jack 以前获得的红钻保留；其他账号注销后钱包也一起删除
     if (!VIP_LEGACY_RED_NAMES.has(key)) {
       vipWallets.delete(key);
@@ -3217,6 +3530,7 @@ async function handleRequest(req, res) {
       }
       await persistPrivateHistory();
       sendToUsers('privateMessage', privateMessage, [sender.name, mention.to]);
+      scheduleOfflinePush(privateMessage, true);
       sendJson(res, 201, { ok: true, message: privateMessage, private: true });
       return;
     }
@@ -3234,6 +3548,7 @@ async function handleRequest(req, res) {
     if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
     await persistHistory();
     broadcast('message', message);
+    scheduleOfflinePush(message, false);
     sendJson(res, 201, { ok: true, message });
     return;
   }
@@ -3287,6 +3602,516 @@ async function handleRequest(req, res) {
       name: message.name,
       notice: `${message.name} 撤回了一条消息`,
     });
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  // 5.5) 发语音消息（公开或私聊）
+  if (req.method === 'POST' && pathname === '/api/messages/voice') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再发语音' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 3_000_000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const cid = cleanCid(body.cid);
+    const sender = cid ? findClientByCid(cid) : null;
+    if (!sender) {
+      sendJson(res, 400, { error: '还没连接好，请等一秒再发送' });
+      return;
+    }
+    if (sender.sessionToken !== session.token) {
+      sendJson(res, 403, { error: '登录状态已经变化，请刷新页面后再试' });
+      return;
+    }
+    const block = blockReason(sender.uid);
+    if (block === 'ban') {
+      sendJson(res, 403, { error: '你已被管理员移出聊天室，无法继续发言' });
+      return;
+    }
+    if (block === 'kick') {
+      sendJson(res, 403, { error: '你被管理员请出了聊天室，稍后再来吧' });
+      return;
+    }
+    if (block === 'mute') {
+      sendJson(res, 403, { error: '你已被管理员禁言，暂时不能发言' });
+      return;
+    }
+    const parsed = parseVoiceDataUrl(body.data);
+    if (!parsed) {
+      sendJson(res, 400, { error: '语音格式不支持，或者文件太大了（最长 60 秒、约 1.5 MB）' });
+      return;
+    }
+    const rawDuration = Number(body.durationMs);
+    const durationMs = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 0;
+    if (durationMs > VOICE_MAX_DURATION_MS) {
+      sendJson(res, 400, { error: '语音最长 60 秒，请分段发送' });
+      return;
+    }
+    if (isFlooding(cid)) {
+      sendJson(res, 429, { error: '发得太快啦，休息几秒再发吧～' });
+      return;
+    }
+    const rawTo = cleanShortText(body.to || '');
+    const isPrivate = Boolean(rawTo);
+    let target = null;
+    if (isPrivate) {
+      const targetKey = normalizeNameKey(rawTo);
+      target = users[targetKey] || null;
+      if (!target) {
+        sendJson(res, 400, { error: '对方还没有注册账号，暂时不能发私聊语音' });
+        return;
+      }
+      if (targetKey === normalizeNameKey(sender.name)) {
+        sendJson(res, 400, { error: '不能私聊自己哦' });
+        return;
+      }
+    }
+    const id = randomUUID();
+    const now = Date.now();
+    try {
+      db.prepare(
+        `INSERT INTO voice_clips (id, scope, from_name, to_name, mime, duration_ms, size, data, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        isPrivate ? 'private' : 'public',
+        sender.name,
+        target ? target.name : '',
+        parsed.mime,
+        durationMs,
+        parsed.data.length,
+        parsed.data,
+        now,
+      );
+    } catch (error) {
+      console.error('保存语音失败：', error.message);
+      sendJson(res, 500, { error: '语音没有保存成功，请稍后再试' });
+      return;
+    }
+    const voice = { mime: parsed.mime, durationMs, size: parsed.data.length };
+    const vip = vipTierFor(normalizeNameKey(sender.name));
+    if (isPrivate) {
+      const privateMessage = {
+        id,
+        type: 'private',
+        from: sender.name,
+        to: target.name,
+        text: VOICE_MESSAGE_TEXT,
+        time: now,
+        kind: 'voice',
+        voice,
+        vip,
+      };
+      privateHistory.push(privateMessage);
+      if (privateHistory.length > MAX_PRIVATE_HISTORY) {
+        privateHistory = privateHistory.slice(-MAX_PRIVATE_HISTORY);
+      }
+      await persistPrivateHistory();
+      sendToUsers('privateMessage', privateMessage, [sender.name, target.name]);
+      scheduleOfflinePush(privateMessage, true);
+      sendJson(res, 201, { ok: true, message: privateMessage, private: true });
+      return;
+    }
+    const message = {
+      id,
+      name: sender.name,
+      cid: sender.cid,
+      uid: sender.uid,
+      text: VOICE_MESSAGE_TEXT,
+      time: now,
+      kind: 'voice',
+      voice,
+      vip,
+    };
+    history.push(message);
+    if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+    await persistHistory();
+    broadcast('message', message);
+    scheduleOfflinePush(message, false);
+    sendJson(res, 201, { ok: true, message });
+    return;
+  }
+
+  // 5.6) 播放语音：需要登录；私聊语音只有发送者和接收者能听
+  const voiceMatch = pathname.match(/^\/api\/voice\/([A-Za-z0-9-]+)$/);
+  if (req.method === 'GET' && voiceMatch) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('请先登录');
+      return;
+    }
+    let row = null;
+    try {
+      row = db
+        .prepare('SELECT id, scope, from_name, to_name, mime, data FROM voice_clips WHERE id = ?')
+        .get(voiceMatch[1]);
+    } catch {
+      row = null;
+    }
+    if (!row) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('没有这条语音');
+      return;
+    }
+    if (row.scope === 'private') {
+      const viewerKey = normalizeNameKey(session.name);
+      if (viewerKey !== normalizeNameKey(row.from_name) && viewerKey !== normalizeNameKey(row.to_name)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('不能听别人的私聊语音');
+        return;
+      }
+    }
+    const data = Buffer.from(row.data);
+    const total = data.length;
+    const baseHeaders = {
+      'Content-Type': row.mime || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    };
+    const range = req.headers.range;
+    if (range) {
+      const matchRange = /^bytes=(\d*)-(\d*)$/.exec(String(range));
+      if (matchRange) {
+        let start = matchRange[1] ? Number(matchRange[1]) : 0;
+        let end = matchRange[2] ? Number(matchRange[2]) : total - 1;
+        if (matchRange[1] === '' && matchRange[2]) {
+          // bytes=-500：最后 500 字节
+          start = Math.max(0, total - Number(matchRange[2]));
+          end = total - 1;
+        }
+        if (Number.isFinite(start) && Number.isFinite(end)) {
+          start = Math.max(0, Math.floor(start));
+          end = Math.min(total - 1, Math.floor(end));
+          if (start <= end && start < total) {
+            res.writeHead(206, {
+              ...baseHeaders,
+              'Content-Range': `bytes ${start}-${end}/${total}`,
+              'Content-Length': end - start + 1,
+            });
+            res.end(data.subarray(start, end + 1));
+            return;
+          }
+        }
+        res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+        res.end();
+        return;
+      }
+    }
+    res.writeHead(200, { ...baseHeaders, 'Content-Length': total });
+    res.end(data);
+    return;
+  }
+
+  // 5.7) 离线推送（Web Push）订阅
+  if (req.method === 'GET' && pathname === '/api/push/status') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    let count = 0;
+    try {
+      count = Number(db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE name_key = ?').get(key)?.n) || 0;
+    } catch {
+      count = 0;
+    }
+    sendJson(res, 200, { ok: true, publicKey: getVapidKeys().publicKey, subscriptions: count });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/push/subscribe') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 6000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const sub = body && body.subscription && typeof body.subscription === 'object' ? body.subscription : {};
+    const endpoint = String(sub.endpoint || '').trim();
+    const p256dh = String((sub.keys && sub.keys.p256dh) || '').trim();
+    const auth = String((sub.keys && sub.keys.auth) || '').trim();
+    let endpointOk = false;
+    try {
+      const parsedEndpoint = new URL(endpoint);
+      endpointOk = parsedEndpoint.protocol === 'https:';
+    } catch {
+      endpointOk = false;
+    }
+    if (!endpoint || endpoint.length > 700 || !endpointOk) {
+      sendJson(res, 400, { error: '推送订阅地址不正确' });
+      return;
+    }
+    if (!p256dh || p256dh.length > 200 || !auth || auth.length > 100) {
+      sendJson(res, 400, { error: '推送订阅密钥不正确' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const user = users[key];
+    if (!user) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    const now = Date.now();
+    const expiration = Number(sub.expirationTime);
+    try {
+      db.prepare(
+        `INSERT INTO push_subscriptions (endpoint, name_key, name, p256dh, auth, expiration_time, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET
+           name_key = excluded.name_key,
+           name = excluded.name,
+           p256dh = excluded.p256dh,
+           auth = excluded.auth,
+           expiration_time = excluded.expiration_time,
+           updated_at = excluded.updated_at`,
+      ).run(
+        endpoint,
+        key,
+        user.name,
+        p256dh,
+        auth,
+        Number.isFinite(expiration) && expiration > 0 ? Math.round(expiration) : null,
+        now,
+        now,
+      );
+    } catch (error) {
+      console.error('保存推送订阅失败：', error.message);
+      sendJson(res, 500, { error: '通知没有开启成功，请稍后再试' });
+      return;
+    }
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/push/unsubscribe') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 4000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    try {
+      if (body && body.all === true) {
+        db.prepare('DELETE FROM push_subscriptions WHERE name_key = ?').run(key);
+      } else {
+        const endpoint = String((body && body.endpoint) || '').trim();
+        if (!endpoint) {
+          sendJson(res, 400, { error: '缺少订阅地址' });
+          return;
+        }
+        db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND name_key = ?').run(endpoint, key);
+      }
+    } catch {
+      // ignore
+    }
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  // 5.8) 语音通话信令：offer / answer / ice / hangup（服务器只转发，不保存声音）
+  if (req.method === 'POST' && pathname === '/api/calls/offer') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再打电话' });
+      return;
+    }
+    const callerKey = normalizeNameKey(session.name);
+    const caller = users[callerKey];
+    if (!caller) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 40_000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const targetKey = normalizeNameKey(body.to || '');
+    const target = targetKey ? users[targetKey] : null;
+    if (!target) {
+      sendJson(res, 404, { error: '找不到这位已注册的同学' });
+      return;
+    }
+    if (targetKey === callerKey) {
+      sendJson(res, 400, { error: '不能打给自己哦' });
+      return;
+    }
+    const sdp = typeof body.sdp === 'string' ? body.sdp : '';
+    if (!sdp || sdp.length > 30_000) {
+      sendJson(res, 400, { error: '通话信息不正确' });
+      return;
+    }
+    if (findActiveCall(callerKey)) {
+      sendJson(res, 409, { error: '你正在通话中，先挂断再打吧' });
+      return;
+    }
+    if (findActiveCall(targetKey)) {
+      sendJson(res, 409, { error: '对方正在通话中，请稍后再打' });
+      return;
+    }
+    if (!isNameOnline(targetKey)) {
+      sendJson(res, 409, { error: '对方现在不在线，不能打电话' });
+      return;
+    }
+    const callId = randomUUID();
+    const now = Date.now();
+    calls.set(callId, {
+      id: callId,
+      callerKey,
+      callerName: caller.name,
+      calleeKey: targetKey,
+      calleeName: target.name,
+      status: 'ringing',
+      createdAt: now,
+      lastActivity: now,
+    });
+    sendToUsers('callOffer', { callId, from: caller.name, sdp }, [target.name]);
+    sendJson(res, 200, { ok: true, callId, to: target.name });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/calls/answer') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再接听电话' });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    let body;
+    try {
+      body = await readJsonBody(req, 40_000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const callId = String(body.callId || '');
+    const call = calls.get(callId);
+    if (!call) {
+      sendJson(res, 404, { error: '这个通话已经结束了' });
+      return;
+    }
+    if (viewerKey !== call.calleeKey) {
+      sendJson(res, 403, { error: '这不是打给你的电话' });
+      return;
+    }
+    if (call.status !== 'ringing') {
+      sendJson(res, 409, { error: '这个通话已经接听过了' });
+      return;
+    }
+    const sdp = typeof body.sdp === 'string' ? body.sdp : '';
+    if (!sdp || sdp.length > 30_000) {
+      sendJson(res, 400, { error: '通话信息不正确' });
+      return;
+    }
+    call.status = 'answered';
+    call.answeredAt = Date.now();
+    call.lastActivity = Date.now();
+    sendToUsers('callAnswer', { callId, sdp }, [call.callerName]);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/calls/ice') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    let body;
+    try {
+      body = await readJsonBody(req, 8000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const call = calls.get(String(body.callId || ''));
+    if (!call) {
+      sendJson(res, 404, { error: '这个通话已经结束了' });
+      return;
+    }
+    if (viewerKey !== call.callerKey && viewerKey !== call.calleeKey) {
+      sendJson(res, 403, { error: '你不是这个通话的参与者' });
+      return;
+    }
+    const candidate = body.candidate && typeof body.candidate === 'object' ? body.candidate : null;
+    if (!candidate || typeof candidate.candidate !== 'string' || candidate.candidate.length > 3000) {
+      sendJson(res, 400, { error: '通话连接信息不正确' });
+      return;
+    }
+    call.lastActivity = Date.now();
+    const otherName = viewerKey === call.callerKey ? call.calleeName : call.callerName;
+    sendToUsers('callIce', {
+      callId: call.id,
+      candidate: {
+        candidate: candidate.candidate,
+        sdpMid: typeof candidate.sdpMid === 'string' ? candidate.sdpMid : null,
+        sdpMLineIndex: Number.isInteger(candidate.sdpMLineIndex) ? candidate.sdpMLineIndex : null,
+        usernameFragment: typeof candidate.usernameFragment === 'string' ? candidate.usernameFragment : null,
+      },
+    }, [otherName]);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/calls/hangup') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    let body;
+    try {
+      body = await readJsonBody(req, 4000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const callId = String(body.callId || '');
+    const call = calls.get(callId);
+    if (!call) {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+    if (viewerKey !== call.callerKey && viewerKey !== call.calleeKey) {
+      sendJson(res, 403, { error: '你不是这个通话的参与者' });
+      return;
+    }
+    calls.delete(callId);
+    const isCaller = viewerKey === call.callerKey;
+    const otherName = isCaller ? call.calleeName : call.callerName;
+    const reason = ['ended', 'declined', 'canceled', 'busy'].includes(body.reason) ? body.reason : 'ended';
+    sendToUsers(
+      'callEnded',
+      { callId, reason, by: isCaller ? call.callerName : call.calleeName },
+      [otherName],
+    );
     sendJson(res, 200, { ok: true });
     return;
   }
@@ -3462,3 +4287,12 @@ setInterval(() => {
     console.warn('⚠️ 发放每日 VIP 奖励失败：', error.message);
   }
 }, 30_000).unref();
+
+// 定时清理超时没人接听的语音通话（响铃 60 秒后自动取消）
+setInterval(() => {
+  try {
+    cleanupStaleCalls();
+  } catch (error) {
+    console.warn('⚠️ 清理超时通话失败：', error.message);
+  }
+}, 10_000).unref();

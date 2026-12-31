@@ -22,6 +22,9 @@
 - **侧栏“全班同学”列表**：显示 `doc/namelist.txt` 里的所有人（在线 / 离线 / 未注册），点击某个同学可以打开和 TA 的私聊窗口
 - 全班大群聊，消息实时出现（SSE 实时推送，断线自动重连）
 - **收到消息提示音（清泉叮咚）**：收到别人发来的公开消息或私聊时播放，自己发的消息和历史记录不会响；单文件预览版也带同一个提示音
+- **语音消息**：聊天输入框旁边的 🎤 可以录一段最长 60 秒的语音，点「发送语音」发到群里；私聊窗口里也能发私聊语音。语音显示成气泡，带播放按钮、声波和时长，点击就能听；存储上限约 1.5 MB，撤回 / 管理员删除 / 清空时会一起删掉语音文件
+- **语音通话（打电话）**：打开和某位同学的私聊窗口，点标题栏的 📞 就能打给他。对方会看到来电弹窗，可以接听或拒绝；接通后显示通话计时，可以静音或挂断。声音走 WebRTC 点对点直连（不经过服务器），只在本站内，不拨打手机号；需要双方都在线并且浏览器允许麦克风
+- **离线通知（网页没开也提醒）**：设置 → 聊天体验 → 打开「离线通知」，允许浏览器通知后，即使这个网页或标签页已经关了，同学发来新消息时也会收到系统通知（Web Push）。网页开着时仍然播放原来的“清泉叮咚”，不会重复打扰；网页没开时的铃声由电脑 / 手机的系统通知声音决定
 - 在线同学名单和在线人数
 - **所有运行数据保存在 SQLite**：`data/chatroom.db`（消息、私聊、账号、头像、登录会话、禁言/封禁、管理员密码、VIP 等级与 五三币）；旧版 JSON 会在第一次启动时自动导入并备份
 - 自动保存最近 300 条历史消息到 SQLite，刷新或重启后还能看到
@@ -39,6 +42,7 @@
 01 Chatroom/
 ├─ server.js              服务器（Node.js 自带模块，零依赖，含管理后台接口）
 ├─ ai-service.js          小 AI 服务端模块（服务商连接、工具调用、操作确认、部署）
+├─ web-push.js            离线通知（Web Push）的 aes128gcm 加密模块（RFC 8291）
 ├─ package.json           项目说明，npm start 启动
 ├─ .nvmrc                 指定 Node.js 22（Railway / Render 等平台可读取）
 ├─ render.yaml             Render 一键部署配置（Blueprint）
@@ -49,6 +53,7 @@
 │  ├─ style.css           聊天样式
 │  ├─ paper.css           全站统一的暖纸视觉主题（起始页、聊天室、应用中心）
 │  ├─ app.js              聊天端逻辑
+│  ├─ sw.js               离线通知 Service Worker（网页关掉后接收 Web Push 并弹系统通知）
 │  ├─ i18n.js             英文语言包（键名对应中文文案，缺翻译时自动回退中文）
 │  ├─ apps.html           53 应用中心（暖纸风格的应用启动页）
 │  ├─ apps.css            应用中心样式
@@ -68,6 +73,7 @@
 │  ├─ admin.js            管理后台逻辑
 │  ├─ branding/53-logo-primary.svg   页面顶部使用的 53 公司标志
 │  ├─ branding/53-logo-icon.svg      应用中心使用的 53 图标
+│  ├─ branding/53-logo-icon.png      系统通知使用的小图标
 │  ├─ vip/vip-tiers.png    VIP 会员权益图（三种钻石的待遇对比）
 │  ├─ sounds/notify.wav   收到新消息时播放的提示音（清泉叮咚）
 │  └─ favicon.svg         小图标
@@ -90,7 +96,8 @@
 │  ├─ generate_vip_image.py  重新生成 `public/vip/vip-tiers.png` 的脚本（需要 Python + Pillow）
 │  ├─ build-single.mjs    重新生成单文件预览版
 │  ├─ test-ai.mjs         小 AI 集成测试（临时目录 + 模拟 AI 服务，不碰真实数据库）
-│  └─ test-class-tools.mjs 五三投票 / 随机点名 / 五三荣誉榜集成测试（临时目录，不碰真实数据库）
+│  ├─ test-class-tools.mjs 五三投票 / 随机点名 / 五三荣誉榜集成测试（临时目录，不碰真实数据库）
+│  └─ test-voice-call.mjs 语音消息 / 语音通话信令 / 离线通知集成测试（临时目录，不碰真实数据库）
 ├─ data/
 │  ├─ chatroom.db         SQLite 数据库（所有运行数据都在这里）
 │  └─ legacy-json-backup/ 旧版 JSON 文件迁移后的备份（自动生成）
@@ -270,6 +277,36 @@
 - 如果电脑浏览器因为“自动播放限制”暂时不发出声音，先在聊天页面里点一下（例如点输入框或发送一条消息），之后收到新消息就能正常播放；也请检查系统或标签页是否静音。
 - 提示音文件是 `public/sounds/notify.wav`，由服务器通过 `/sounds/notify.wav` 提供；单文件预览版 `G5-3聊天室.html` 已把同一个声音内嵌进去，不需要联网。`sounds/` 里保留了 6 个候选、生成脚本和试听页面，以后想换声音可以重新选择。
 
+## 语音消息
+
+- 登录后，聊天输入框旁边有 🎤 按钮；点一下开始录音（第一次浏览器会询问麦克风权限），底部出现录音条和计时。点「发送语音」结束并发送，点「取消」或按 `Esc` 放弃。
+- 一条语音最长 60 秒、约 1.5 MB；不到 0.35 秒会提示太短。语音也计入防刷屏限流。
+- 群里发出的语音会像普通消息一样实时出现在所有人的聊天记录里；私聊窗口的 🎤 发出的私聊语音只有你和对方能听。
+- 播放：气泡上有 ▶ 播放按钮、声波和时长，点一下播放，再点暂停；同一时间只播一条。
+- **存储**：语音原始数据在 `data/chatroom.db` 的 `voice_clips` 表（`scope=public/private`）；公开语音可以被所有登录同学播放，私聊语音只有发送者和接收者能通过 `/api/voice/:id` 听到（其他同学返回 403）。撤回（2 分钟内）、管理员删除消息或清空聊天时，会一起删掉对应的 `voice_clips` 记录。消息文本在数据库里记作 `[语音消息]`。
+- **需要**：浏览器支持 `MediaRecorder`（新版 Chrome / Edge / Safari 都可以）；麦克风需要 HTTPS 或 localhost（线上 Railway 是 https，可以用；同一 Wi-Fi 的 `http://局域网IP` 不能录音）。单文件预览版不支持语音消息。
+- **接口**：`POST /api/messages/voice`（JSON：`cid`、`data` 为麦克风录音的 data URL、`durationMs`、可选 `to` 表示私聊）、`GET /api/voice/:id`（需要登录，支持 `Range` 分段播放）。
+
+## 语音通话（打电话）
+
+- 先在「全班同学」列表点一位在线同学打开私聊窗口，标题栏有 📞 按钮（对方不在线时按钮是灰的）；点一下开始呼叫。
+- 对方页面会弹出来电卡片（同时响提示音），可以点「接听」或「拒绝」。接听后双方显示「通话中 mm:ss」计时，可以「静音 / 取消静音」和「挂断」。挂断后双方自动关闭通话面板。
+- 一通电话 60 秒没人接听会自动结束；同一时间一个人只能打 / 接一通电话，占线时会提示对方正在通话中。
+- **声音走 WebRTC 点对点（P2P）直连**，不经过服务器；服务器只转发呼叫、接听、挂断和 ICE 连接候选等信令，不录音、不保存通话内容。只支持 1 对 1 语音，不含视频；只在本站内通话，不拨打手机号。
+- **需要**：双方都在线、都用较新的 Chrome / Edge / Safari、页面是 HTTPS（线上 Railway 可以），并允许浏览器使用麦克风。默认用公共 STUN 服务器（腾讯 / 小米 / Google / Cloudflare 等）帮助同一校园网或家庭宽带下的同学直连；如果双方都在复杂 NAT 后面连不通，需要在 `public/app.js` 的 `CALL_ICE_SERVERS` 里加上自己的 TURN 服务器（项目没有内置 TURN）。
+- **接口**：`POST /api/calls/offer`、`/api/calls/answer`、`/api/calls/ice`、`/api/calls/hangup`；JSON 里带 `callId`、`to`、`sdp`、`candidate`、`reason` 等。挂断或关闭网页时，对方会自动收到通话结束。
+- 单文件预览版不支持语音通话。
+
+## 离线通知（网页没打开也收到提醒）
+
+- 在聊天室的「设置 → 聊天体验 → 离线通知」里打开开关；浏览器第一次会询问通知权限，点“允许”。（手机 / iPhone 也可以先把网页添加到主屏幕，按系统要求操作。）
+- 开启后，服务器会给这台设备保存一个 Web Push 订阅（`push_subscriptions` 表，按登录账号保存）。同一账号重新登录、刷新页面会自动同步；退出登录时会解除当前浏览器的订阅。
+- **什么时候提醒**：服务器在有人发公开消息、私聊或语音消息时会检查 SSE 在线连接。如果某个账号此刻没有任何网页连着聊天室（也就是这个网站没有开着），服务器就会把一条 Web Push 推给它开启过通知的设备，由浏览器里的 Service Worker（`public/sw.js`）弹出系统通知。网页开着时仍然使用原来的“清泉叮咚”实时提示，不推送，不会双重打扰。
+- **通知内容**：公开消息显示“发送者：内容”；私聊显示“某某私聊了你：内容”；语音消息显示“🎤 发来一条语音消息”。点通知会回到 / 打开聊天室页面。
+- **提示音说明**：离线时的提示音是电脑 / 手机系统自带的通知声音（不能自定义成清泉叮咚）。浏览器需要支持 Web Push（桌面 Chrome / Edge 通常都支持；iPhone 需要 iOS 16.4+ 并先把网站添加到主屏幕）；浏览器完全退出后是否还能收到，取决于系统是否允许浏览器后台运行。
+- **技术**：不需要任何第三方依赖，`web-push.js` 实现 RFC 8291 的 aes128gcm 加密和 VAPID（ES256）签名；VAPID 密钥第一次使用时自动生成并保存在 `settings` 的 `web_push_vapid` 里（不要公开）。部署在 Railway 时已经是 HTTPS，不需要额外配置；可以在 Railway Variables 设置 `WEB_PUSH_SUBJECT`（email 或 https 网址）作为 VAPID 联系人。
+- **接口**：`GET /api/push/status`、`POST /api/push/subscribe`、`POST /api/push/unsubscribe`；资源：`/sw.js`、`/branding/53-logo-icon.png`。
+
 ## 数据存储（SQLite）
 
 - 从当前版本开始，**所有运行数据都只保存在 `data/chatroom.db`**，不再使用 JSON 数据文件；小 AI 的加密主密钥单独保存在 `data/ai-secret.key`（也可以用 `AI_SECRET_KEY` 环境变量指定）。数据库里的表：
@@ -281,13 +318,15 @@
   - `todo_tasks`：每个账号自己的待办清单（标题、备注、日期、优先级、是否完成和完成时间）
   - `polls`：五三投票的问题、选项（JSON 数组）、发起人、发起时间和结束时间
   - `poll_votes`：五三投票的投票记录（每个账号对每个投票只有一条，改选就更新这一条）
+  - `voice_clips`：语音消息的音频数据（公开 / 私聊、发送者、接收者、格式 MIME、时长、大小、二进制 BLOB）
+  - `push_subscriptions`：离线通知的 Web Push 订阅（推送地址 endpoint、所属账号、p256dh、auth、更新时间）
   - `moderation`：禁言 / 封禁记录
   - `settings`：管理员密码等设置
   - `vip_wallets`：VIP 等级、五三币余额、每日奖励领取日期与金额、等级开通时间
   - `ai_conversations`：小 AI 对话列表（按账号隔离）
   - `ai_messages`：小 AI 对话消息与操作记录
   - `ai_pending_actions`：等待管理员确认的操作（10 分钟过期，防重复执行）
-  - `settings` 里还会保存 `ai_provider_config` 和 `ai_deploy_config`；里面的 API Key / GitHub Token / Railway 令牌都是加密后的密文，不是明文
+  - `settings` 里还会保存 `ai_provider_config`、`ai_deploy_config` 和离线通知用的 `web_push_vapid`（VAPID 密钥对）；里面的 API Key / GitHub Token / Railway 令牌都是加密后的密文，不是明文
 - **旧数据自动迁移**：第一次用这个版本启动时，如果 `data/` 里还有旧版的 `users.json`、`sessions.json`、`messages.json`、`private-messages.json`、`moderation.json`、`admin-password.txt`，服务器会自动把它们导入 SQLite，然后把旧文件移到 `data/legacy-json-backup/` 备份。确认新版本一切正常后，备份文件夹可以自行删除。
 - **备份**：先停止服务器，然后把 `data/chatroom.db` 和 `data/ai-secret.key` 一起复制一份（正在运行时数据库可能还有 `chatroom.db-wal`、`chatroom.db-shm` 临时文件，复制时最好一起复制，或者停服后再复制）。没有 `ai-secret.key` 时，聊天记录、账号和待办仍然能恢复，但之前保存的 AI 密钥 / 部署令牌需要重新填写。
 - **恢复**：停止服务器，用备份的 `chatroom.db` 覆盖 `data/chatroom.db`，把 `ai-secret.key` 放回 `data/`（或设置同一个 `AI_SECRET_KEY` 环境变量），再启动。
@@ -637,3 +676,4 @@
 - 改撤回时限、请出冷却时长：在 `server.js` 顶部调整 `RECALL_WINDOW_MS` 和 `KICK_COOLDOWN_MS`（`public/app.js` 里的 `RECALL_LIMIT_MS` 要同步改）。
 - 改小 AI：服务商预设、工具列表、确认与部署逻辑都在根目录 `ai-service.js`（搜索 `PROVIDER_PRESETS`、`TOOL_DEFS`）；页面在 `public/ai.html`、`public/ai.css`、`public/ai.js`。改完运行 `node tools/test-ai.mjs` 做一遍本地集成测试，不会读写真实的 `data/chatroom.db`。
 - 改班级小工具：五三投票 / 随机点名 / 五三荣誉榜的页面在 `public/poll.*`、`public/pick.*`、`public/rank.*`，共用样式是 `public/tools.css`，后端接口和表结构在 `server.js`（搜索“53 班级小工具”）。改完运行 `node tools/test-class-tools.mjs` 做本地集成测试，不会读写真实的 `data/chatroom.db`。
+- 改语音 / 通话 / 离线通知：语音消息的录制与播放、WebRTC 通话和 Web Push 订阅都在 `public/app.js`（搜索“语音消息”“语音通话”“离线通知”），语音与通话接口在 `server.js`（搜索“语音消息、语音通话信令、离线推送”），加密在 `web-push.js`，Service Worker 是 `public/sw.js`。改完运行 `node tools/test-voice-call.mjs` 做本地集成测试，不会读写真实的 `data/chatroom.db`。

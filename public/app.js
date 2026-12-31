@@ -132,6 +132,28 @@ const els = {
   enterToSendToggle: $('enterToSendToggle'),
   reduceMotionToggle: $('reduceMotionToggle'),
   composerTip: $('composerTip'),
+  voiceBtn: $('voiceBtn'),
+  privateVoiceBtn: $('privateVoiceBtn'),
+  voiceRecorder: $('voiceRecorder'),
+  voiceRecTime: $('voiceRecTime'),
+  voiceSendBtn: $('voiceSendBtn'),
+  voiceCancelBtn: $('voiceCancelBtn'),
+  privateCallBtn: $('privateCallBtn'),
+  callOverlay: $('callOverlay'),
+  callAvatar: $('callAvatar'),
+  callEyebrow: $('callEyebrow'),
+  callTitle: $('callTitle'),
+  callStatus: $('callStatus'),
+  callActions: $('callActions'),
+  callInCallActions: $('callInCallActions'),
+  callAcceptBtn: $('callAcceptBtn'),
+  callDeclineBtn: $('callDeclineBtn'),
+  callMuteBtn: $('callMuteBtn'),
+  callHangupBtn: $('callHangupBtn'),
+  callTip: $('callTip'),
+  callAudio: $('callAudio'),
+  pushToggle: $('pushToggle'),
+  pushStatusText: $('pushStatusText'),
 };
 
 const NAME_KEY = 'g5-3-chat-name';
@@ -237,6 +259,26 @@ let authRole = 'user';
 let settingsReturnFocus = null;
 let appliedLanguage = null;
 let authSyncChannel = null;
+let voiceRec = null; // 正在录音：{ recorder, stream, chunks, startedAt, scope, peer, mime, timer, shouldSend }
+let voiceAudioEl = null; // 正在播放的语音 Audio
+let voiceAudioId = '';
+let voiceAudioBubble = null;
+let callState = {
+  phase: 'idle', // idle | outgoing | incoming | connecting | active
+  callId: '',
+  peer: '',
+  pc: null,
+  localStream: null,
+  pendingLocalIce: [],
+  pendingRemoteIce: [],
+  offerSdp: '',
+  timer: null,
+  ringTimer: null,
+  answeredAt: 0,
+  muted: false,
+};
+let callRingContext = null;
+let pushRegistration = null;
 
 // 同一浏览器多个标签页共享登录 Cookie：账号变化时通知其他标签页重新核对身份
 try {
@@ -589,6 +631,7 @@ function openSettings() {
   settingsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   renderSettingsUI();
   els.settingsModal.hidden = false;
+  refreshPushSettingsUI();
   setTimeout(() => {
     if (els.settingsCloseBtn) els.settingsCloseBtn.focus();
   }, 40);
@@ -1241,6 +1284,20 @@ function updatePrivateChatPanelState() {
   els.privateChatInput.disabled = !canType;
   els.privateChatSendBtn.disabled = !canType || !els.privateChatInput.value.trim();
   els.privateChatStatus.textContent = !registered ? t('未注册') : online ? t('在线') : t('离线');
+  if (els.privateCallBtn) {
+    const canCall = !IS_LOCAL && registered && online && connected && callState.phase === 'idle';
+    els.privateCallBtn.disabled = !canCall;
+    els.privateCallBtn.title = IS_LOCAL
+      ? '单文件预览版不支持语音通话'
+      : !registered
+        ? '对方还没注册，暂时不能通话'
+        : !online
+          ? '对方不在线，不能打电话'
+          : callState.phase !== 'idle'
+            ? '正在通话中'
+            : '和 TA 语音通话';
+    els.privateCallBtn.setAttribute('aria-label', els.privateCallBtn.title);
+  }
   if (!registered) {
     els.privateChatNotice.hidden = false;
     els.privateChatNotice.textContent = t('{peer} 还没有注册账号，等 TA 完成 Sign up 后才能私聊。', {
@@ -1288,6 +1345,7 @@ function closePrivateChat() {
 
 function renderPrivateChatMessages() {
   if (!privateChatPeer) return;
+  if (voiceAudioId) stopVoicePlayback();
   els.privateChatMessages.innerHTML = '';
   const peer = privateChatPeer;
   const list = myPrivateMessages.filter(
@@ -1307,7 +1365,8 @@ function renderPrivateChatMessages() {
     row.dataset.vip = vipTierOf(msg.from);
     const bubble = document.createElement('div');
     bubble.className = 'pm-bubble';
-    bubble.textContent = msg.text;
+    if (msg.kind === 'voice' && msg.voice) fillVoiceBubble(bubble, msg);
+    else bubble.textContent = msg.text;
     const time = document.createElement('div');
     time.className = 'pm-time';
     time.textContent = formatTime(msg.time);
@@ -1453,7 +1512,8 @@ function appendMessage(msg, animate) {
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  bubble.textContent = msg.text; // 用 textContent，天然防止 HTML 注入
+  if (msg.kind === 'voice' && msg.voice) fillVoiceBubble(bubble, msg);
+  else bubble.textContent = msg.text; // 用 textContent，天然防止 HTML 注入
 
   body.append(meta, bubble);
   if (mine && Date.now() - msg.time < RECALL_LIMIT_MS) {
@@ -1537,7 +1597,8 @@ function appendPrivateMessage(msg, animate) {
   toggle.className = 'private-label';
   const textEl = document.createElement('div');
   textEl.className = 'private-text';
-  textEl.textContent = msg.text;
+  if (msg.kind === 'voice' && msg.voice) fillVoiceBubble(textEl, msg);
+  else textEl.textContent = msg.text;
   let expanded = mine; // 自己发的直接展开；接收者先折叠，点击后查看
   const updateToggle = () => {
     textEl.hidden = !expanded;
@@ -1577,6 +1638,7 @@ function appendPrivateMessage(msg, animate) {
 
 function removeMessage(id) {
   if (!id) return;
+  if (voiceAudioId === id) stopVoicePlayback();
   for (const row of [...els.messageList.children]) {
     if (row.dataset && row.dataset.id === id) row.remove();
   }
@@ -1697,6 +1759,7 @@ function connect() {
       if (data.you.vip) setMyVip(data.you.vip);
       updateMeUI();
     }
+    stopVoicePlayback();
     seenIds = new Set();
     els.messageList.innerHTML = '';
     myPrivateMessages = [];
@@ -1716,6 +1779,7 @@ function connect() {
     if (privateChatPeer && !els.privateChatPanel.hidden) renderPrivateChatMessages();
     refreshMembers();
     refreshVipDecorations();
+    syncPushSubscriptionToAccount();
     scrollToBottom(false);
     els.input.focus();
   });
@@ -1803,6 +1867,7 @@ function connect() {
 
   source.addEventListener('clear', (event) => {
     const data = JSON.parse(event.data);
+    stopVoicePlayback();
     // 管理员清空只影响公开聊天记录，私聊卡片保留
     for (const row of [...els.messageList.children]) {
       if (row.classList && row.classList.contains('msg') && !row.classList.contains('private')) row.remove();
@@ -1839,6 +1904,38 @@ function connect() {
     els.loginError.textContent = localizeMessage(reason);
     els.loginError.hidden = false;
     toast(localizeMessage(reason));
+  });
+
+  source.addEventListener('callOffer', (event) => {
+    try {
+      handleCallOffer(JSON.parse(event.data));
+    } catch {
+      // ignore malformed payload
+    }
+  });
+
+  source.addEventListener('callAnswer', (event) => {
+    try {
+      handleCallAnswer(JSON.parse(event.data));
+    } catch {
+      // ignore malformed payload
+    }
+  });
+
+  source.addEventListener('callIce', (event) => {
+    try {
+      handleCallIce(JSON.parse(event.data));
+    } catch {
+      // ignore malformed payload
+    }
+  });
+
+  source.addEventListener('callEnded', (event) => {
+    try {
+      handleCallEnded(JSON.parse(event.data));
+    } catch {
+      // ignore malformed payload
+    }
   });
 
   source.onopen = () => {
@@ -2635,6 +2732,9 @@ function goHome() {
 function leaveChat() {
   landingLoggedIn = false;
   closeVipModal();
+  if (voiceRec) stopVoiceRecording(false);
+  stopVoicePlayback();
+  if (callState.phase !== 'idle') hangUpCall('ended');
   if (source) {
     source.close();
     source = null;
@@ -2830,6 +2930,7 @@ async function handleLoginSubmit(event) {
 
 async function handleLogout() {
   if (!window.confirm(t('确定要 Logout 吗？'))) return;
+  await detachPushSubscriptionFromAccount();
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (!response.ok) throw new Error('logout failed');
@@ -2855,6 +2956,796 @@ async function restoreAuth() {
     // ignore
   }
   showLanding();
+}
+
+// ---------- 语音消息 ----------
+const VOICE_MAX_RECORD_MS = 60_000;
+
+function formatVoiceDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function fillVoiceBubble(bubble, msg) {
+  bubble.classList.add('voice-bubble');
+  const durationText = formatVoiceDuration(msg.voice && msg.voice.durationMs);
+  bubble.setAttribute('aria-label', `语音消息，时长 ${durationText}`);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'voice-play-btn';
+  btn.textContent = '▶';
+  btn.title = '播放语音';
+  btn.setAttribute('aria-label', `播放语音，${durationText}`);
+  btn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleVoicePlayback(msg.id, btn, bubble);
+  });
+  const wave = document.createElement('span');
+  wave.className = 'voice-wave';
+  wave.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 5; i += 1) wave.appendChild(document.createElement('i'));
+  const duration = document.createElement('span');
+  duration.className = 'voice-duration';
+  duration.textContent = durationText;
+  bubble.append(btn, wave, duration);
+}
+
+function stopVoicePlayback() {
+  if (voiceAudioEl) {
+    try {
+      voiceAudioEl.pause();
+    } catch {
+      // ignore
+    }
+    voiceAudioEl = null;
+  }
+  if (voiceAudioBubble) {
+    voiceAudioBubble.classList.remove('is-playing');
+    const btn = voiceAudioBubble.querySelector('.voice-play-btn');
+    if (btn) btn.textContent = '▶';
+    voiceAudioBubble = null;
+  }
+  voiceAudioId = '';
+}
+
+function toggleVoicePlayback(id, btn, bubble) {
+  if (voiceAudioEl && voiceAudioId === id) {
+    stopVoicePlayback();
+    return;
+  }
+  stopVoicePlayback();
+  const audio = new Audio(`/api/voice/${encodeURIComponent(id)}`);
+  voiceAudioEl = audio;
+  voiceAudioId = id;
+  voiceAudioBubble = bubble;
+  bubble.classList.add('is-playing');
+  btn.textContent = '⏸';
+  audio.addEventListener('ended', () => {
+    if (voiceAudioEl === audio) stopVoicePlayback();
+  });
+  audio.addEventListener('error', () => {
+    if (voiceAudioEl === audio) {
+      stopVoicePlayback();
+      toast('语音播放失败，请稍后再试');
+    }
+  });
+  audio.play().catch(() => {
+    if (voiceAudioEl === audio) {
+      stopVoicePlayback();
+      toast('语音播放失败，请再点一次试试');
+    }
+  });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('读取录音失败'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function pickRecorderMime() {
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const type of candidates) {
+    try {
+      if (window.MediaRecorder && typeof window.MediaRecorder.isTypeSupported === 'function' && window.MediaRecorder.isTypeSupported(type)) return type;
+    } catch {
+      // ignore
+    }
+  }
+  return '';
+}
+
+async function startVoiceRecording(scope) {
+  if (voiceRec) return;
+  if (IS_LOCAL) {
+    toast('单文件预览版不能发语音，请使用线上网站。');
+    return;
+  }
+  if (scope === 'private' && !privateChatPeer) return;
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.MediaRecorder === 'undefined') {
+    toast('这个浏览器不支持录音，请用 Chrome 或 Edge 打开。');
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+  } catch {
+    toast('没有拿到麦克风权限，请在浏览器地址栏允许麦克风后再试。');
+    return;
+  }
+  if (voiceRec) {
+    try { stream.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    return;
+  }
+  let recorder;
+  const mimeType = pickRecorderMime();
+  try {
+    recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  } catch {
+    try { stream.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    toast('录音没有启动成功，请再试一次。');
+    return;
+  }
+  const rec = {
+    recorder,
+    stream,
+    chunks: [],
+    startedAt: Date.now(),
+    scope,
+    peer: scope === 'private' ? privateChatPeer : '',
+    mime: recorder.mimeType || mimeType || 'audio/webm',
+    timer: null,
+    shouldSend: false,
+    finalized: false,
+  };
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size) rec.chunks.push(event.data);
+  };
+  recorder.onerror = () => {
+    toast('录音出错了，请再试一次。');
+    if (voiceRec === rec) stopVoiceRecording(false);
+  };
+  recorder.onstop = () => finalizeVoiceRecording(rec);
+  voiceRec = rec;
+  try {
+    recorder.start();
+  } catch {
+    voiceRec = null;
+    try { stream.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    toast('录音没有启动成功，请再试一次。');
+    return;
+  }
+  els.voiceRecorder.hidden = false;
+  els.voiceRecTime.textContent = '0:00';
+  els.voiceBtn.classList.add('is-recording');
+  els.privateVoiceBtn.classList.add('is-recording');
+  rec.timer = setInterval(() => {
+    if (voiceRec !== rec) return;
+    const elapsed = Date.now() - rec.startedAt;
+    els.voiceRecTime.textContent = formatVoiceDuration(elapsed);
+    if (elapsed >= VOICE_MAX_RECORD_MS) stopVoiceRecording(true);
+  }, 200);
+}
+
+function stopVoiceRecording(send) {
+  if (!voiceRec) return;
+  const rec = voiceRec;
+  rec.shouldSend = Boolean(send);
+  voiceRec = null;
+  if (rec.timer) {
+    clearInterval(rec.timer);
+    rec.timer = null;
+  }
+  els.voiceRecorder.hidden = true;
+  els.voiceBtn.classList.remove('is-recording');
+  els.privateVoiceBtn.classList.remove('is-recording');
+  try {
+    if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+    else finalizeVoiceRecording(rec);
+  } catch {
+    finalizeVoiceRecording(rec);
+  }
+}
+
+async function finalizeVoiceRecording(rec) {
+  if (!rec || rec.finalized) return;
+  rec.finalized = true;
+  try {
+    rec.stream.getTracks().forEach((track) => track.stop());
+  } catch {
+    // ignore
+  }
+  if (!rec.shouldSend) return;
+  const durationMs = Math.min(VOICE_MAX_RECORD_MS - 100, Math.max(0, Date.now() - rec.startedAt));
+  if (durationMs < 350) {
+    toast('说话时间太短啦，再录一次吧。');
+    return;
+  }
+  const blob = new Blob(rec.chunks, { type: rec.mime });
+  if (!blob.size) {
+    toast('没有录到声音，请再试一次。');
+    return;
+  }
+  if (blob.size > 1_400_000) {
+    toast('这条语音太大了，请把语音缩短到 60 秒以内。');
+    return;
+  }
+  try {
+    const data = await blobToDataUrl(blob);
+    const payload = { cid: me.cid, data, durationMs, mime: blob.type || rec.mime };
+    if (rec.scope === 'private') payload.to = rec.peer;
+    const response = await fetch('/api/messages/voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(localizeMessage(result.error || '语音没有发出去，请再试一次'));
+    toast('语音已发送');
+  } catch (error) {
+    toast(localizeMessage(error.message || '语音没有发出去，请再试一次'));
+  }
+}
+
+function toggleVoiceRecording(scope) {
+  if (voiceRec) {
+    if (voiceRec.scope === scope) {
+      stopVoiceRecording(true);
+    } else {
+      toast('正在录另一条语音，先点「发送语音」或「取消」吧。');
+    }
+    return;
+  }
+  startVoiceRecording(scope);
+}
+
+// ---------- 语音通话（WebRTC 点对点） ----------
+const CALL_ICE_SERVERS = [
+  { urls: 'stun:stun.qq.com:3478' },
+  { urls: 'stun:stun.miwifi.com:3478' },
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+
+async function callSignal(path, payload) {
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { error: '连不上服务器，请检查网络后再试' } };
+  }
+}
+
+function stopCallRingtone() {
+  if (callState.ringTimer) {
+    clearInterval(callState.ringTimer);
+    callState.ringTimer = null;
+  }
+}
+
+function startCallRingtone() {
+  stopCallRingtone();
+  playNotifySound();
+  callState.ringTimer = setInterval(() => {
+    if (callState.phase === 'incoming' || callState.phase === 'outgoing') playNotifySound();
+    else stopCallRingtone();
+  }, 1800);
+}
+
+function endCallLocally() {
+  stopCallRingtone();
+  if (callState.timer) {
+    clearInterval(callState.timer);
+    callState.timer = null;
+  }
+  if (callState.pc) {
+    const pc = callState.pc;
+    callState.pc = null;
+    try {
+      pc.onicecandidate = null;
+      pc.ontrack = null;
+      pc.onconnectionstatechange = null;
+      pc.close();
+    } catch {
+      // ignore
+    }
+  }
+  if (callState.localStream) {
+    try {
+      callState.localStream.getTracks().forEach((track) => track.stop());
+    } catch {
+      // ignore
+    }
+    callState.localStream = null;
+  }
+  if (els.callAudio) {
+    try { els.callAudio.pause(); } catch { /* ignore */ }
+    try { els.callAudio.srcObject = null; } catch { /* ignore */ }
+  }
+  callState.phase = 'idle';
+  callState.callId = '';
+  callState.peer = '';
+  callState.pendingLocalIce = [];
+  callState.pendingRemoteIce = [];
+  callState.offerSdp = '';
+  callState.answeredAt = 0;
+  callState.muted = false;
+  if (els.callOverlay) els.callOverlay.hidden = true;
+  if (privateChatPeer) updatePrivateChatPanelState();
+}
+
+function renderCallUI() {
+  if (!els.callOverlay) return;
+  if (callState.phase === 'idle') {
+    els.callOverlay.hidden = true;
+    return;
+  }
+  els.callOverlay.hidden = false;
+  const peer = callState.peer || '同学';
+  applyAvatar(els.callAvatar, peer);
+  els.callTitle.textContent = peer;
+  const incoming = callState.phase === 'incoming';
+  const outgoing = callState.phase === 'outgoing';
+  const inCall = callState.phase === 'connecting' || callState.phase === 'active';
+  els.callEyebrow.textContent = incoming ? '来电' : outgoing ? '正在呼叫' : '语音通话';
+  els.callStatus.textContent = incoming
+    ? '对方想和你语音通话'
+    : outgoing
+      ? '等待对方接听…'
+      : callState.phase === 'connecting'
+        ? '正在接通…'
+        : `通话中 ${formatVoiceDuration(Date.now() - callState.answeredAt)}`;
+  els.callActions.hidden = inCall;
+  els.callInCallActions.hidden = !inCall;
+  els.callAcceptBtn.hidden = !incoming;
+  els.callDeclineBtn.textContent = incoming ? '拒绝' : '取消';
+  els.callMuteBtn.textContent = callState.muted ? '取消静音' : '静音';
+  els.callMuteBtn.classList.toggle('is-muted', callState.muted);
+  els.callTip.textContent = incoming
+    ? '接听后浏览器会询问麦克风权限。'
+    : '只在本站内语音通话，不会拨打电话号码。';
+}
+
+function markCallActive() {
+  if (callState.phase === 'active') return;
+  callState.phase = 'active';
+  callState.answeredAt = Date.now();
+  stopCallRingtone();
+  renderCallUI();
+  if (callState.timer) clearInterval(callState.timer);
+  callState.timer = setInterval(() => {
+    if (callState.phase !== 'active') return;
+    els.callStatus.textContent = `通话中 ${formatVoiceDuration(Date.now() - callState.answeredAt)}`;
+  }, 1000);
+}
+
+function createCallPeer() {
+  const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
+  pc.onicecandidate = (event) => {
+    if (!event.candidate) return;
+    const candidate = typeof event.candidate.toJSON === 'function' ? event.candidate.toJSON() : event.candidate;
+    if (!callState.callId) callState.pendingLocalIce.push(candidate);
+    else callSignal('/api/calls/ice', { callId: callState.callId, candidate });
+  };
+  pc.ontrack = (event) => {
+    const remote = (event.streams && event.streams[0]) || new MediaStream([event.track]);
+    els.callAudio.srcObject = remote;
+    els.callAudio.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (callState.pc !== pc) return;
+    if (pc.connectionState === 'connected') markCallActive();
+    else if (pc.connectionState === 'failed') {
+      toast('通话连接断开了，请检查网络');
+      hangUpCall('ended');
+    }
+  };
+  return pc;
+}
+
+function hangUpCall(explicitReason) {
+  if (callState.phase === 'idle') return;
+  const phase = callState.phase;
+  const callId = callState.callId;
+  const reason = explicitReason || (phase === 'incoming' ? 'declined' : phase === 'outgoing' ? 'canceled' : 'ended');
+  endCallLocally();
+  if (callId) callSignal('/api/calls/hangup', { callId, reason });
+}
+
+async function startOutgoingCall() {
+  if (IS_LOCAL) {
+    toast('单文件预览版不能打电话，请使用线上网站。');
+    return;
+  }
+  if (callState.phase !== 'idle') {
+    toast('你正在通话中');
+    return;
+  }
+  const peer = privateChatPeer;
+  if (!peer) {
+    toast('先打开和某位同学的私聊，再点 📞 打电话。');
+    return;
+  }
+  if (!currentOnlineNames.includes(peer)) {
+    toast(`${peer} 现在不在线，不能打电话`);
+    return;
+  }
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.RTCPeerConnection !== 'function') {
+    toast('这个浏览器不支持语音通话，请用 Chrome 或 Edge 打开。');
+    return;
+  }
+  callState.phase = 'outgoing';
+  callState.peer = peer;
+  callState.callId = '';
+  callState.pendingLocalIce = [];
+  callState.pendingRemoteIce = [];
+  callState.offerSdp = '';
+  callState.muted = false;
+  callState.answeredAt = 0;
+  renderCallUI();
+  startCallRingtone();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+  } catch {
+    endCallLocally();
+    toast('没有拿到麦克风权限，请在浏览器地址栏允许麦克风后再试。');
+    return;
+  }
+  if (callState.phase !== 'outgoing') {
+    try { stream.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    return;
+  }
+  callState.localStream = stream;
+  try {
+    const pc = createCallPeer();
+    callState.pc = pc;
+    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+    await pc.setLocalDescription(offer);
+    const result = await callSignal('/api/calls/offer', { to: peer, sdp: pc.localDescription.sdp });
+    if (!result.ok) throw new Error(result.data.error || '呼叫失败，请稍后再试');
+    if (callState.phase !== 'outgoing') {
+      if (result.data.callId) callSignal('/api/calls/hangup', { callId: result.data.callId, reason: 'canceled' });
+      return;
+    }
+    callState.callId = result.data.callId;
+    for (const candidate of callState.pendingLocalIce.splice(0)) {
+      callSignal('/api/calls/ice', { callId: callState.callId, candidate });
+    }
+  } catch (error) {
+    if (callState.phase !== 'idle') {
+      endCallLocally();
+      toast(localizeMessage(error.message || '呼叫失败，请稍后再试'));
+    }
+  }
+}
+
+function notifyIncomingCallIfHidden(from) {
+  if (!document.hidden) return;
+  try {
+    if (pushRegistration && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      pushRegistration.showNotification(`来电：${from}`, {
+        body: '打开 G5-3 聊天室接听语音通话',
+        icon: '/branding/53-logo-icon.png',
+        badge: '/branding/53-logo-icon.png',
+        tag: 'g53-call',
+        renotify: true,
+        data: { url: '/' },
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function handleCallOffer(data) {
+  if (!data || !data.callId || !data.from || !data.sdp) return;
+  if (callState.phase !== 'idle') {
+    callSignal('/api/calls/hangup', { callId: data.callId, reason: 'busy' });
+    toast(`🔔 ${data.from} 打电话给你，但你正在通话中`);
+    return;
+  }
+  callState.phase = 'incoming';
+  callState.callId = data.callId;
+  callState.peer = String(data.from);
+  callState.offerSdp = String(data.sdp);
+  callState.pendingRemoteIce = [];
+  callState.pendingLocalIce = [];
+  callState.muted = false;
+  callState.answeredAt = 0;
+  renderCallUI();
+  startCallRingtone();
+  toast(`🔔 ${data.from} 打电话给你`);
+  notifyIncomingCallIfHidden(data.from);
+}
+
+async function acceptIncomingCall() {
+  if (callState.phase !== 'incoming' || !callState.callId) return;
+  if (IS_LOCAL) return;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+  } catch {
+    toast('没有拿到麦克风权限，不能接听');
+    hangUpCall('declined');
+    return;
+  }
+  if (callState.phase !== 'incoming') {
+    try { stream.getTracks().forEach((track) => track.stop()); } catch { /* ignore */ }
+    return;
+  }
+  const callId = callState.callId;
+  const offerSdp = callState.offerSdp;
+  stopCallRingtone();
+  callState.phase = 'connecting';
+  callState.localStream = stream;
+  callState.muted = false;
+  renderCallUI();
+  try {
+    const pc = createCallPeer();
+    callState.pc = pc;
+    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    await pc.setRemoteDescription({ type: 'offer', sdp: offerSdp });
+    for (const candidate of callState.pendingRemoteIce.splice(0)) {
+      try { await pc.addIceCandidate(candidate); } catch { /* ignore */ }
+    }
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    const result = await callSignal('/api/calls/answer', { callId, sdp: pc.localDescription.sdp });
+    if (!result.ok) throw new Error(result.data.error || '接听失败，请稍后再试');
+  } catch (error) {
+    toast(localizeMessage(error.message || '接听失败，请稍后再试'));
+    hangUpCall('ended');
+  }
+}
+
+async function handleCallAnswer(data) {
+  if (!data || !data.sdp || callState.callId !== data.callId || !callState.pc) return;
+  try {
+    await callState.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
+    for (const candidate of callState.pendingRemoteIce.splice(0)) {
+      try { await callState.pc.addIceCandidate(candidate); } catch { /* ignore */ }
+    }
+    if (callState.phase === 'outgoing') {
+      callState.phase = 'connecting';
+      stopCallRingtone();
+      renderCallUI();
+    }
+  } catch {
+    toast('接通失败，请再试一次');
+    hangUpCall('ended');
+  }
+}
+
+async function handleCallIce(data) {
+  if (!data || callState.callId !== data.callId || !data.candidate) return;
+  if (!callState.pc || !callState.pc.remoteDescription) {
+    callState.pendingRemoteIce.push(data.candidate);
+    return;
+  }
+  try {
+    await callState.pc.addIceCandidate(data.candidate);
+  } catch {
+    // ignore candidate errors
+  }
+}
+
+function handleCallEnded(data) {
+  if (!data || callState.callId !== data.callId) return;
+  const phase = callState.phase;
+  const reason = data.reason || 'ended';
+  endCallLocally();
+  let message = '';
+  if (reason === 'declined') message = '对方拒绝了通话';
+  else if (reason === 'busy') message = '对方正在通话中，请稍后再打';
+  else if (reason === 'canceled') message = '对方取消了通话';
+  else if (reason === 'timeout') message = phase === 'outgoing' ? '对方没有接听' : '有一个未接来电';
+  else if (phase === 'active') message = '通话已结束';
+  else if (phase === 'incoming') message = '对方挂断了';
+  else if (phase === 'outgoing') message = '通话已结束';
+  if (message) toast(message);
+}
+
+function toggleCallMute() {
+  if (callState.phase !== 'active' && callState.phase !== 'connecting') return;
+  callState.muted = !callState.muted;
+  if (callState.localStream) {
+    try {
+      callState.localStream.getAudioTracks().forEach((track) => {
+        track.enabled = !callState.muted;
+      });
+    } catch {
+      // ignore
+    }
+  }
+  renderCallUI();
+  toast(callState.muted ? '已静音' : '已取消静音');
+}
+
+// ---------- 离线通知（Web Push + Service Worker） ----------
+function pushSupported() {
+  return (
+    typeof window !== 'undefined' &&
+    !IS_LOCAL &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window &&
+    window.isSecureContext
+  );
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function ensurePushRegistered() {
+  if (!pushSupported()) return null;
+  if (pushRegistration) return pushRegistration;
+  try {
+    pushRegistration = await navigator.serviceWorker.register('/sw.js');
+    return pushRegistration;
+  } catch (error) {
+    console.warn('注册离线通知失败：', error);
+    return null;
+  }
+}
+
+async function getExistingPushSubscription() {
+  const reg = await ensurePushRegistered();
+  if (!reg) return null;
+  try {
+    const ready = await navigator.serviceWorker.ready;
+    return await ready.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+async function refreshPushSettingsUI() {
+  if (!els.pushToggle || !els.pushStatusText) return;
+  if (!pushSupported()) {
+    els.pushToggle.checked = false;
+    els.pushToggle.disabled = true;
+    els.pushStatusText.textContent = '当前浏览器或网址不支持离线通知（需要 HTTPS 的线上网址和较新的 Chrome / Edge）。';
+    return;
+  }
+  els.pushToggle.disabled = false;
+  if (Notification.permission === 'denied') {
+    els.pushToggle.checked = false;
+    els.pushStatusText.textContent = '浏览器已禁止本站通知，请在浏览器的网站设置里允许通知后再开启。';
+    return;
+  }
+  try {
+    const sub = await getExistingPushSubscription();
+    const enabled = Boolean(sub) && Notification.permission === 'granted';
+    els.pushToggle.checked = enabled;
+    els.pushStatusText.textContent = enabled
+      ? '已开启：关掉网页也会收到新消息的系统通知。'
+      : '开启后，即使网页没打开，收到新消息也会弹系统通知。';
+  } catch {
+    els.pushToggle.checked = false;
+  }
+}
+
+async function enablePushNotifications() {
+  if (!els.pushToggle) return;
+  els.pushToggle.disabled = true;
+  try {
+    if (!pushSupported()) throw new Error('这个浏览器或网址不支持离线通知，请用 HTTPS 的线上网址和 Chrome / Edge。');
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('浏览器没有允许通知，请在地址栏或网站设置里允许后再试。');
+    const reg = await ensurePushRegistered();
+    if (!reg) throw new Error('离线通知服务没有注册成功，请刷新页面再试。');
+    const statusResponse = await fetch('/api/push/status', { cache: 'no-store' });
+    const status = await statusResponse.json().catch(() => ({}));
+    if (!statusResponse.ok || !status.publicKey) throw new Error(status.error || '服务器还没准备好离线通知');
+    const ready = await navigator.serviceWorker.ready;
+    let sub = await ready.pushManager.getSubscription();
+    if (!sub) {
+      sub = await ready.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(status.publicKey),
+      });
+    }
+    const saveResponse = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: typeof sub.toJSON === 'function' ? sub.toJSON() : sub }),
+    });
+    const saved = await saveResponse.json().catch(() => ({}));
+    if (!saveResponse.ok) throw new Error(saved.error || '通知订阅没有保存成功');
+    els.pushToggle.checked = true;
+    toast('离线通知已开启：关掉网页也会收到新消息通知。');
+  } catch (error) {
+    els.pushToggle.checked = false;
+    if (els.pushStatusText) els.pushStatusText.textContent = error.message || '开启离线通知失败';
+    toast(localizeMessage(error.message || '开启离线通知失败'));
+  } finally {
+    els.pushToggle.disabled = false;
+    if (els.pushToggle.checked) refreshPushSettingsUI();
+  }
+}
+
+async function disablePushNotifications() {
+  if (!els.pushToggle) return;
+  els.pushToggle.disabled = true;
+  try {
+    const sub = await getExistingPushSubscription();
+    if (sub) {
+      try {
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        });
+      } catch {
+        // ignore
+      }
+      try { await sub.unsubscribe(); } catch { /* ignore */ }
+    }
+    toast('离线通知已关闭');
+  } catch {
+    toast('关闭离线通知失败，请稍后再试');
+  } finally {
+    els.pushToggle.disabled = false;
+    await refreshPushSettingsUI();
+  }
+}
+
+async function syncPushSubscriptionToAccount() {
+  if (!pushSupported()) return;
+  try {
+    const sub = await getExistingPushSubscription();
+    if (!sub || Notification.permission !== 'granted') return;
+    await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: typeof sub.toJSON === 'function' ? sub.toJSON() : sub }),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+async function detachPushSubscriptionFromAccount() {
+  if (!pushSupported()) return;
+  try {
+    const sub = await getExistingPushSubscription();
+    if (!sub) return;
+    await fetch('/api/push/unsubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+    });
+  } catch {
+    // ignore
+  }
 }
 
 // ---------- 事件绑定 ----------
@@ -3008,6 +3899,21 @@ function bindEvents() {
   });
 
   els.sendBtn.addEventListener('click', sendMessage);
+  els.voiceBtn?.addEventListener('click', () => toggleVoiceRecording('public'));
+  els.privateVoiceBtn?.addEventListener('click', () => toggleVoiceRecording('private'));
+  els.voiceSendBtn?.addEventListener('click', () => stopVoiceRecording(true));
+  els.voiceCancelBtn?.addEventListener('click', () => stopVoiceRecording(false));
+  els.privateCallBtn?.addEventListener('click', startOutgoingCall);
+  els.callAcceptBtn?.addEventListener('click', acceptIncomingCall);
+  els.callDeclineBtn?.addEventListener('click', () => {
+    hangUpCall(callState.phase === 'incoming' ? 'declined' : 'canceled');
+  });
+  els.callHangupBtn?.addEventListener('click', () => hangUpCall('ended'));
+  els.callMuteBtn?.addEventListener('click', toggleCallMute);
+  els.pushToggle?.addEventListener('change', () => {
+    if (els.pushToggle.checked) enablePushNotifications();
+    else disablePushNotifications();
+  });
 
   els.privateChatCloseBtn.addEventListener('click', closePrivateChat);
   els.privateChatPanel.addEventListener('click', (event) => {
@@ -3062,6 +3968,10 @@ function bindEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (voiceRec) {
+        stopVoiceRecording(false);
+        return;
+      }
       if (!els.vipModal.hidden) {
         closeVipModal();
         return;
@@ -3100,6 +4010,18 @@ function bindEvents() {
 
   window.addEventListener('beforeunload', () => {
     if (IS_LOCAL && localActive) localSend({ type: 'bye' });
+    if (!IS_LOCAL && callState.phase !== 'idle' && callState.callId) {
+      try {
+        fetch('/api/calls/hangup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ callId: callState.callId, reason: 'ended' }),
+          keepalive: true,
+        });
+      } catch {
+        // ignore
+      }
+    }
   });
 }
 
@@ -3113,6 +4035,7 @@ async function init() {
   updateMeUI();
   renderOnline([]);
   renderEmpty();
+  if (!IS_LOCAL) ensurePushRegistered();
 
   // 撤回按钮只在发出后 2 分钟内显示
   setInterval(() => {
