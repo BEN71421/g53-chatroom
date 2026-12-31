@@ -992,6 +992,21 @@ img {
   --icon-glow: rgba(29, 78, 216, 0.6);
 }
 
+.icon-poll {
+  background: linear-gradient(145deg, #16a3a3 0%, #0c6e74 100%);
+  --icon-glow: rgba(12, 110, 116, 0.6);
+}
+
+.icon-pick {
+  background: linear-gradient(145deg, #8a63e8 0%, #4c2fb5 100%);
+  --icon-glow: rgba(76, 47, 181, 0.6);
+}
+
+.icon-rank {
+  background: linear-gradient(145deg, #e0a43a 0%, #b06a12 100%);
+  --icon-glow: rgba(176, 106, 18, 0.6);
+}
+
 .icon-forms {
   background: linear-gradient(145deg, #1cb5b5 0%, #03787c 100%);
   --icon-glow: rgba(3, 120, 124, 0.6);

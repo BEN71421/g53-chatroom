@@ -82,6 +82,16 @@ const STATIC_FILES = {
   '/ai.html': ['ai.html', 'text/html; charset=utf-8'],
   '/ai.css': ['ai.css', 'text/css; charset=utf-8'],
   '/ai.js': ['ai.js', 'text/javascript; charset=utf-8'],
+  '/poll': ['poll.html', 'text/html; charset=utf-8'],
+  '/poll.html': ['poll.html', 'text/html; charset=utf-8'],
+  '/pick': ['pick.html', 'text/html; charset=utf-8'],
+  '/pick.html': ['pick.html', 'text/html; charset=utf-8'],
+  '/rank': ['rank.html', 'text/html; charset=utf-8'],
+  '/rank.html': ['rank.html', 'text/html; charset=utf-8'],
+  '/tools.css': ['tools.css', 'text/css; charset=utf-8'],
+  '/poll.js': ['poll.js', 'text/javascript; charset=utf-8'],
+  '/pick.js': ['pick.js', 'text/javascript; charset=utf-8'],
+  '/rank.js': ['rank.js', 'text/javascript; charset=utf-8'],
   '/vip/vip-tiers.png': ['vip/vip-tiers.png', 'image/png'],
   '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
@@ -177,6 +187,24 @@ db.exec(`
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS polls (
+    id TEXT PRIMARY KEY,
+    question TEXT NOT NULL,
+    options TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_by_key TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    closed_by TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS poll_votes (
+    poll_id TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    option_index INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (poll_id, name_key)
+  );
   CREATE TABLE IF NOT EXISTS ai_conversations (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
@@ -209,6 +237,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ai_conversations_owner ON ai_conversations(owner_key, updated_at);
   CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_ai_pending_owner ON ai_pending_actions(owner_key, status);
+  CREATE INDEX IF NOT EXISTS idx_polls_created ON polls(created_at);
+  CREATE INDEX IF NOT EXISTS idx_poll_votes_poll ON poll_votes(poll_id);
 `);
 try {
   const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
@@ -1569,6 +1599,147 @@ function blockReason(uid) {
   return '';
 }
 
+// ---------- 53 班级小工具：五三投票 / 五三荣誉榜 ----------
+const POLL_QUESTION_MAX = 120;
+const POLL_OPTION_MAX = 60;
+const POLL_MIN_OPTIONS = 2;
+const POLL_MAX_OPTIONS = 8;
+const POLL_LIST_LIMIT = 100;
+const POLL_CREATE_WINDOW_MS = 10 * 60 * 1000;
+const POLL_CREATE_MAX = 5;
+const pollCreateLog = new Map(); // nameKey -> 发起投票的时间戳[]
+
+function cleanShortText(value) {
+  return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function pollIsAdmin(req, viewerKey) {
+  return isAdmin(req) || ADMIN_NAMES.has(viewerKey);
+}
+
+function sanitizePollOptions(rawOptions) {
+  if (!Array.isArray(rawOptions)) return { error: `请至少写 ${POLL_MIN_OPTIONS} 个选项` };
+  const options = [];
+  for (const raw of rawOptions) {
+    const text = cleanShortText(raw);
+    if (!text) continue;
+    if ([...text].length > POLL_OPTION_MAX) return { error: `每个选项最多 ${POLL_OPTION_MAX} 个字` };
+    const key = normalizeNameKey(text);
+    if (options.some((item) => normalizeNameKey(item) === key)) return { error: `选项「${text}」重复了` };
+    options.push(text);
+  }
+  if (options.length < POLL_MIN_OPTIONS) return { error: `至少需要 ${POLL_MIN_OPTIONS} 个不一样的选项` };
+  if (options.length > POLL_MAX_OPTIONS) return { error: `最多只能有 ${POLL_MAX_OPTIONS} 个选项` };
+  return { options };
+}
+
+function readPollRow(id) {
+  try {
+    return db.prepare('SELECT * FROM polls WHERE id = ?').get(String(id || '')) || null;
+  } catch {
+    return null;
+  }
+}
+
+function pollOptionsOf(row) {
+  try {
+    const parsed = JSON.parse(row.options);
+    return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function buildPollPayload(row, viewerKey, adminViewer = false) {
+  const options = pollOptionsOf(row);
+  const counts = new Array(options.length).fill(0);
+  let totalVotes = 0;
+  let myVote = -1;
+  try {
+    const votes = db.prepare('SELECT name_key, option_index FROM poll_votes WHERE poll_id = ?').all(row.id);
+    for (const vote of votes) {
+      const index = Number(vote.option_index);
+      if (!Number.isInteger(index) || index < 0 || index >= options.length) continue;
+      counts[index] += 1;
+      totalVotes += 1;
+      if (vote.name_key === viewerKey) myVote = index;
+    }
+  } catch (error) {
+    console.warn('读取投票结果失败：', error.message);
+  }
+  return {
+    id: row.id,
+    question: row.question,
+    options: options.map((text, index) => ({ text, votes: counts[index] })),
+    totalVotes,
+    myVote,
+    createdBy: row.created_by,
+    createdAt: Number(row.created_at),
+    closed: Boolean(row.closed_at),
+    closedAt: row.closed_at ? Number(row.closed_at) : null,
+    closedBy: row.closed_by || '',
+    canManage: Boolean(adminViewer || viewerKey === row.created_by_key),
+  };
+}
+
+function listPollPayloads(viewerKey, adminViewer) {
+  let rows = [];
+  try {
+    rows = db
+      .prepare('SELECT * FROM polls ORDER BY (closed_at IS NULL) DESC, created_at DESC LIMIT ?')
+      .all(POLL_LIST_LIMIT);
+  } catch (error) {
+    console.warn('读取投票列表失败：', error.message);
+  }
+  return rows.map((row) => buildPollPayload(row, viewerKey, adminViewer));
+}
+
+function buildLeaderboardPayload(viewerKey) {
+  const rows = [];
+  for (const key of Object.keys(users)) {
+    const user = users[key];
+    if (!user) continue;
+    const wallet = vipWallets.get(key);
+    const tier = wallet && VIP_TIERS[wallet.tier] ? wallet.tier : '';
+    rows.push({
+      key,
+      name: user.name,
+      coins: wallet ? Math.max(0, Math.floor(Number(wallet.coins) || 0)) : 0,
+      tier,
+      tierName: tier ? VIP_TIERS[tier].name : '',
+      tierRank: tier ? VIP_TIERS[tier].rank : 0,
+      avatar: avatarUrlFor(user),
+    });
+  }
+  rows.sort(
+    (a, b) =>
+      b.coins - a.coins ||
+      b.tierRank - a.tierRank ||
+      a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  );
+  const ranking = rows.map((row, index) => ({
+    rank: index + 1,
+    name: row.name,
+    coins: row.coins,
+    tier: row.tier,
+    tierName: row.tierName,
+    avatar: row.avatar,
+    isMe: row.key === viewerKey,
+  }));
+  const totalCoins = rows.reduce((sum, row) => sum + row.coins, 0);
+  return {
+    updatedAt: Date.now(),
+    ranking,
+    me: ranking.find((row) => row.isMe) || null,
+    stats: {
+      students: rows.length,
+      totalCoins,
+      averageCoins: rows.length ? Math.round(totalCoins / rows.length) : 0,
+      vipCount: rows.filter((row) => row.tier).length,
+    },
+  };
+}
+
 function buildAdminState() {
   const todoRows = db.prepare(
     `SELECT id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at
@@ -1996,6 +2167,24 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/poll/') {
+    res.writeHead(302, { Location: `/poll${url.search}` });
+    res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/pick/') {
+    res.writeHead(302, { Location: `/pick${url.search}` });
+    res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/rank/') {
+    res.writeHead(302, { Location: `/rank${url.search}` });
+    res.end();
+    return;
+  }
+
   // 小 AI：状态、连接设置、会话、聊天与操作确认
   if (pathname.startsWith('/api/ai/')) {
     await aiRuntime.handleRequest(req, res, url);
@@ -2203,6 +2392,206 @@ async function handleRequest(req, res) {
       console.error('修改待办失败：', error.message);
       sendJson(res, 500, { error: '待办没有改好，请稍后再试' });
     }
+    return;
+  }
+
+  // 1.8) 53 班级小工具：五三投票
+  if (req.method === 'GET' && pathname === '/api/polls') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再查看投票' });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    sendJson(res, 200, { ok: true, polls: listPollPayloads(viewerKey, pollIsAdmin(req, viewerKey)) });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/polls') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再发起投票' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 8000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    const viewer = users[viewerKey];
+    if (!viewer) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    const question = cleanShortText(body.question);
+    if (!question) {
+      sendJson(res, 400, { error: '先写下要投票的问题吧' });
+      return;
+    }
+    if ([...question].length > POLL_QUESTION_MAX) {
+      sendJson(res, 400, { error: `问题太长了，最多 ${POLL_QUESTION_MAX} 个字` });
+      return;
+    }
+    const optionsResult = sanitizePollOptions(body.options);
+    if (optionsResult.error) {
+      sendJson(res, 400, { error: optionsResult.error });
+      return;
+    }
+    const now = Date.now();
+    const recent = (pollCreateLog.get(viewerKey) || []).filter((ts) => now - ts < POLL_CREATE_WINDOW_MS);
+    if (recent.length >= POLL_CREATE_MAX) {
+      sendJson(res, 429, { error: '发起得有点频繁，过几分钟再来吧' });
+      return;
+    }
+    let pollCount = 0;
+    try {
+      pollCount = Number(db.prepare('SELECT COUNT(*) AS n FROM polls').get()?.n) || 0;
+    } catch {
+      // ignore
+    }
+    if (pollCount >= 500) {
+      sendJson(res, 400, { error: '存下来的投票太多啦，先请管理员清理一些旧投票吧' });
+      return;
+    }
+    const id = randomUUID();
+    try {
+      db.prepare(
+        `INSERT INTO polls (id, question, options, created_by, created_by_key, created_at, closed_at, closed_by)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, '')`,
+      ).run(id, question, JSON.stringify(optionsResult.options), viewer.name, viewerKey, now);
+    } catch (error) {
+      console.error('发起投票失败：', error.message);
+      sendJson(res, 500, { error: '投票没有发起来，请稍后再试' });
+      return;
+    }
+    recent.push(now);
+    pollCreateLog.set(viewerKey, recent);
+    sendJson(res, 201, {
+      ok: true,
+      poll: buildPollPayload(readPollRow(id), viewerKey, pollIsAdmin(req, viewerKey)),
+    });
+    return;
+  }
+
+  const pollMatch = pathname.match(/^\/api\/polls\/([A-Za-z0-9-]+)(?:\/(vote|close|reopen))?$/);
+  if (pollMatch) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再使用投票' });
+      return;
+    }
+    const viewerKey = normalizeNameKey(session.name);
+    const viewer = users[viewerKey];
+    if (!viewer) {
+      sendJson(res, 401, { error: '登录状态已失效，请重新登录' });
+      return;
+    }
+    const id = pollMatch[1];
+    const action = pollMatch[2] || '';
+    const row = readPollRow(id);
+    if (!row) {
+      sendJson(res, 404, { error: '这个投票不存在，可能已经被删掉了' });
+      return;
+    }
+    const adminViewer = pollIsAdmin(req, viewerKey);
+    const canManage = adminViewer || viewerKey === row.created_by_key;
+
+    if (req.method === 'POST' && action === 'vote') {
+      let body;
+      try {
+        body = await readJsonBody(req, 2000);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.message });
+        return;
+      }
+      if (row.closed_at) {
+        sendJson(res, 400, { error: '这个投票已经结束了，不能再投票' });
+        return;
+      }
+      const options = pollOptionsOf(row);
+      const option = Number(body.option);
+      if (!Number.isInteger(option) || option < 0 || option >= options.length) {
+        sendJson(res, 400, { error: '请选择一个有效的选项' });
+        return;
+      }
+      try {
+        db.prepare(
+          `INSERT INTO poll_votes (poll_id, name_key, name, option_index, created_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(poll_id, name_key) DO UPDATE SET
+             option_index = excluded.option_index,
+             name = excluded.name,
+             created_at = excluded.created_at`,
+        ).run(id, viewerKey, viewer.name, option, Date.now());
+      } catch (error) {
+        console.error('投票失败：', error.message);
+        sendJson(res, 500, { error: '这一票没有记上，请稍后再试' });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        poll: buildPollPayload(readPollRow(id), viewerKey, adminViewer),
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && (action === 'close' || action === 'reopen')) {
+      if (!canManage) {
+        sendJson(res, 403, { error: '只有发起投票的同学或管理员可以结束或重新开放这个投票' });
+        return;
+      }
+      if (action === 'close') {
+        if (row.closed_at) {
+          sendJson(res, 400, { error: '这个投票已经结束了' });
+          return;
+        }
+        db.prepare('UPDATE polls SET closed_at = ?, closed_by = ? WHERE id = ?').run(Date.now(), viewer.name, id);
+      } else {
+        if (!row.closed_at) {
+          sendJson(res, 400, { error: '这个投票还在进行中' });
+          return;
+        }
+        db.prepare('UPDATE polls SET closed_at = NULL, closed_by = ? WHERE id = ?').run('', id);
+      }
+      sendJson(res, 200, {
+        ok: true,
+        poll: buildPollPayload(readPollRow(id), viewerKey, adminViewer),
+      });
+      return;
+    }
+
+    if (req.method === 'DELETE' && !action) {
+      if (!canManage) {
+        sendJson(res, 403, { error: '只有发起投票的同学或管理员可以删除这个投票' });
+        return;
+      }
+      try {
+        db.prepare('DELETE FROM poll_votes WHERE poll_id = ?').run(id);
+        db.prepare('DELETE FROM polls WHERE id = ?').run(id);
+      } catch (error) {
+        console.error('删除投票失败：', error.message);
+        sendJson(res, 500, { error: '投票没有删掉，请稍后再试' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, id });
+      return;
+    }
+
+    sendJson(res, 405, { error: '投票接口不支持这个操作' });
+    return;
+  }
+
+  // 1.9) 五三荣誉榜：按五三币排行（只返回已注册同学）
+  if (req.method === 'GET' && pathname === '/api/leaderboard') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录后再查看五三荣誉榜' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, ...buildLeaderboardPayload(normalizeNameKey(session.name)) });
     return;
   }
 

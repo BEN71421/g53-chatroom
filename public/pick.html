@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3eee3">
+    <meta name="description" content="随机点名：公平抽一位同学，抽过的不重复。">
+    <title>随机点名 · 53 公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/tools.css">
+    <script src="/pick.js" defer></script>
+  </head>
+  <body data-page="pick">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="paper-bg" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/pick" aria-label="随机点名首页">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>随机点名</span>
+          </span>
+        </a>
+
+        <nav class="topnav" aria-label="网站导航">
+          <a href="/apps">应用中心</a>
+          <a href="/">聊天室</a>
+          <a href="/todo">五三待办</a>
+          <a href="/ai">小 AI</a>
+        </nav>
+
+        <div class="account-area">
+          <span class="user-chip" id="userChip" hidden>
+            <span class="account-avatar" id="userAvatar" aria-hidden="true">?</span>
+            <span class="user-name" id="userName"></span>
+          </span>
+          <a class="login-link" id="loginLink" href="/" hidden>去登录</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section class="page-head" aria-labelledby="pageTitle">
+        <div>
+          <p class="today" id="todayLine">今天</p>
+          <h1 id="pageTitle">随机点名</h1>
+          <p class="lede">公平抽一位同学，抽过的不重复。</p>
+        </div>
+        <div class="count-stamp" id="countStamp" hidden aria-live="polite">
+          <span id="poolLabel">还能抽</span><strong id="poolCount">0</strong><span>人</span>
+        </div>
+      </section>
+
+      <div class="list-paper" id="gateCard" hidden>
+        <div class="state" id="signedOutState" hidden>
+          <p class="state-title">先登录一下</p>
+          <p>随机点名要用到班级名单和在线情况。登录以后就能开始抽人。</p>
+          <a class="primary-btn state-btn" href="/">去聊天室登录</a>
+        </div>
+        <div class="state" id="errorState" hidden>
+          <p class="state-title">名单没打开</p>
+          <p id="errorText">可能是网络不太稳。</p>
+          <button class="secondary-btn state-btn" id="retryBtn" type="button">再试一次</button>
+        </div>
+        <p class="loading" id="loadingState">正在打开班级名单…</p>
+      </div>
+
+      <div class="game-board" id="gameBoard" hidden>
+        <section class="pick-stage" aria-labelledby="pickTitle">
+          <span class="tape" aria-hidden="true"></span>
+          <p class="section-kicker">READY?</p>
+          <h2 id="pickTitle">今天谁是幸运儿？</h2>
+
+          <div class="pick-display" id="pickDisplay" aria-live="polite" aria-atomic="true">
+            <div class="pick-name" id="pickName">准备好了吗</div>
+            <div class="pick-chip" id="pickChip">点下面的按钮开始</div>
+          </div>
+
+          <div class="pick-controls">
+            <button class="primary-btn pick-btn" id="pickBtn" type="button">抽一位同学</button>
+            <button class="secondary-btn" id="resetBtn" type="button">重置名单</button>
+          </div>
+
+          <div class="pick-options">
+            <fieldset class="scope-group">
+              <legend>抽谁</legend>
+              <label class="scope-option"><input type="radio" name="pickScope" value="all" checked> 全班名单</label>
+              <label class="scope-option"><input type="radio" name="pickScope" value="registered"> 已注册</label>
+              <label class="scope-option"><input type="radio" name="pickScope" value="online"> 在线同学</label>
+            </fieldset>
+            <label class="switch"><input type="checkbox" id="noRepeat" checked> 抽过的不再抽</label>
+          </div>
+          <p class="privacy-note" id="poolNote">名单来自班级名册。</p>
+        </section>
+
+        <aside class="pick-side" aria-labelledby="historyTitle">
+          <div class="pick-side-head">
+            <h2 id="historyTitle">已经抽到</h2>
+            <button class="text-btn" id="clearHistoryBtn" type="button">清空记录</button>
+          </div>
+          <p class="pick-side-note" id="historyNote">抽到的同学会记在这里。</p>
+          <ul class="picked-list" id="historyList"></ul>
+        </aside>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
