@@ -71,11 +71,11 @@ img {
 }
 
 ::selection {
-  background: rgba(47, 95, 255, 0.18);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.18);
 }
 
 :focus-visible {
-  outline: 3px solid rgba(47, 95, 255, 0.45);
+  outline: 3px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.45);
   outline-offset: 2px;
 }
 
@@ -148,7 +148,7 @@ img {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  box-shadow: 0 7px 16px -9px rgba(21, 46, 166, 0.65);
+  box-shadow: 0 7px 16px -9px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.65);
 }
 
 .brand-text {
@@ -188,12 +188,12 @@ img {
 }
 
 .topnav a:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
 }
 
 .topnav a.is-current {
-  background: rgba(47, 95, 255, 0.1);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
   color: var(--cobalt);
 }
 
@@ -347,7 +347,7 @@ img {
   width: 76px;
   height: 20px;
   transform: translateX(-50%) rotate(-1.5deg);
-  background: rgba(143, 228, 209, 0.7);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.7);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
 }
 
@@ -402,7 +402,7 @@ input[type="text"]:focus,
 select:focus,
 textarea:focus {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 .primary-btn {
@@ -424,7 +424,7 @@ textarea:focus {
 }
 
 .primary-btn:hover {
-  background: #244fe0;
+  background: var(--cobalt-hover, #244fe0);
 }
 
 .primary-btn:active {
@@ -470,7 +470,7 @@ textarea:focus {
 }
 
 .text-btn:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
 }
 
 .text-btn:disabled {
@@ -702,7 +702,7 @@ textarea:focus {
 }
 
 .poll-status.status-open {
-  background: rgba(47, 95, 255, 0.1);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
   color: var(--cobalt);
 }
 
@@ -746,7 +746,7 @@ textarea:focus {
 
 .poll-option:not(:disabled):hover {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.08);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
 }
 
 .poll-option:disabled {
@@ -755,14 +755,14 @@ textarea:focus {
 
 .poll-option.is-mine {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 2px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 2px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 .poll-bar {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--pct, 0%);
-  background: linear-gradient(90deg, rgba(47, 95, 255, 0.16), rgba(143, 228, 209, 0.28));
+  background: linear-gradient(90deg, rgba(var(--cobalt-rgb, 47, 95, 255), 0.16), rgba(var(--aqua-rgb, 143, 228, 209), 0.28));
   transition: width 0.35s ease;
   pointer-events: none;
 }
@@ -837,7 +837,7 @@ textarea:focus {
 }
 
 .poll-action:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--cobalt);
 }
 
@@ -878,7 +878,7 @@ textarea:focus {
   border: 2px dashed var(--line-strong);
   border-radius: 16px;
   background:
-    radial-gradient(rgba(47, 95, 255, 0.09) 0.9px, transparent 1.1px),
+    radial-gradient(rgba(var(--cobalt-rgb, 47, 95, 255), 0.09) 0.9px, transparent 1.1px),
     #fffef9;
   background-size: 18px 18px, auto;
 }
@@ -920,7 +920,7 @@ textarea:focus {
   margin-top: 12px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(47, 95, 255, 0.09);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.09);
   color: var(--cobalt);
   font-size: 12px;
   font-weight: 700;
@@ -989,7 +989,7 @@ textarea:focus {
 }
 
 .scope-option:has(input:checked) {
-  background: rgba(47, 95, 255, 0.09);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.09);
   color: var(--cobalt);
   font-weight: 700;
 }
@@ -1227,7 +1227,7 @@ textarea:focus {
 }
 
 .tier-badge.tier-white {
-  background: rgba(47, 95, 255, 0.1);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
   color: var(--cobalt);
 }
 
@@ -1294,9 +1294,9 @@ textarea:focus {
   gap: 8px 14px;
   margin-bottom: 12px;
   padding: 10px 13px;
-  border: 1.5px solid rgba(47, 95, 255, 0.28);
+  border: 1.5px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.28);
   border-radius: 11px;
-  background: linear-gradient(120deg, rgba(47, 95, 255, 0.06), rgba(143, 228, 209, 0.1));
+  background: linear-gradient(120deg, rgba(var(--cobalt-rgb, 47, 95, 255), 0.06), rgba(var(--aqua-rgb, 143, 228, 209), 0.1));
   font-size: 13px;
 }
 
@@ -1338,7 +1338,7 @@ textarea:focus {
   padding-right: 12px;
   padding-left: 12px;
   border-radius: 10px;
-  background: rgba(47, 95, 255, 0.07);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.07);
 }
 
 .rank-number {

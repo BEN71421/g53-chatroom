@@ -647,7 +647,12 @@ function applySettings() {
   root.dataset.reduceMotion = String(settings.reduceMotion);
   root.lang = currentLanguage() === 'en' ? 'en' : 'zh-CN';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', '#f3eee3');
+  if (meta) {
+    meta.setAttribute(
+      'content',
+      document.documentElement.classList.contains('ny-on') ? '#8c1720' : '#f3eee3',
+    );
+  }
   applyStaticTranslations();
   refreshLocalizedUI();
   if (previousLanguage !== null && previousLanguage !== appliedLanguage && connected) {

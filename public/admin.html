@@ -8,6 +8,8 @@
   <title>管理后台 · G5-3 聊天室</title>
   <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/newyear.css">
+  <script src="/newyear.js"></script>
 </head>
 <body data-page="admin">
   <div class="bg-deco" aria-hidden="true"><span class="deco-1"></span><span class="deco-2"></span></div>
@@ -241,6 +243,83 @@
           </div>
         </div>
         <ul class="message-admin-list" id="adminMessages"></ul>
+      </section>
+
+      <section class="panel" id="pinnedNoticePanel">
+        <div class="panel-head">
+          <div>
+            <h2>置顶公告</h2>
+            <p>显示在聊天室顶部；留空并保存可取消。所有在线同学会立刻看到。</p>
+          </div>
+          <span class="signup-policy-badge" id="pinnedNoticeState">未设置</span>
+        </div>
+        <form id="pinnedNoticeForm" class="reset-user-form">
+          <input id="pinnedNoticeInput" type="text" maxlength="300" placeholder="例如：明天下午 3 点班级活动，请准时参加" aria-label="置顶公告内容">
+          <button class="mini-btn" id="savePinnedNoticeBtn" type="submit">保存公告</button>
+          <button class="ghost-btn" id="clearPinnedNoticeBtn" type="button">取消置顶</button>
+        </form>
+      </section>
+
+      <section class="panel" id="recyclePanel">
+        <div class="panel-head">
+          <div>
+            <h2>回收站</h2>
+            <p>被删除或被清空的公开消息会先进入这里，可以恢复；彻底删除后不可找回。</p>
+          </div>
+          <button class="ghost-btn danger" id="clearRecycleBtn" type="button">清空回收站</button>
+        </div>
+        <ul class="message-admin-list" id="recycleList"></ul>
+      </section>
+
+      <section class="panel" id="auditPanel">
+        <div class="panel-head">
+          <div>
+            <h2>操作审计</h2>
+            <p>最近的管理员和小 AI 操作记录（最多显示 100 条）。</p>
+          </div>
+          <button class="ghost-btn" id="reloadAuditBtn" type="button">刷新</button>
+        </div>
+        <ul class="audit-list" id="auditList"></ul>
+      </section>
+
+      <section class="panel" id="backupPanel">
+        <div class="panel-head">
+          <div>
+            <h2>备份与恢复</h2>
+            <p>备份文件包含数据库与加密主密钥（含学生账号哈希、AI 配置密文）。请妥善保管，不要发到群里。</p>
+          </div>
+        </div>
+        <p class="backup-meta" id="backupMeta"></p>
+        <div class="panel-tools">
+          <button class="ghost-btn" id="downloadBackupBtn" type="button">下载备份文件</button>
+        </div>
+        <div class="backup-restore">
+          <input id="restoreFileInput" type="file" accept=".json,application/json" aria-label="选择备份文件">
+          <input id="restoreConfirmInput" type="text" placeholder="输入 RESTORE 确认" autocomplete="off" aria-label="确认恢复">
+          <button class="ghost-btn danger" id="restoreBackupBtn" type="button">恢复备份</button>
+        </div>
+        <p class="backup-hint">恢复会覆盖当前全部数据（账号、消息、待办、小 AI 配置等），无法撤销；仅用管理员总密码登录的会话可操作。</p>
+      </section>
+
+      <section class="panel" id="adminRolesPanel">
+        <div class="panel-head">
+          <div>
+            <h2>管理员权限</h2>
+            <p>给 Benjamin / Andrew / 安助 分配权限。总密码登录始终拥有全部权限。</p>
+          </div>
+        </div>
+        <div id="adminRolesList"></div>
+      </section>
+
+      <section class="panel" id="adminSessionsPanel">
+        <div class="panel-head">
+          <div>
+            <h2>管理员登录设备</h2>
+            <p>管理员登录会话会保存到数据库，重启服务器也不会掉线；可以下线其它设备。</p>
+          </div>
+          <button class="ghost-btn" id="reloadSessionsBtn" type="button">刷新</button>
+        </div>
+        <ul class="audit-list" id="adminSessionsList"></ul>
       </section>
     </div>
   </main>

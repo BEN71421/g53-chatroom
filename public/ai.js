@@ -471,18 +471,25 @@
     const admin = Boolean(status?.admin);
     const ready = authenticated && configured;
     const busy = state.sending;
-    els.promptInput.disabled = !ready || busy;
-    els.sendBtn.disabled = !ready || busy || !els.promptInput.value.trim();
+    const quota = status?.quota || null;
+    const exhausted = Boolean(quota && quota.remaining <= 0);
+    els.promptInput.disabled = !ready || busy || exhausted;
+    els.sendBtn.disabled = !ready || busy || exhausted || !els.promptInput.value.trim();
     els.composerBox.classList.toggle('is-busy', busy);
     if (!ready) {
       els.promptInput.placeholder = admin ? '先打开右上角「连接设置」接入 AI…' : '等待管理员连接 AI 服务…';
       els.composerTip.textContent = '连接 AI 后即可开始对话';
+    } else if (exhausted) {
+      els.promptInput.placeholder = '今天的额度用完了，明天 0 点重置～';
+      els.composerTip.textContent = '今日额度已用完（' + quota.limit + ' 次）';
     } else if (busy) {
       els.promptInput.placeholder = '小 AI 正在回复，请稍候…';
       els.composerTip.textContent = '正在处理…';
     } else {
       els.promptInput.placeholder = '问点什么，或者让我帮你操控网站、发布上线…';
-      els.composerTip.textContent = 'Enter 发送 · Shift + Enter 换行';
+      els.composerTip.textContent = quota
+        ? '今日剩余 ' + quota.remaining + '/' + quota.limit + ' 次 · Enter 发送 · Shift + Enter 换行'
+        : 'Enter 发送 · Shift + Enter 换行';
     }
   }
 
@@ -825,7 +832,18 @@
 
       const handleEvent = (event) => {
         if (!event || typeof event !== 'object') return;
-        if (event.type === 'status') {
+        if (event.type === 'delta_reset') {
+          state.streamText = '';
+          els.streamText.textContent = '';
+          els.streamBubble.hidden = true;
+        } else if (event.type === 'delta') {
+          if (typeof event.text === 'string' && event.text) {
+            state.streamText += event.text;
+            els.streamText.textContent = state.streamText;
+            els.streamBubble.hidden = false;
+            scrollToBottom();
+          }
+        } else if (event.type === 'status') {
           showThinking(true, event.text || '正在处理…');
         } else if (event.type === 'tool') {
           if (event.phase === 'start') showThinking(true, `正在${event.label || '调用工具'}…`);
@@ -836,6 +854,13 @@
           }
         } else if (event.type === 'done') {
           doneReceived = true;
+          els.streamBubble.hidden = true;
+          els.streamText.textContent = '';
+          state.streamText = '';
+          if (state.status && state.status.quota && Number.isFinite(state.status.quota.used)) {
+            state.status.quota.used += 1;
+            state.status.quota.remaining = Math.max(0, (state.status.quota.limit || 30) - state.status.quota.used);
+          }
           if (Array.isArray(event.messages)) state.messages = event.messages;
           if (event.conversationId) {
             state.conversationId = event.conversationId;
@@ -902,6 +927,9 @@
       }
     } finally {
       state.sending = false;
+      els.streamBubble.hidden = true;
+      els.streamText.textContent = '';
+      state.streamText = '';
       showThinking(false);
       updateComposerState();
       renderConversationList();
@@ -943,15 +971,22 @@
   }
 
   function switchSettingsTab(tab) {
-    state.activeTab = tab === 'deploy' ? 'deploy' : 'provider';
     const isAdmin = Boolean(state.status?.admin);
-    const providerTab = state.activeTab === 'provider';
-    els.tabProvider.classList.toggle('is-active', providerTab);
-    els.tabDeploy.classList.toggle('is-active', !providerTab);
-    els.tabProvider.setAttribute('aria-selected', String(providerTab));
-    els.tabDeploy.setAttribute('aria-selected', String(!providerTab));
-    els.panelProvider.hidden = !isAdmin || !providerTab;
-    els.panelDeploy.hidden = !isAdmin || providerTab;
+    let next = ['provider', 'deploy', 'personal'].includes(tab) ? tab : 'provider';
+    if (!isAdmin && next !== 'personal') next = 'personal';
+    state.activeTab = next;
+    const buttons = { provider: els.tabProvider, deploy: els.tabDeploy, personal: els.tabPersonal };
+    for (const [key, button] of Object.entries(buttons)) {
+      if (!button) continue;
+      const active = key === next;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    }
+    els.panelProvider.hidden = !isAdmin || next !== 'provider';
+    els.panelDeploy.hidden = !isAdmin || next !== 'deploy';
+    els.panelPersonal.hidden = next !== 'personal';
+    els.settingsReadonlyNote.hidden = true;
+    if (next === 'personal') renderPersonal();
   }
 
   function renderReadonlySummary() {
@@ -977,19 +1012,15 @@
       return;
     }
     const admin = Boolean(state.status.admin);
-    els.settingsReadonlyNote.hidden = admin;
-    els.settingsTabs.hidden = !admin;
-    if (!admin) {
-      renderReadonlySummary();
-      els.panelProvider.hidden = true;
-      els.panelDeploy.hidden = true;
-      if (!els.settingsDialog.open) els.settingsDialog.showModal();
-      return;
-    }
-    switchSettingsTab(tab);
+    els.settingsTabs.hidden = false;
+    els.tabProvider.hidden = !admin;
+    els.tabDeploy.hidden = !admin;
+    switchSettingsTab(admin ? tab : 'personal');
     if (!els.settingsDialog.open) els.settingsDialog.showModal();
+    if (!admin) return;
     try {
       await loadConfig();
+      renderPersonal();
     } catch (error) {
       if (error.status === 401) {
         els.settingsDialog.close();
@@ -1006,6 +1037,12 @@
     state.config = data;
     populateProviderForm(data.provider);
     populateDeployForm(data.deploy);
+    state.backups = Array.isArray(data.provider?.backups)
+      ? data.provider.backups.map((item) => ({ ...item, apiKey: '', clearApiKey: false }))
+      : [];
+    populateBackupPresets(data.provider?.presets || []);
+    renderBackups();
+    renderPool();
     return data;
   }
 
@@ -1164,6 +1201,202 @@
       : '当前服务器没有本地 Git 工作区（例如 Railway 线上）；小 AI 会部署 GitHub 最新提交到 Railway。Project / Environment / Service ID 可在 Railway 项目 Settings 中找到。';
   }
 
+  // ---------- 备用线路 ----------
+  function populateBackupPresets(presets) {
+    if (!els.backupPreset) return;
+    els.backupPreset.replaceChildren();
+    for (const preset of presets) {
+      const option = document.createElement('option');
+      option.value = preset.id;
+      option.textContent = `${preset.label}${preset.tag ? ' · ' + preset.tag : ''}`;
+      els.backupPreset.append(option);
+    }
+    syncBackupPresetFields();
+  }
+
+  function syncBackupPresetFields() {
+    if (!els.backupPreset) return;
+    const preset = presetFor(els.backupPreset.value);
+    if (!preset) return;
+    els.backupModel.value = preset.model || '';
+    els.backupBaseUrl.value = preset.baseUrl || '';
+  }
+
+  function renderBackups() {
+    if (!els.backupList) return;
+    els.backupList.replaceChildren();
+    if (!state.backups.length) {
+      els.backupList.append(el('p', 'backup-empty', '还没有备用线路。主线路可用时无需添加。'));
+      return;
+    }
+    state.backups.forEach((item, index) => {
+      const row = el('div', 'backup-row');
+      const copy = el('div', 'backup-copy');
+      copy.append(el('strong', '', `${index + 1}. ${item.label || item.presetId}`), el('span', '', item.model || ''));
+      const hasKey = Boolean(item.apiKey) || item.keyConfigured || item.keySource === 'none-needed';
+      const badge = el('span', 'field-badge ' + (hasKey ? 'is-ok' : 'is-warn'), hasKey ? (item.keySource === 'none-needed' ? '无需 Key' : '已有 Key') : '缺 Key');
+      const remove = el('button', 'backup-remove', '移除');
+      remove.type = 'button';
+      remove.addEventListener('click', () => {
+        state.backups.splice(index, 1);
+        renderBackups();
+        setFieldMessage(els.providerMsg, '已从待保存列表移除，点「保存 AI 连接」后生效。', '');
+      });
+      row.append(copy, badge, remove);
+      els.backupList.append(row);
+    });
+  }
+
+  function renderPool() {
+    if (!els.poolStatus) return;
+    const pool = state.config?.provider?.pool || state.status?.provider?.pool;
+    if (!pool || !Array.isArray(pool.chain) || !pool.chain.length) {
+      els.poolStatus.textContent = '';
+      return;
+    }
+    const parts = pool.chain.map((item) => `${item.label}（${item.model}）${item.state === 'cooldown' ? ` · 冷却中 ${item.cooldownSeconds}s` : ''}`);
+    els.poolStatus.textContent = '当前线路顺序：' + parts.join(' → ');
+  }
+
+  function addBackup() {
+    const preset = presetFor(els.backupPreset.value);
+    if (!preset) return;
+    if (state.backups.length >= 5) {
+      setFieldMessage(els.providerMsg, '最多添加 5 条备用线路。', 'error');
+      return;
+    }
+    const apiKey = els.backupKey.value.trim();
+    const model = els.backupModel.value.trim() || preset.model || '';
+    if (!model) {
+      setFieldMessage(els.providerMsg, '请填写备用线路的模型名称。', 'error');
+      return;
+    }
+    state.backups.push({
+      presetId: preset.id,
+      label: preset.label,
+      baseUrl: els.backupBaseUrl.value.trim(),
+      model,
+      toolMode: 'auto',
+      enabled: true,
+      apiKey,
+      keyConfigured: Boolean(apiKey),
+      keySource: apiKey ? 'saved' : (preset.requiresKey === false ? 'none-needed' : 'missing'),
+    });
+    els.backupKey.value = '';
+    renderBackups();
+    setFieldMessage(els.providerMsg, '已加入待保存列表，点「保存 AI 连接」后生效。', '');
+  }
+
+  // ---------- 我的数据（记忆 / 隐私 / 额度） ----------
+  function renderPersonal() {
+    const status = state.status || {};
+    const quota = status.quota || null;
+    if (els.personalQuota) {
+      els.personalQuota.textContent = quota
+        ? `今天已使用 ${quota.used} / ${quota.limit} 次，剩余 ${quota.remaining} 次。额度按北京时间 0 点重置。`
+        : '登录后可使用小 AI。';
+    }
+    const prefs = status.prefs || { allowPublicProvider: true };
+    if (els.prefAllowPublic) els.prefAllowPublic.checked = prefs.allowPublicProvider !== false;
+    renderMemories(Array.isArray(status.memories) ? status.memories : []);
+  }
+
+  function renderMemories(list) {
+    if (!els.memoryList) return;
+    els.memoryList.replaceChildren();
+    if (!list.length) {
+      els.memoryList.append(el('p', 'memory-empty', '还没有记忆。你可以在聊天里说“请记住……”，或在上面手动添加。'));
+      return;
+    }
+    for (const item of list) {
+      const row = el('div', 'memory-item');
+      row.append(el('span', 'memory-text', item.content));
+      const del = el('button', 'memory-del', '删除');
+      del.type = 'button';
+      del.addEventListener('click', () => deleteMemory(item.id));
+      row.append(del);
+      els.memoryList.append(row);
+    }
+  }
+
+  async function refreshPersonal() {
+    try {
+      const data = await api('/api/ai/status');
+      state.status = data;
+      applyStatus();
+      renderPersonal();
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
+  async function addMemory() {
+    const content = els.memoryInput.value.trim();
+    if (!content) return;
+    setFieldMessage(els.personalMsg, '');
+    try {
+      const data = await api('/api/ai/memory', { method: 'POST', body: JSON.stringify({ content }) });
+      if (state.status) state.status.memories = data.memories || [];
+      renderMemories(data.memories || []);
+      els.memoryInput.value = '';
+      setFieldMessage(els.personalMsg, data.added ? '已添加记忆。' : '这条内容之前已经记住了。', 'ok');
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
+  async function deleteMemory(id) {
+    try {
+      const data = await api('/api/ai/memory', { method: 'DELETE', body: JSON.stringify({ id }) });
+      if (state.status) state.status.memories = data.memories || [];
+      renderMemories(data.memories || []);
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
+  async function clearMemories() {
+    if (!window.confirm('清空小 AI 记住的关于你的全部内容？')) return;
+    try {
+      const data = await api('/api/ai/memory', { method: 'DELETE', body: JSON.stringify({}) });
+      if (state.status) state.status.memories = data.memories || [];
+      renderMemories(data.memories || []);
+      setFieldMessage(els.personalMsg, '已清空全部记忆。', 'ok');
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
+  async function savePrefs() {
+    try {
+      const data = await api('/api/ai/prefs', { method: 'POST', body: JSON.stringify({ allowPublicProvider: els.prefAllowPublic.checked }) });
+      if (state.status) state.status.prefs = data.prefs;
+      setFieldMessage(els.personalMsg, data.prefs.allowPublicProvider ? '已开启：允许匿名公共线路处理我的对话。' : '已关闭：不会把我的对话交给匿名公共线路。', 'ok');
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
+  async function clearAiData() {
+    if (!window.confirm('确定清空你在小 AI 里的全部对话、记忆、今日额度和隐私设置？此操作无法恢复，但不会影响聊天室消息、待办或五三币。')) return;
+    try {
+      await api('/api/ai/data', { method: 'DELETE' });
+      state.conversationId = null;
+      state.messages = [];
+      state.conversations = [];
+      persistActiveConversation();
+      renderMessages();
+      renderConversationList();
+      updateChatHeader();
+      await refreshStatus();
+      renderPersonal();
+      setFieldMessage(els.personalMsg, '已清空你的全部 AI 数据。', 'ok');
+      toast('已清空你的全部 AI 数据');
+    } catch (error) {
+      setFieldMessage(els.personalMsg, error.message, 'error');
+    }
+  }
+
   async function saveProviderConfig() {
     setFieldMessage(els.providerMsg, '');
     setButtonBusy(els.saveProviderBtn, true, '保存中…');
@@ -1176,6 +1409,14 @@
         toolMode: els.providerToolMode.value,
         apiKey: els.providerApiKey.value.trim(),
         clearApiKey: els.clearProviderKey.checked,
+        backups: state.backups.map((item) => ({
+          presetId: item.presetId,
+          baseUrl: item.baseUrl || '',
+          model: item.model || '',
+          toolMode: item.toolMode || 'auto',
+          enabled: item.enabled !== false,
+          apiKey: item.apiKey || '',
+        })),
       };
       if (!body.baseUrl) throw new Error('请填写 AI 接口地址（Base URL）。');
       if (!body.model) throw new Error('请填写模型名称。');
@@ -1188,6 +1429,11 @@
       const data = await api('/api/ai/config', { method: 'POST', body: JSON.stringify({ provider: body }) });
       state.config = { ...(state.config || {}), ...data };
       populateProviderForm(data.provider);
+      state.backups = Array.isArray(data.provider?.backups)
+        ? data.provider.backups.map((item) => ({ ...item, apiKey: '', clearApiKey: false }))
+        : [];
+      renderBackups();
+      renderPool();
       els.providerMsg.hidden = true;
       if (data.provider.configured) {
         setFieldMessage(els.providerMsg, 'AI 连接已保存。现在可以点「测试连接」确认是否可用。', 'ok');
@@ -1441,6 +1687,21 @@
     els.providerSelect.addEventListener('change', () => {
       selectPreset(els.providerSelect.value);
     });
+    if (els.backupPreset) els.backupPreset.addEventListener('change', syncBackupPresetFields);
+    if (els.addBackupBtn) els.addBackupBtn.addEventListener('click', addBackup);
+    if (els.prefAllowPublic) els.prefAllowPublic.addEventListener('change', savePrefs);
+    if (els.addMemoryBtn) els.addMemoryBtn.addEventListener('click', addMemory);
+    if (els.memoryInput) {
+      els.memoryInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          addMemory();
+        }
+      });
+    }
+    if (els.refreshMemoryBtn) els.refreshMemoryBtn.addEventListener('click', refreshPersonal);
+    if (els.clearMemoriesBtn) els.clearMemoriesBtn.addEventListener('click', clearMemories);
+    if (els.clearAiDataBtn) els.clearAiDataBtn.addEventListener('click', clearAiData);
     els.saveProviderBtn.addEventListener('click', saveProviderConfig);
     els.testProviderBtn.addEventListener('click', testProviderConnection);
     els.saveDeployBtn.addEventListener('click', saveDeployConfig);
@@ -1478,6 +1739,7 @@
 
     if (location.hash === '#settings') openSettings('provider');
     else if (location.hash === '#deploy') openSettings('deploy');
+    else if (location.hash === '#personal') openSettings('personal');
   }
 
   init().catch((error) => {

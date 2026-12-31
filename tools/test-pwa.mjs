@@ -858,7 +858,9 @@ function createServiceWorkerSandbox(initialState = {}) {
     return results.map((result) => (result.status === 'fulfilled' ? result.value : null));
   }
 
-  const CACHE_NAME = 'g53-static-g53-v3';
+  // 跟随 public/sw.js 里当前的 CACHE_VERSION，避免每次升级缓存版本都要改测试
+  const cacheVersion = (swSource.match(/const CACHE_VERSION = ['"](g53-v\d+)['"]/) || [])[1] || 'g53-v4';
+  const CACHE_NAME = `g53-static-${cacheVersion}`;
 
   return { state, listeners, cacheStore, log, fire, settle, caches, CACHE_NAME };
 }
@@ -884,7 +886,7 @@ async function runServiceWorkerBehaviorTests() {
     await sandbox.settle(fired);
     test('install：预缓存成功，单个文件 404 不影响整体，最后 skipWaiting()', () => {
       const cache = sandbox.cacheStore.get(sandbox.CACHE_NAME);
-      assert(cache, '应创建名为 g53-static-g53-v3 的缓存');
+      assert(cache, `应创建名为 ${sandbox.CACHE_NAME} 的缓存`);
       assert(cache.store.has(`${ORIGIN}/offline.html`), '应预缓存 /offline.html');
       assert(cache.store.has(`${ORIGIN}/icons/icon-192.png`), '应预缓存 /icons/icon-192.png');
       assert(cache.store.has(`${ORIGIN}/icons/icon-512.png`), '应预缓存 /icons/icon-512.png');

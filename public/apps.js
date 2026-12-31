@@ -174,5 +174,162 @@
     element.textContent = String(year);
   });
 
+  // ---------- 我的工作台：固定 / 最近使用 / 账号概览 ----------
+  const WB_PINS = 'g53-app-pins';
+  const WB_RECENT = 'g53-app-recent';
+  const DEFAULT_PINS = ['五三聊天室', '五三待办', '小 AI', '五三奖励', '班级互动'];
+  const tileByName = new Map();
+  tiles.forEach((tile) => {
+    const nameEl = tile.querySelector('.app-name');
+    if (nameEl) tileByName.set(nameEl.textContent.trim(), tile);
+  });
+
+  function readList(key, fallback) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || 'null');
+      return Array.isArray(raw) ? raw.filter((item) => typeof item === 'string') : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveList(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list.slice(0, 12))); } catch { /* ignore */ }
+  }
+
+  function addPinControls() {
+    tiles.forEach((tile) => {
+      const nameEl = tile.querySelector('.app-name');
+      if (!nameEl) return;
+      const name = nameEl.textContent.trim();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tile-pin';
+      btn.textContent = '☆';
+      btn.title = '固定到工作台';
+      btn.setAttribute('aria-label', `固定或取消固定 ${name}`);
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const pins = readList(WB_PINS, DEFAULT_PINS).filter((item) => tileByName.has(item));
+        const idx = pins.indexOf(name);
+        if (idx >= 0) pins.splice(idx, 1); else pins.unshift(name);
+        saveList(WB_PINS, pins);
+        renderWorkbenchChips();
+      });
+      tile.appendChild(btn);
+      tile.addEventListener('click', () => {
+        const recent = readList(WB_RECENT, []).filter((item) => item !== name);
+        recent.unshift(name);
+        saveList(WB_RECENT, recent.slice(0, 8));
+      });
+    });
+  }
+
+  function chipFor(name) {
+    const tile = tileByName.get(name);
+    if (!tile) return null;
+    const chip = document.createElement('a');
+    chip.className = 'workbench-chip';
+    chip.href = tile.getAttribute('href') || '#';
+    const icon = tile.querySelector('.app-icon');
+    if (icon) {
+      const clone = icon.cloneNode(true);
+      clone.classList.add('workbench-chip-icon');
+      clone.setAttribute('aria-hidden', 'true');
+      chip.appendChild(clone);
+    }
+    const label = document.createElement('span');
+    label.textContent = name;
+    chip.appendChild(label);
+    return chip;
+  }
+
+  function renderWorkbenchChips() {
+    const pinnedBox = document.getElementById('pinnedApps');
+    const recentBox = document.getElementById('recentApps');
+    if (!pinnedBox || !recentBox) return;
+    const pins = readList(WB_PINS, DEFAULT_PINS).filter((name) => tileByName.has(name));
+    const recent = readList(WB_RECENT, []).filter((name) => tileByName.has(name));
+    pinnedBox.replaceChildren();
+    pins.forEach((name) => { const chip = chipFor(name); if (chip) pinnedBox.appendChild(chip); });
+    if (!pins.length) {
+      const empty = document.createElement('span');
+      empty.className = 'workbench-empty';
+      empty.textContent = '点应用卡片右上角的 ☆ 可以固定常用应用。';
+      pinnedBox.appendChild(empty);
+    }
+    recentBox.replaceChildren();
+    if (!recent.length) {
+      const empty = document.createElement('span');
+      empty.className = 'workbench-empty';
+      empty.textContent = '还没有使用记录，点开一个应用试试。';
+      recentBox.appendChild(empty);
+    }
+    recent.forEach((name) => { const chip = chipFor(name); if (chip) recentBox.appendChild(chip); });
+    tiles.forEach((tile) => {
+      const nameEl = tile.querySelector('.app-name');
+      const btn = tile.querySelector('.tile-pin');
+      if (!nameEl || !btn) return;
+      const pinned = pins.includes(nameEl.textContent.trim());
+      btn.textContent = pinned ? '★' : '☆';
+      btn.classList.toggle('is-pinned', pinned);
+      btn.title = pinned ? '已固定，点击取消' : '固定到工作台';
+      btn.setAttribute('aria-pressed', String(pinned));
+    });
+  }
+
+  async function loadWorkbench() {
+    const section = document.getElementById('workbench');
+    const statsBox = document.getElementById('workbenchStats');
+    if (!section || !statsBox) return;
+    let me = null;
+    try {
+      const response = await fetch('/api/auth/me', { cache: 'no-store' });
+      me = await response.json();
+    } catch {
+      me = null;
+    }
+    if (!me || !me.authenticated) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    renderWorkbenchChips();
+    const results = await Promise.allSettled([
+      fetch('/api/todo/tasks', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/rewards/summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/ai/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+    ]);
+    let todoOpen = null;
+    let coins = me.vip ? me.vip.coins : null;
+    let quota = null;
+    const todoData = results[0].status === 'fulfilled' ? results[0].value : null;
+    if (todoData && Array.isArray(todoData.tasks)) todoOpen = todoData.tasks.filter((task) => !task.completed).length;
+    const rewardData = results[1].status === 'fulfilled' ? results[1].value : null;
+    if (rewardData && typeof rewardData.coins === 'number') coins = rewardData.coins;
+    const aiData = results[2].status === 'fulfilled' ? results[2].value : null;
+    if (aiData && aiData.quota) quota = aiData.quota;
+    const makeStat = (label, value, href) => {
+      const link = document.createElement('a');
+      link.className = 'workbench-stat';
+      link.href = href;
+      const strong = document.createElement('strong');
+      strong.textContent = value;
+      const span = document.createElement('span');
+      span.textContent = label;
+      link.append(strong, span);
+      return link;
+    };
+    statsBox.replaceChildren();
+    statsBox.append(makeStat('未完成待办', todoOpen === null ? '—' : `${todoOpen} 件`, '/todo'));
+    statsBox.append(makeStat('五三币', coins === null ? '—' : `${coins}`, '/rewards'));
+    statsBox.append(makeStat('今日小 AI 剩余', quota ? `${quota.remaining}/${quota.limit} 次` : '—', '/ai'));
+    statsBox.append(makeStat('当前账号', me.name || '已登录', '/'));
+  }
+
+  addPinControls();
+  renderWorkbenchChips();
+  loadWorkbench();
   applyFilters();
 })();

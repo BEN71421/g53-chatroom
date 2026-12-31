@@ -3,3 +3,5 @@ data/
 doc/pas.txt
 .DS_Store
 *.tmp.txt
+.tmp-*/
+.tmp-*

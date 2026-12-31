@@ -9,6 +9,8 @@
     <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/todo.css">
     <script src="/todo.js" defer></script>
+    <link rel="stylesheet" href="/newyear.css">
+    <script src="/newyear.js"></script>
   </head>
   <body data-page="todo">
     <a class="skip-link" href="#main">跳到主要内容</a>
@@ -116,6 +118,22 @@
               </div>
             </div>
 
+            <div class="field-row">
+              <div class="field">
+                <label class="field-label" for="taskRecurrence">重复</label>
+                <select id="taskRecurrence">
+                  <option value="">不重复</option>
+                  <option value="daily">每天</option>
+                  <option value="weekly">每周</option>
+                  <option value="monthly">每月</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="taskRemind">提醒时间（可不填）</label>
+                <input id="taskRemind" type="datetime-local">
+              </div>
+            </div>
+
             <label class="field-label" for="taskNotes">备注（可不填）</label>
             <textarea
               id="taskNotes"
@@ -176,6 +194,51 @@
           </div>
         </section>
       </div>
+
+      <section class="todo-extras" aria-label="班级与日历">
+        <section class="todo-extra" id="dutyPanel" hidden>
+          <div class="extra-head">
+            <div>
+              <p class="section-kicker">DUTY</p>
+              <h2>本周值日表</h2>
+            </div>
+            <span class="extra-badge" id="dutyWeek"></span>
+          </div>
+          <div class="duty-grid" id="dutyGrid"></div>
+        </section>
+
+        <section class="todo-extra" id="sharedPanel" hidden>
+          <div class="extra-head">
+            <div>
+              <p class="section-kicker">CLASS TASKS</p>
+              <h2>班级共享任务</h2>
+            </div>
+          </div>
+          <form id="sharedForm" class="shared-form" hidden>
+            <input id="sharedTitle" type="text" maxlength="120" placeholder="任务名称，例如：周五值日检查" autocomplete="off">
+            <input id="sharedAssignee" type="text" maxlength="32" placeholder="指派给（可留空）" autocomplete="off" list="memberNames">
+            <datalist id="memberNames"></datalist>
+            <input id="sharedDue" type="date" aria-label="截止日期">
+            <button class="secondary-btn" id="sharedAddBtn" type="submit">发布</button>
+          </form>
+          <ul class="shared-list" id="sharedList"></ul>
+        </section>
+
+        <section class="todo-extra" id="calendarPanel" hidden>
+          <div class="extra-head">
+            <div>
+              <p class="section-kicker">CALENDAR</p>
+              <h2>本月日历</h2>
+            </div>
+            <div class="cal-nav">
+              <button id="calPrev" type="button" class="text-btn">‹ 上月</button>
+              <strong id="calLabel"></strong>
+              <button id="calNext" type="button" class="text-btn">下月 ›</button>
+            </div>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </section>
+      </section>
     </main>
 
     <!-- 修改待办 -->
@@ -204,6 +267,22 @@
               <option value="high">要紧</option>
               <option value="low">不急</option>
             </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label" for="editTaskRecurrence">重复</label>
+            <select id="editTaskRecurrence">
+              <option value="">不重复</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="editTaskRemind">提醒时间（可不填）</label>
+            <input id="editTaskRemind" type="datetime-local">
           </div>
         </div>
 

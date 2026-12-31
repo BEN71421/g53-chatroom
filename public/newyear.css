@@ -1,0 +1,1066 @@
+/* ============================================================
+   G5-3 聊天室 · 2027 新年主题「朱砂金笺」
+   ------------------------------------------------------------
+   有效时间：2027-01-01 00:12 ～ 2027-01-06 00:12（北京时间）
+   开关与到期由 public/newyear.js 控制：
+     - 到期（或手动关闭）后移除 html.ny-on，下面所有规则失效，
+       页面自动回到原来的暖纸 + 钴蓝主题，无需再改文件。
+     - 本文件只改「看」的部分，不改任何账号、消息、待办或数据。
+   ============================================================ */
+
+html.ny-on {
+  /* 节日专用色板 */
+  --ny-red-950: #581018;
+  --ny-red-900: #74121b;
+  --ny-red-800: #8c1720;
+  --ny-red-700: #a41f28;
+  --ny-red-600: #b9252e;
+  --ny-red-500: #c84032;
+  --ny-gold-800: #805016;
+  --ny-gold-700: #8f5c16;
+  --ny-gold-600: #b57c25;
+  --ny-gold-500: #d19a3a;
+  --ny-gold-300: #f0cb7b;
+  --ny-gold-100: #ffefc5;
+  --ny-cream: #fbf0d7;
+  --ny-cream-light: #fffaf0;
+  --ny-cream-deep: #f4e0bb;
+  --ny-ink: #361a15;
+  --ny-muted: #745348;
+  --ny-faint: #81675a;
+  --ny-line: #e8d2aa;
+  --ny-line-strong: #d7b77c;
+  --ny-font-display: "STZhongsong", "Songti SC", "Noto Serif SC", "SimSun", serif;
+
+  /* 接管全站原有的暖纸 / 钴蓝变量（页面 CSS 中的颜色都在用这些变量） */
+  --paper: var(--ny-cream);
+  --paper-light: var(--ny-cream-light);
+  --paper-deep: var(--ny-cream-deep);
+  --ink: var(--ny-ink);
+  --navy: var(--ny-ink);
+  --muted: var(--ny-muted);
+  --faint: var(--ny-faint);
+  --cobalt: var(--ny-red-700);
+  --cobalt-dark: var(--ny-red-900);
+  --cobalt-deep: var(--ny-red-900);
+  --cobalt-darkest: var(--ny-red-950);
+  --cobalt-bright: var(--ny-red-500);
+  --cobalt-hover: #981b24;
+  --cobalt-soft: #f9e3d9;
+  --cobalt-rgb: 164, 31, 40;
+  --cobalt-deep-rgb: 116, 18, 27;
+  --cobalt-soft-rgb: 249, 227, 217;
+  --coral: #9f432d;
+  --aqua: var(--ny-gold-300);
+  --aqua-rgb: 232, 190, 104;
+  --line: var(--ny-line);
+  --line-strong: var(--ny-line-strong);
+  --accent: var(--cobalt);
+  --accent-rgb: 164, 31, 40;
+  --accent-2: #df7b55;
+  --accent-2-rgb: 223, 123, 85;
+  --accent-soft: #f9e3d9;
+  --accent-softer: #fdf4e8;
+  --accent-strong: var(--ny-red-900);
+  --on-accent: #fffaf0;
+  --shadow: 0 2px 0 rgba(103, 30, 14, 0.03), 0 18px 38px -26px rgba(103, 30, 14, 0.46);
+  --shadow-sm: 0 2px 0 rgba(103, 30, 14, 0.03), 0 12px 26px -23px rgba(103, 30, 14, 0.46);
+  --shadow-md: 0 2px 0 rgba(103, 30, 14, 0.03), 0 22px 44px -28px rgba(103, 30, 14, 0.52);
+  --page-bg: linear-gradient(135deg, #fff8e7 0%, #fbf0d7 50%, #f6e4c3 100%);
+  color-scheme: light;
+}
+
+/* 聊天页的主题色由 app.js 写在 <html> 的行内样式上，单靠 :root 会被它盖掉。
+   把聊天页的强调色改在 <body> 上，就能在「新年主题」启用期间统一成朱砂红；
+   移除 ny-on 后这里失效，大家自己选的主题色会原样回来。 */
+
+html.ny-on body[data-page="chat"] {
+  --accent: var(--ny-red-700);
+  --accent-rgb: 164, 31, 40;
+  --accent-2: #df7b55;
+  --accent-2-rgb: 223, 123, 85;
+  --accent-soft: #f9e3d9;
+  --accent-softer: #fdf4e8;
+  --accent-strong: var(--ny-red-900);
+  --on-accent: #fffaf0;
+  --page-bg: linear-gradient(135deg, #fff8e7 0%, #fbf0d7 50%, #f6e4c3 100%);
+  --blob-1: #ebb39f;
+  --blob-2: #f0d59a;
+  --blob-3: #e7a28c;
+}
+
+/* ---------- 页面底色：暖金宣纸 + 朱砂与金色的光晕 ---------- */
+
+html.ny-on body[data-page] {
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(520px 380px at 5% 2%, rgba(185, 37, 46, 0.1), transparent 70%),
+    radial-gradient(520px 380px at 96% 2%, rgba(209, 154, 58, 0.18), transparent 70%),
+    radial-gradient(rgba(128, 74, 37, 0.1) 0.8px, transparent 1.05px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
+}
+
+html.ny-on body[data-page] .paper-bg,
+html.ny-on body[data-page="apps"] .page-bg {
+  background:
+    radial-gradient(520px 420px at 6% 10%, rgba(185, 37, 46, 0.11), transparent 70%),
+    radial-gradient(520px 420px at 96% 4%, rgba(209, 154, 58, 0.22), transparent 70%),
+    radial-gradient(420px 360px at 80% 96%, rgba(188, 92, 41, 0.09), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 36%),
+    radial-gradient(rgba(128, 74, 37, 0.1) 0.8px, transparent 1.05px),
+    var(--paper);
+  background-size: auto, auto, auto, auto, 24px 24px, auto;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-a {
+  background: #efad9b;
+  opacity: 0.32;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-b {
+  background: #f3d28b;
+  opacity: 0.36;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-c {
+  background: #e78465;
+  opacity: 0.22;
+}
+
+html.ny-on body[data-page="apps"] .bg-grid {
+  background-image: radial-gradient(rgba(128, 60, 32, 0.14) 1px, transparent 1.2px);
+  opacity: 0.42;
+}
+
+/* 聊天起始页：原来隐藏的 .backdrop 拿来放新年装饰，并隐藏旧色块 */
+
+html.ny-on body[data-page="chat"] .backdrop {
+  display: block;
+}
+
+html.ny-on body[data-page="chat"] .backdrop > .blob {
+  display: none;
+}
+
+/* 小 AI / 管理后台没有背景容器，用挂在 body 顶部的装饰层，内容区域抬到它上面 */
+
+html.ny-on body[data-page="ai"] .ai-main,
+html.ny-on body[data-page="admin"] .shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 顶栏：朱砂红底、金色描边 ---------- */
+
+html.ny-on .company-header,
+html.ny-on body .topbar,
+html.ny-on body[data-page] .topbar {
+  color: #fff6e2;
+  border-bottom: 2px solid rgba(240, 197, 112, 0.72);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 224, 150, 0.055) 0 1px, transparent 1px 13px),
+    linear-gradient(112deg, #690f18 0%, #8f1720 40%, #ad2528 76%, #891620 100%);
+  box-shadow: 0 12px 30px -20px rgba(68, 8, 12, 0.8), inset 0 -1px 0 rgba(78, 8, 13, 0.55);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.ny-on .company-header .brand-text strong,
+html.ny-on .topbar .brand-text strong {
+  color: #fff8e8;
+}
+
+html.ny-on .company-header .brand-text span,
+html.ny-on .topbar .brand-text span {
+  color: #ffd686;
+}
+
+html.ny-on .company-header .brand-mark,
+html.ny-on .topbar .brand-mark {
+  box-shadow: 0 0 0 2px rgba(255, 216, 140, 0.62), 0 8px 18px -9px rgba(37, 0, 4, 0.7);
+}
+
+/* 顶栏品牌后面加一个小巧的新年徽章（窄屏隐藏，避免挤导航） */
+@media (min-width: 1200px) {
+  html.ny-on .company-header .brand::after,
+  html.ny-on .topbar .brand::after {
+    content: "2027 · 新年快乐";
+    flex: none;
+    margin-left: 4px;
+    padding: 4px 9px 3px;
+    border: 1px solid rgba(255, 227, 160, 0.5);
+    border-radius: 999px;
+    background: rgba(255, 235, 183, 0.13);
+    color: #ffe4a8;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+}
+
+html.ny-on .topnav a {
+  color: #ffe7bd;
+}
+
+html.ny-on .topnav a:hover {
+  background: rgba(255, 235, 176, 0.15);
+  color: #fffdf5;
+}
+
+html.ny-on .topnav a.is-current,
+html.ny-on .topnav a[aria-current="page"] {
+  background: rgba(255, 232, 170, 0.2);
+  color: #fffdf5;
+  box-shadow: inset 0 -2px 0 #ffd98c;
+}
+
+html.ny-on .company-header .company-apps-link,
+html.ny-on .topnav .company-apps-link {
+  background: transparent;
+  color: #ffe7bd;
+}
+
+html.ny-on .company-header .company-apps-link:hover,
+html.ny-on .topnav .company-apps-link:hover {
+  background: rgba(255, 235, 176, 0.15);
+  color: #fffdf5;
+}
+
+/* 顶栏里的账号、设置、登录等控件 */
+
+html.ny-on .topbar .login-link {
+  border: 1px solid #ffe6ae;
+  background: linear-gradient(180deg, #ffeab3, #edc174);
+  color: #70121a;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.35);
+}
+
+html.ny-on .topbar .login-link:hover {
+  background: #fff2cf;
+  color: #70121a;
+}
+
+html.ny-on .topbar .user-chip {
+  border-color: rgba(255, 224, 156, 0.58);
+  background: rgba(255, 248, 228, 0.94);
+  color: #5d1519;
+}
+
+html.ny-on .topbar .account-avatar {
+  background: var(--ny-red-800);
+  color: #ffe5a5;
+}
+
+html.ny-on .topbar .admin-chip {
+  border-color: rgba(255, 224, 156, 0.52);
+  background: rgba(255, 234, 179, 0.18);
+  color: #ffe4a8;
+}
+
+html.ny-on .company-header .floating-settings-btn {
+  border-color: #ffe5a7;
+  background: linear-gradient(180deg, #ffeab5, #efc779);
+  color: #6e1119;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.34);
+}
+
+html.ny-on .company-header .floating-settings-btn:hover {
+  border-color: #fff2ce;
+  background: #fff3d4;
+  color: #6e1119;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.34);
+}
+
+html.ny-on .company-header .floating-settings-btn:active {
+  color: #6e1119;
+}
+
+/* 小 AI 顶栏 */
+
+html.ny-on .topbar .role-chip {
+  border-color: rgba(255, 224, 156, 0.45);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+}
+
+html.ny-on .topbar .role-chip i {
+  background: #ffd583;
+  box-shadow: 0 0 0 4px rgba(255, 214, 132, 0.18);
+}
+
+html.ny-on .topbar .role-chip.is-admin {
+  border-color: rgba(255, 224, 156, 0.6);
+  background: rgba(255, 238, 190, 0.18);
+  color: #fff2ce;
+}
+
+html.ny-on .topbar .role-chip.is-admin i {
+  background: #ffe09a;
+  box-shadow: 0 0 0 4px rgba(255, 224, 154, 0.2);
+}
+
+html.ny-on .topbar .settings-open-btn,
+html.ny-on .topbar .login-cta {
+  border-color: rgba(255, 226, 160, 0.52);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+  box-shadow: none;
+}
+
+html.ny-on .topbar .settings-open-btn:hover,
+html.ny-on .topbar .login-cta:hover {
+  border-color: #ffe9b2;
+  background: linear-gradient(180deg, #ffeab5, #efc779);
+  color: #6e1119;
+}
+
+/* 管理后台顶栏 */
+
+html.ny-on .topbar .ghost-btn {
+  border-color: rgba(255, 224, 156, 0.48);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+}
+
+html.ny-on .topbar .ghost-btn:hover {
+  border-color: #ffe9b2;
+  background: rgba(255, 243, 213, 0.22);
+  color: #fffdf5;
+}
+
+html.ny-on .topbar .ghost-btn.danger {
+  border-color: rgba(255, 199, 160, 0.46);
+  background: rgba(255, 219, 190, 0.1);
+  color: #ffd4bf;
+}
+
+html.ny-on .topbar .ghost-btn.danger:hover {
+  border-color: #ffd9c5;
+  background: rgba(255, 217, 197, 0.2);
+  color: #fff0e7;
+}
+
+html.ny-on .topbar .updated {
+  color: #efd49c;
+}
+
+/* 应用中心顶栏：搜索框、工作台标签 */
+
+html.ny-on body[data-page="apps"] .topbar .search {
+  border-color: rgba(255, 226, 160, 0.58);
+  background: rgba(255, 249, 232, 0.95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 0 rgba(79, 12, 16, 0.25);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search:focus-within {
+  border-color: #ffe4a1;
+  background: #fffdf6;
+  box-shadow: 0 0 0 4px rgba(255, 222, 151, 0.24);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search-icon {
+  color: var(--ny-red-700);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search input {
+  color: var(--ny-ink);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search input::placeholder {
+  color: #81675a;
+}
+
+html.ny-on body[data-page="apps"] .topbar .search-kbd {
+  border-color: #e4c38d;
+  background: #f9e5c1;
+  color: #7c4629;
+}
+
+html.ny-on body[data-page="apps"] .topbar .top-chip {
+  border-color: rgba(255, 224, 156, 0.45);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bd;
+}
+
+html.ny-on body[data-page="apps"] .topbar .avatar {
+  background: linear-gradient(145deg, #ffe9b4, #e7b75e);
+  color: #70121a;
+  box-shadow: 0 10px 20px -12px rgba(63, 5, 10, 0.7);
+}
+
+/* ---------- 标题、印章与小标签 ---------- */
+
+html.ny-on .page-head h1,
+html.ny-on .admin-heading h1,
+html.ny-on .hero h1,
+html.ny-on .welcome-card h1,
+html.ny-on .welcome-panel h1,
+html.ny-on .gate-card h1 {
+  color: var(--ny-red-800);
+  font-family: var(--ny-font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  text-shadow: 0 1px 0 rgba(255, 249, 232, 0.8);
+}
+
+html.ny-on .chat-head-title strong {
+  color: var(--ny-red-800);
+  font-family: var(--ny-font-display);
+  font-weight: 700;
+}
+
+html.ny-on .gradient-text {
+  background: linear-gradient(100deg, #a71f28 0%, #7b111a 48%, #bb8428 118%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html.ny-on .title-dot {
+  color: var(--ny-gold-600);
+}
+
+html.ny-on .section-kicker,
+html.ny-on .kicker,
+html.ny-on .eyebrow,
+html.ny-on .vip-eyebrow,
+html.ny-on .welcome-kicker {
+  color: var(--ny-gold-700);
+}
+
+html.ny-on .count-stamp,
+html.ny-on .stamp,
+html.ny-on .admin-stamp {
+  border-color: var(--ny-gold-600);
+  background: rgba(255, 250, 238, 0.76);
+  color: var(--ny-red-700);
+  box-shadow: inset 0 0 0 2px rgba(185, 124, 37, 0.1);
+}
+
+/* ---------- 纸胶带全部改成金色 ---------- */
+
+html.ny-on body[data-page="chat"] .landing-main::before,
+html.ny-on body[data-page="chat"] .auth-card::before,
+html.ny-on body[data-page="chat"] .vip-panel::before,
+html.ny-on .login-card::before,
+html.ny-on .compose .tape,
+html.ny-on .tape,
+html.ny-on .tape-blue {
+  background: linear-gradient(90deg, rgba(244, 208, 134, 0.82), rgba(222, 166, 66, 0.8));
+  box-shadow: 0 1px 1px rgba(92, 43, 10, 0.14);
+}
+
+/* ---------- 卡片：暖白纸面、细细的金边 ---------- */
+
+html.ny-on body[data-page="chat"] .landing-main,
+html.ny-on body[data-page="chat"] .landing-vip-panel,
+html.ny-on body[data-page="chat"] .auth-card,
+html.ny-on body[data-page="chat"] .vip-panel,
+html.ny-on .card,
+html.ny-on .compose,
+html.ny-on .login-card,
+html.ny-on .gate-paper,
+html.ny-on .panel,
+html.ny-on .stat-card,
+html.ny-on .balance-card,
+html.ny-on .tt-card,
+html.ny-on .date-card {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #fffcf5 0%, #fff8e9 100%);
+  box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+html.ny-on body[data-page="chat"] .welcome-account,
+html.ny-on body[data-page="chat"] .landing-vip-quick,
+html.ny-on .stat-card,
+html.ny-on .tier-card {
+  background: linear-gradient(180deg, #fff9ec, #fdf0d8);
+  border-color: #ead4ab;
+}
+
+html.ny-on body[data-page="chat"] .welcome-account-coin {
+  border-color: #e5c98e;
+  background: #fff2c9;
+}
+
+html.ny-on body[data-page="chat"] .landing-main::after {
+  content: "2027\A新年快乐";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--ny-red-700);
+  border-radius: 10px;
+  background: rgba(255, 248, 231, 0.7);
+  color: var(--ny-red-700);
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: pre;
+  box-shadow: inset 0 0 0 2px rgba(164, 31, 40, 0.08);
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  html.ny-on body[data-page="chat"] .landing-main::after {
+    top: 8px;
+    right: 8px;
+    width: 46px;
+    height: 46px;
+    font-size: 9.5px;
+  }
+}
+
+/* 聊天的起始 logo 与小图标换成朱砂红底 */
+
+html.ny-on body[data-page="chat"] .welcome-logo,
+html.ny-on body[data-page="chat"] .auth-logo {
+  border-color: #e2bd77;
+  background: linear-gradient(145deg, #b9252e, #7e131c);
+  box-shadow: 0 8px 18px -12px rgba(111, 17, 25, 0.7), inset 0 0 0 1px rgba(255, 224, 154, 0.28);
+}
+
+/* 登录后的聊天区：暖白纸面 + 金色纸边 */
+
+html.ny-on body[data-page="chat"] .chat {
+  background: linear-gradient(180deg, #fffdf7 0%, #fdf5e3 100%);
+}
+
+html.ny-on body[data-page="chat"] .chat-header {
+  border-bottom-color: var(--line);
+  background: rgba(255, 251, 241, 0.94);
+}
+
+html.ny-on body[data-page="chat"] .sidebar {
+  background:
+    radial-gradient(rgba(128, 74, 37, 0.075) 0.8px, transparent 1px),
+    linear-gradient(180deg, #fdf6e7, #f8ecd3);
+  background-size: 19px 19px, auto;
+}
+
+html.ny-on body[data-page="chat"] .composer-box {
+  background: #fffdf7;
+}
+
+html.ny-on body[data-page="chat"] .sidebar-backdrop {
+  background: rgba(70, 25, 17, 0.42);
+}
+
+/* ---------- 应用中心 ---------- */
+
+html.ny-on .app-tile {
+  border-color: rgba(173, 113, 35, 0.2);
+  background: linear-gradient(180deg, rgba(255, 253, 245, 0.94), rgba(253, 241, 217, 0.86));
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html.ny-on .app-tile:hover {
+  border-color: rgba(164, 31, 40, 0.36);
+  background: #fffcf4;
+  box-shadow: 0 2px 4px rgba(103, 30, 14, 0.04), 0 22px 36px -24px rgba(126, 20, 24, 0.45);
+}
+
+html.ny-on .app-tile--brand {
+  border-color: rgba(190, 132, 42, 0.42);
+  background:
+    radial-gradient(180px 120px at 100% 0%, rgba(240, 201, 111, 0.34), transparent 70%),
+    linear-gradient(180deg, #fffdf6, #fdf1d9);
+}
+
+html.ny-on .app-tile--brand:hover,
+html.ny-on .app-tile--ai:hover {
+  border-color: rgba(164, 31, 40, 0.45);
+}
+
+html.ny-on .app-tile--ai {
+  border-color: rgba(190, 132, 42, 0.32);
+  background:
+    radial-gradient(170px 110px at 100% 0%, rgba(240, 198, 102, 0.32), transparent 72%),
+    linear-gradient(180deg, #fffdf6, #fdf1d9);
+}
+
+html.ny-on .quick-tag {
+  border-color: var(--line-strong);
+  background: rgba(255, 250, 238, 0.75);
+  color: var(--muted);
+}
+
+html.ny-on .quick-tag:hover {
+  border-color: rgba(164, 31, 40, 0.4);
+  background: #fffdf6;
+  color: var(--ny-red-700);
+}
+
+html.ny-on .top-chip {
+  border-color: var(--line);
+  background: rgba(255, 248, 231, 0.82);
+  color: var(--muted);
+}
+
+html.ny-on .workbench-chip:hover,
+html.ny-on .workbench-stat:hover {
+  border-color: var(--ny-red-700);
+  color: var(--ny-red-700);
+}
+
+/* ---------- 小 AI ---------- */
+
+html.ny-on .ai-orb {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 240, 196, 0.8), transparent 36%),
+    conic-gradient(from 210deg, #e8b659, #c63a30, #8c1720, #e8b659);
+}
+
+html.ny-on .chat-head-mark {
+  background: linear-gradient(140deg, #d24c3e 0%, #a41f28 54%, #7c131c 100%);
+  box-shadow: 0 14px 26px -16px rgba(102, 13, 19, 0.68);
+}
+
+html.ny-on .orb-star {
+  background: linear-gradient(140deg, #f6d68f 0%, #cf9a3e 62%, #9a6220 100%);
+}
+
+html.ny-on .dialog-shell::before {
+  background: linear-gradient(90deg, var(--ny-red-700) 0%, var(--ny-gold-500) 47%, var(--ny-gold-300) 72%, #e7a578 100%);
+}
+
+html.ny-on .ai-msg--user .msg-bubble {
+  background: linear-gradient(180deg, #b9252e, #941b24);
+  color: #fffaf0;
+}
+
+html.ny-on .send-btn {
+  background: linear-gradient(180deg, var(--ny-red-600), var(--ny-red-700));
+}
+
+html.ny-on .msg-avatar,
+html.ny-on .thinking-orb,
+html.ny-on .stream-star,
+html.ny-on .gate-orb {
+  background: linear-gradient(140deg, #d24b3c, #981b24 60%, #6e1119);
+}
+
+html.ny-on .suggestion-card:hover,
+html.ny-on .preset-card:hover,
+html.ny-on .preset-card.is-active {
+  border-color: rgba(164, 31, 40, 0.38);
+}
+
+/* ---------- 待办、班级互动、奖励、投票、点名、荣誉榜 ---------- */
+
+html.ny-on .tabs {
+  border-color: var(--line);
+  background: var(--paper-deep);
+}
+
+html.ny-on .tab.is-active {
+  background: #fffdf6;
+}
+
+html.ny-on .task-check .check-mark,
+html.ny-on .duty-day.is-today,
+html.ny-on .cal-cell.is-today {
+  border-color: var(--ny-red-700);
+}
+
+html.ny-on .poll-bar {
+  background: linear-gradient(90deg, rgba(164, 31, 40, 0.3), rgba(209, 154, 58, 0.5));
+}
+
+html.ny-on .my-rank,
+html.ny-on .rank-item.is-me {
+  border-color: rgba(164, 31, 40, 0.24);
+  background: linear-gradient(120deg, rgba(164, 31, 40, 0.06), rgba(209, 154, 58, 0.12));
+}
+
+/* 五三币相关的金色保留为暖金，更符合新年奖励感 */
+html.ny-on .welcome-account-coin,
+html.ny-on .vip-chip-gem,
+html.ny-on .stamp-num {
+  color: var(--ny-gold-700);
+}
+
+/* ---------- 通用焦点与选区 ---------- */
+
+html.ny-on ::selection {
+  background: rgba(164, 31, 40, 0.18);
+}
+
+html.ny-on :focus-visible {
+  outline-color: rgba(164, 31, 40, 0.5);
+}
+
+html.ny-on .field-label {
+  color: var(--muted);
+}
+
+html.ny-on input::placeholder,
+html.ny-on textarea::placeholder {
+  color: var(--ny-faint);
+}
+
+/* ---------- 新年装饰层（由 newyear.js 注入） ---------- */
+
+html.ny-on .ny-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html.ny-on .ny-ambient--page {
+  position: fixed;
+  z-index: 0;
+}
+
+html.ny-on .ny-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.45;
+}
+
+html.ny-on .ny-glow-a {
+  width: 520px;
+  height: 420px;
+  top: -190px;
+  left: -140px;
+  background: radial-gradient(circle, rgba(234, 123, 88, 0.65), transparent 66%);
+}
+
+html.ny-on .ny-glow-b {
+  width: 500px;
+  height: 420px;
+  top: -150px;
+  right: -160px;
+  background: radial-gradient(circle, rgba(238, 195, 105, 0.62), transparent 66%);
+}
+
+/* 烟花：用扇形光束和同心圆蒙版画出绽放感 */
+
+html.ny-on .ny-firework {
+  position: absolute;
+  width: var(--ny-fw-size, 300px);
+  height: var(--ny-fw-size, 300px);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 4deg,
+    var(--ny-fw-color, #d9a24a) 0deg 1.25deg,
+    transparent 1.25deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 0 14%, #000 16% 38%, transparent 41% 55%, #000 58% 70%, transparent 73% 100%);
+  mask-image: radial-gradient(circle, transparent 0 14%, #000 16% 38%, transparent 41% 55%, #000 58% 70%, transparent 73% 100%);
+  opacity: 0;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px rgba(224, 162, 64, 0.35));
+  animation: ny-fw-burst var(--ny-fw-dur, 8s) var(--ny-fw-delay, 0s) ease-out infinite;
+}
+
+html.ny-on .ny-fw-1 {
+  top: 7%;
+  left: -3%;
+  --ny-fw-size: clamp(220px, 23vw, 360px);
+  --ny-fw-color: #d9a24a;
+  --ny-fw-delay: 0.4s;
+  --ny-fw-dur: 8.6s;
+}
+
+html.ny-on .ny-fw-2 {
+  top: 2%;
+  right: -4%;
+  --ny-fw-size: clamp(250px, 28vw, 430px);
+  --ny-fw-color: #d9664d;
+  --ny-fw-delay: 2.4s;
+  --ny-fw-dur: 10s;
+}
+
+html.ny-on .ny-fw-3 {
+  bottom: 4%;
+  left: 2%;
+  --ny-fw-size: clamp(210px, 20vw, 310px);
+  --ny-fw-color: #e1ae58;
+  --ny-fw-delay: 4.4s;
+  --ny-fw-dur: 11.5s;
+}
+
+/* 宫灯 */
+
+html.ny-on .ny-lantern {
+  position: absolute;
+  top: 74px;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 42px;
+  transform-origin: 50% 0;
+  animation: ny-sway 5.8s ease-in-out infinite;
+}
+
+html.ny-on .ny-lantern-left {
+  left: clamp(12px, 2.4vw, 38px);
+}
+
+html.ny-on .ny-lantern-right {
+  right: clamp(12px, 2.4vw, 38px);
+  animation-delay: -2.2s;
+}
+
+@media (min-width: 1366px) {
+  html.ny-on .ny-lantern {
+    display: flex;
+  }
+}
+
+html.ny-on .ny-lantern .ny-rope {
+  width: 2px;
+  height: 40px;
+  background: linear-gradient(#e6c98d, rgba(230, 201, 141, 0.28));
+}
+
+html.ny-on .ny-lantern .ny-cap {
+  width: 24px;
+  height: 7px;
+  border-radius: 3px;
+  background: linear-gradient(#ffebba, #c78e31);
+  box-shadow: 0 1px 2px rgba(64, 8, 12, 0.4);
+}
+
+html.ny-on .ny-lantern .ny-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 50px;
+  margin-top: -1px;
+  border: 1px solid #e8b65c;
+  border-radius: 46% / 42%;
+  background:
+    radial-gradient(circle at 34% 26%, #f47a5d 0%, #d43a33 42%, #98141d 100%);
+  box-shadow:
+    inset -6px -4px 10px rgba(68, 4, 10, 0.42),
+    inset 5px 3px 9px rgba(255, 190, 122, 0.3),
+    0 12px 28px -10px rgba(124, 17, 25, 0.6);
+  color: #ffe09a;
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html.ny-on .ny-lantern .ny-core::before,
+html.ny-on .ny-lantern .ny-core::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 8px;
+  border: solid rgba(255, 220, 146, 0.28);
+  border-width: 0 1px;
+  border-radius: 50%;
+}
+
+html.ny-on .ny-lantern .ny-core::before {
+  left: 8px;
+}
+
+html.ny-on .ny-lantern .ny-core::after {
+  right: 8px;
+}
+
+html.ny-on .ny-lantern .ny-tassel {
+  position: relative;
+  width: 4px;
+  height: 30px;
+  margin-top: -1px;
+  border-radius: 0 0 2px 2px;
+  background: repeating-linear-gradient(180deg, #f5d58c 0 3px, #cb9334 3px 5px);
+}
+
+html.ny-on .ny-lantern .ny-tassel::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 13px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(#ffebba, #c48b30);
+  transform: translateX(-50%);
+}
+
+/* 飘落的金屑 */
+
+html.ny-on .ny-flake {
+  position: absolute;
+  top: -8vh;
+  left: var(--ny-left, 20%);
+  width: 7px;
+  height: 9px;
+  border-radius: 60% 10% 60% 10%;
+  background: linear-gradient(135deg, #ffe8ab, #d99f3d);
+  opacity: 0;
+  transform: rotate(18deg);
+  animation: ny-flake-fall var(--ny-dur, 13s) linear var(--ny-delay, 0s) infinite;
+}
+
+html.ny-on .ny-flake:nth-of-type(4n) {
+  width: 5px;
+  height: 6px;
+  background: linear-gradient(135deg, #f6a48e, #d24b3c);
+}
+
+html.ny-on .ny-flake:nth-of-type(4n + 1) {
+  background: linear-gradient(135deg, #ffe8ab, #d99f3d);
+}
+
+html.ny-on .ny-flake:nth-of-type(1) { --ny-left: 6%; --ny-delay: -1.2s; --ny-dur: 14s; --ny-drift: 42px; }
+html.ny-on .ny-flake:nth-of-type(2) { --ny-left: 14%; --ny-delay: -7s; --ny-dur: 17s; --ny-drift: -28px; }
+html.ny-on .ny-flake:nth-of-type(3) { --ny-left: 23%; --ny-delay: -4s; --ny-dur: 12.5s; --ny-drift: 36px; }
+html.ny-on .ny-flake:nth-of-type(4) { --ny-left: 31%; --ny-delay: -10s; --ny-dur: 18s; --ny-drift: -22px; }
+html.ny-on .ny-flake:nth-of-type(5) { --ny-left: 40%; --ny-delay: -2.5s; --ny-dur: 15s; --ny-drift: 30px; }
+html.ny-on .ny-flake:nth-of-type(6) { --ny-left: 49%; --ny-delay: -8.5s; --ny-dur: 16.5s; --ny-drift: -34px; }
+html.ny-on .ny-flake:nth-of-type(7) { --ny-left: 58%; --ny-delay: -5.5s; --ny-dur: 13.5s; --ny-drift: 38px; }
+html.ny-on .ny-flake:nth-of-type(8) { --ny-left: 67%; --ny-delay: -12s; --ny-dur: 19s; --ny-drift: -20px; }
+html.ny-on .ny-flake:nth-of-type(9) { --ny-left: 75%; --ny-delay: -3.2s; --ny-dur: 14.5s; --ny-drift: 32px; }
+html.ny-on .ny-flake:nth-of-type(10) { --ny-left: 82%; --ny-delay: -9.5s; --ny-dur: 16s; --ny-drift: -28px; }
+html.ny-on .ny-flake:nth-of-type(11) { --ny-left: 89%; --ny-delay: -6.5s; --ny-dur: 12.8s; --ny-drift: 24px; }
+html.ny-on .ny-flake:nth-of-type(12) { --ny-left: 95%; --ny-delay: -11s; --ny-dur: 17.5s; --ny-drift: -36px; }
+html.ny-on .ny-flake:nth-of-type(13) { --ny-left: 10%; --ny-delay: -14s; --ny-dur: 20s; --ny-drift: 24px; }
+html.ny-on .ny-flake:nth-of-type(14) { --ny-left: 72%; --ny-delay: -15s; --ny-dur: 21s; --ny-drift: 18px; }
+
+/* 右侧竖排的祝词，宽屏才显示 */
+
+html.ny-on .ny-blessing {
+  position: absolute;
+  top: 42%;
+  right: clamp(12px, 2vw, 30px);
+  display: none;
+  color: var(--ny-red-700);
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.2em;
+  opacity: 0.33;
+  writing-mode: vertical-rl;
+  text-shadow: 0 1px 0 rgba(255, 249, 233, 0.8);
+}
+
+@media (min-width: 1366px) {
+  html.ny-on .ny-blessing {
+    display: block;
+  }
+}
+
+/* ---------- 动画 ---------- */
+
+@keyframes ny-sway {
+  0%,
+  100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+@keyframes ny-fw-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.32) rotate(0deg);
+  }
+  10% {
+    opacity: 0.8;
+  }
+  42% {
+    opacity: 0.45;
+  }
+  78%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08) rotate(7deg);
+  }
+}
+
+@keyframes ny-flake-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 0.78;
+  }
+  86% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ny-drift, 30px), 108vh, 0) rotate(300deg);
+  }
+}
+
+/* 减少动画：保留静态装饰，不动画；系统设置了「减少动态效果」也一样 */
+
+html.ny-on[data-reduce-motion="true"] .ny-lantern,
+html.ny-on[data-reduce-motion="true"] .ny-flake,
+html.ny-on[data-reduce-motion="true"] .ny-firework {
+  animation: none;
+}
+
+html.ny-on[data-reduce-motion="true"] .ny-flake {
+  display: none;
+}
+
+html.ny-on[data-reduce-motion="true"] .ny-firework {
+  opacity: 0.16;
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ny-on .ny-lantern,
+  html.ny-on .ny-flake,
+  html.ny-on .ny-firework {
+    animation: none;
+  }
+
+  html.ny-on .ny-flake {
+    display: none;
+  }
+
+  html.ny-on .ny-firework {
+    opacity: 0.16;
+    transform: scale(0.9);
+  }
+}
+
+/* 手机：减少装饰数量，避免遮挡内容与占用性能 */
+
+@media (max-width: 767px) {
+  html.ny-on .ny-firework {
+    display: none;
+  }
+
+  html.ny-on .ny-flake:nth-of-type(n + 7) {
+    display: none;
+  }
+
+  html.ny-on .ny-blessing,
+  html.ny-on .ny-lantern {
+    display: none;
+  }
+}
+
+/* 小屏幕下顶栏的「新年快乐」徽章和竖排祝词已经隐藏，页面仍保留红金主题 */

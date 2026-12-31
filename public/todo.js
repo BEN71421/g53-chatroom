@@ -16,6 +16,8 @@
     taskTitle: $('taskTitle'),
     taskDue: $('taskDue'),
     taskPriority: $('taskPriority'),
+    taskRecurrence: $('taskRecurrence'),
+    taskRemind: $('taskRemind'),
     taskNotes: $('taskNotes'),
     addError: $('addError'),
     addBtn: $('addBtn'),
@@ -44,10 +46,27 @@
     editTaskTitle: $('editTaskTitle'),
     editTaskDue: $('editTaskDue'),
     editTaskPriority: $('editTaskPriority'),
+    editTaskRecurrence: $('editTaskRecurrence'),
+    editTaskRemind: $('editTaskRemind'),
     editTaskNotes: $('editTaskNotes'),
     editError: $('editError'),
     editCancelBtn: $('editCancelBtn'),
     editSaveBtn: $('editSaveBtn'),
+    dutyPanel: $('dutyPanel'),
+    dutyWeek: $('dutyWeek'),
+    dutyGrid: $('dutyGrid'),
+    sharedPanel: $('sharedPanel'),
+    sharedForm: $('sharedForm'),
+    sharedTitle: $('sharedTitle'),
+    sharedAssignee: $('sharedAssignee'),
+    sharedDue: $('sharedDue'),
+    sharedList: $('sharedList'),
+    memberNames: $('memberNames'),
+    calendarPanel: $('calendarPanel'),
+    calPrev: $('calPrev'),
+    calNext: $('calNext'),
+    calLabel: $('calLabel'),
+    calendarGrid: $('calendarGrid'),
     toast: $('toast'),
   };
 
@@ -72,6 +91,9 @@
 
   let toastTimer = null;
   let loadSequence = 0;
+  let calendarCursor = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+  let sharedTasks = [];
+  let isAdminUser = false;
 
   function startOfLocalDay(date = new Date()) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -151,9 +173,30 @@
         typeof source.completed === 'boolean' ? source.completed : Boolean(fallback.completed),
       completedAt:
         source.completedAt === undefined ? fallback.completedAt ?? null : source.completedAt,
+      recurrence: ['daily', 'weekly', 'monthly'].includes(source.recurrence)
+        ? source.recurrence
+        : (fallback.recurrence || ''),
+      remindAt:
+        source.remindAt === undefined ? (fallback.remindAt ?? null) : source.remindAt,
       createdAt: Number(source.createdAt ?? fallback.createdAt) || Date.now(),
       updatedAt: Number(source.updatedAt ?? fallback.updatedAt) || Date.now(),
     };
+  }
+
+  const RECURRENCE_LABEL = { daily: '每天', weekly: '每周', monthly: '每月' };
+
+  function remindAtToInput(ms) {
+    if (!ms) return '';
+    const d = new Date(Number(ms));
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function inputToRemindAt(value) {
+    if (!value) return null;
+    const t = new Date(value).getTime();
+    return Number.isFinite(t) ? t : null;
   }
 
   function sortTasks() {
@@ -342,6 +385,12 @@
       badge.textContent = PRIORITY_LABEL[task.priority];
       titleRow.appendChild(badge);
     }
+    if (task.recurrence) {
+      const badge = document.createElement('span');
+      badge.className = 'priority-badge recurrence';
+      badge.textContent = `🔁 ${RECURRENCE_LABEL[task.recurrence] || task.recurrence}`;
+      titleRow.appendChild(badge);
+    }
     body.appendChild(titleRow);
 
     if (task.notes) {
@@ -358,6 +407,15 @@
     dueChip.className = `due-chip${due.className ? ` ${due.className}` : ''}`;
     dueChip.textContent = due.text;
     meta.appendChild(dueChip);
+    if (task.remindAt && !task.completed) {
+      const remindChip = document.createElement('span');
+      remindChip.className = 'due-chip remind-chip';
+      const rd = new Date(Number(task.remindAt));
+      remindChip.textContent = Number.isNaN(rd.getTime())
+        ? '⏰ 有提醒'
+        : `⏰ ${rd.getMonth() + 1}月${rd.getDate()}日 ${String(rd.getHours()).padStart(2, '0')}:${String(rd.getMinutes()).padStart(2, '0')}`;
+      meta.appendChild(remindChip);
+    }
 
     const doneText = task.completed ? completedText(task.completedAt) : '';
     if (doneText) {
@@ -407,6 +465,7 @@
         }
       : null;
     updateCounts();
+    renderCalendar();
     document.querySelectorAll('.filter-btn').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
     });
@@ -516,6 +575,7 @@
     state.ready = true;
     applyAuthUI(true);
     render();
+    loadExtras();
   }
 
   function setAddBusy(busy) {
@@ -543,6 +603,8 @@
         notes: els.taskNotes.value.trim(),
         dueDate: els.taskDue.value,
         priority: els.taskPriority.value,
+        recurrence: els.taskRecurrence ? els.taskRecurrence.value : '',
+        remindAt: els.taskRemind ? inputToRemindAt(els.taskRemind.value) : null,
       },
     });
     state.adding = false;
@@ -599,6 +661,14 @@
     }
 
     Object.assign(latest, normalizeTask(result.data.task, latest));
+    if (result.data.nextTask) {
+      const next = normalizeTask(result.data.nextTask);
+      if (next.id && !state.tasks.some((item) => item.id === next.id)) state.tasks.push(next);
+      sortTasks();
+      render();
+      showToast(`做完了；已自动生成下一次：${next.dueDate || '未定日期'}`);
+      return;
+    }
     sortTasks();
     render();
     showToast(completed ? '做完了，划掉一条。' : '放回清单了。');
@@ -612,6 +682,8 @@
     els.editTaskTitle.disabled = busy;
     els.editTaskDue.disabled = busy;
     els.editTaskPriority.disabled = busy;
+    if (els.editTaskRecurrence) els.editTaskRecurrence.disabled = busy;
+    if (els.editTaskRemind) els.editTaskRemind.disabled = busy;
     els.editTaskNotes.disabled = busy;
   }
 
@@ -623,6 +695,8 @@
     els.editTaskNotes.value = task.notes;
     els.editTaskDue.value = task.dueDate || '';
     els.editTaskPriority.value = task.priority;
+    if (els.editTaskRecurrence) els.editTaskRecurrence.value = task.recurrence || '';
+    if (els.editTaskRemind) els.editTaskRemind.value = remindAtToInput(task.remindAt);
     setFormError(els.editError, '');
     setEditBusy(false);
     if (typeof els.editDialog.showModal === 'function') {
@@ -668,6 +742,8 @@
         notes: els.editTaskNotes.value.trim(),
         dueDate: els.editTaskDue.value,
         priority: els.editTaskPriority.value,
+        recurrence: els.editTaskRecurrence ? els.editTaskRecurrence.value : '',
+        remindAt: els.editTaskRemind ? inputToRemindAt(els.editTaskRemind.value) : null,
       },
     });
 
@@ -891,6 +967,158 @@
     }
   }
 
+  // ---------- 班级共享任务 / 值日表 / 日历 ----------
+  function mkEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function localDateString(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  async function loadExtras() {
+    try {
+      const hint = await api('/api/class/admin-hint');
+      isAdminUser = Boolean(hint.ok && hint.data && hint.data.admin);
+    } catch {
+      isAdminUser = false;
+    }
+    if (isAdminUser) loadMembersForShared();
+    loadShared();
+    loadDuty();
+  }
+
+  async function loadMembersForShared() {
+    try {
+      const result = await api('/api/members');
+      if (!result.ok || !result.data || !Array.isArray(result.data.members)) return;
+      if (els.memberNames) {
+        els.memberNames.replaceChildren();
+        for (const member of result.data.members) {
+          const option = document.createElement('option');
+          option.value = member.name;
+          els.memberNames.appendChild(option);
+        }
+      }
+    } catch { /* 忽略 */ }
+  }
+
+  async function loadShared() {
+    const result = await api('/api/todo/shared');
+    if (!result.ok || !result.data || !Array.isArray(result.data.tasks)) return;
+    sharedTasks = result.data.tasks;
+    renderShared();
+  }
+
+  function renderShared() {
+    if (!els.sharedPanel) return;
+    els.sharedPanel.hidden = false;
+    if (els.sharedForm) els.sharedForm.hidden = !isAdminUser;
+    els.sharedList.replaceChildren();
+    if (!sharedTasks.length) {
+      els.sharedList.append(mkEl('li', 'shared-empty', isAdminUser ? '还没有班级任务，可以安排值日或班级事务。' : '目前没有班级共享任务。'));
+      return;
+    }
+    for (const task of sharedTasks) {
+      const li = mkEl('li', 'shared-item' + (task.completed ? ' is-done' : ''));
+      const main = mkEl('div', 'shared-main');
+      main.append(mkEl('strong', '', task.title));
+      const metaParts = [];
+      if (task.assignee) metaParts.push(`指派给 ${task.assignee}`);
+      if (task.dueDate) metaParts.push(`截止 ${task.dueDate}`);
+      metaParts.push(task.completed ? '已完成' : '未完成');
+      if (task.createdBy) metaParts.push(`由 ${task.createdBy} 发布`);
+      main.append(mkEl('span', '', metaParts.join(' · ')));
+      li.append(main);
+      const actions = mkEl('div', 'shared-actions');
+      const mine = task.assignee && state.me && task.assignee === state.me.name;
+      if (!task.completed && (isAdminUser || mine)) {
+        const doneBtn = mkEl('button', 'task-action edit', '完成');
+        doneBtn.type = 'button';
+        doneBtn.addEventListener('click', async () => {
+          doneBtn.disabled = true;
+          const r = await api(`/api/todo/shared/${encodeURIComponent(task.id)}/done`, { method: 'POST', body: { done: true } });
+          if (r.ok) { showToast('已完成班级任务。'); loadShared(); } else { doneBtn.disabled = false; showToast(r.data.error || '操作失败'); }
+        });
+        actions.append(doneBtn);
+      }
+      if (isAdminUser) {
+        const delBtn = mkEl('button', 'task-action delete', '删除');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(`删除班级任务「${task.title}」？`)) return;
+          const r = await api(`/api/todo/shared/${encodeURIComponent(task.id)}`, { method: 'DELETE' });
+          if (r.ok) { showToast('已删除。'); loadShared(); } else { showToast(r.data.error || '删除失败'); }
+        });
+        actions.append(delBtn);
+      }
+      if (actions.childElementCount) li.append(actions);
+      els.sharedList.append(li);
+    }
+  }
+
+  async function loadDuty() {
+    const result = await api('/api/todo/duty');
+    if (!result.ok || !result.data || !Array.isArray(result.data.days)) return;
+    if (!els.dutyPanel) return;
+    els.dutyPanel.hidden = false;
+    els.dutyWeek.textContent = `本周（${result.data.weekStart || ''} 起）`;
+    els.dutyGrid.replaceChildren();
+    for (const day of result.data.days) {
+      const card = mkEl('div', 'duty-day' + (day.isToday ? ' is-today' : ''));
+      const head = mkEl('div', 'duty-day-head');
+      head.append(mkEl('strong', '', day.weekday || ''), mkEl('span', '', String(day.date || '').slice(5)));
+      card.append(head, mkEl('div', 'duty-members', (day.members || []).join('、') || '—'));
+      els.dutyGrid.append(card);
+    }
+  }
+
+  function renderCalendar() {
+    if (!els.calendarPanel || !els.calendarGrid) return;
+    els.calendarPanel.hidden = false;
+    const year = calendarCursor.getFullYear();
+    const month = calendarCursor.getMonth();
+    els.calLabel.textContent = `${year} 年 ${month + 1} 月`;
+    els.calendarGrid.replaceChildren();
+    for (const w of ['一', '二', '三', '四', '五', '六', '日']) {
+      els.calendarGrid.append(mkEl('div', 'cal-weekday', `周${w}`));
+    }
+    const first = new Date(year, month, 1);
+    const startDow = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cellCount = Math.ceil((startDow + daysInMonth) / 7) * 7;
+    const byDate = new Map();
+    for (const task of state.tasks) {
+      if (!task.dueDate) continue;
+      if (!byDate.has(task.dueDate)) byDate.set(task.dueDate, []);
+      byDate.get(task.dueDate).push(task);
+    }
+    const todayStr = localDateString(new Date());
+    for (let i = 0; i < cellCount; i += 1) {
+      const dayNum = i - startDow + 1;
+      const cell = mkEl('div', 'cal-cell');
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        cell.classList.add('is-blank');
+        els.calendarGrid.append(cell);
+        continue;
+      }
+      const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      if (ds === todayStr) cell.classList.add('is-today');
+      cell.append(mkEl('span', 'cal-daynum', dayNum));
+      const list = byDate.get(ds) || [];
+      if (list.length) cell.classList.add('has-tasks');
+      for (const task of list.slice(0, 3)) {
+        cell.append(mkEl('span', 'cal-task' + (task.completed ? ' is-done' : ''), task.title));
+      }
+      if (list.length > 3) cell.append(mkEl('span', 'cal-more', `+${list.length - 3}`));
+      els.calendarGrid.append(cell);
+    }
+  }
+
   function bindEvents() {
     els.addForm.addEventListener('submit', addTask);
     els.addForm.addEventListener('input', () => {
@@ -934,6 +1162,39 @@
     });
     els.editDialog.addEventListener('click', (event) => {
       if (event.target === els.editDialog) closeEditDialog();
+    });
+
+    els.calPrev?.addEventListener('click', () => {
+      calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() - 1, 1);
+      renderCalendar();
+    });
+    els.calNext?.addEventListener('click', () => {
+      calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 1);
+      renderCalendar();
+    });
+    els.sharedForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = (els.sharedTitle.value || '').trim();
+      if (!title) {
+        showToast('先写一下任务名称。');
+        els.sharedTitle.focus();
+        return;
+      }
+      const result = await api('/api/todo/shared', {
+        method: 'POST',
+        body: {
+          title,
+          assignee: (els.sharedAssignee.value || '').trim(),
+          dueDate: els.sharedDue.value || '',
+        },
+      });
+      if (!result.ok) {
+        showToast(result.data.error || '发布失败');
+        return;
+      }
+      els.sharedForm.reset();
+      showToast('班级任务已发布。');
+      loadShared();
     });
   }
 

@@ -9,7 +9,7 @@
 //
 // 注意：改了这个文件后请把下面的 CACHE_VERSION 加一，旧缓存会在 activate 时清掉。
 
-const CACHE_VERSION = 'g53-v3';
+const CACHE_VERSION = 'g53-v4';
 const CACHE_PREFIX = 'g53-static-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
@@ -25,6 +25,8 @@ const PRECACHE_URLS = [
   '/icons/badge-96.png',
   '/branding/53-logo-icon.svg',
   '/branding/53-logo-icon.png',
+  '/newyear.css',
+  '/newyear.js',
 ];
 
 // 走 stale-while-revalidate 的静态资源扩展名。

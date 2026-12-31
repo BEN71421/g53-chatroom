@@ -258,6 +258,12 @@ window.G53_EN = Object.freeze({
   '莓果粉': 'Berry',
   '葡萄紫': 'Grape',
   '石墨灰': 'Graphite',
+  '节日主题': 'Holiday theme',
+  '新年主题': 'New Year theme',
+  '新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。':
+    'The New Year theme turns on automatically and ends at 00:12 on Jan 6, 2027 (Beijing time).',
+  '关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。':
+    'Turn it off to restore the regular paper look immediately. It also ends automatically when it expires. During the holiday, the site temporarily uses red and gold throughout.',
   '自定义颜色': 'Custom color',
   '界面语言': 'Language',
   '选择你习惯的语言。': 'Choose the language you prefer.',

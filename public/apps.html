@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/apps.css">
     <link rel="stylesheet" href="/paper.css">
     <script src="/apps.js" defer></script>
+    <link rel="stylesheet" href="/newyear.css">
+    <script src="/newyear.js"></script>
   </head>
   <body data-page="apps">
     <a class="skip-link" href="#main">跳到主要内容</a>
@@ -86,6 +88,27 @@
           </div>
           <p class="date-quote">今天也要开心聊天呀 ✨</p>
         </aside>
+      </section>
+
+      <!-- 我的工作台：常用 / 最近使用 / 账号概览 -->
+      <section class="workbench" id="workbench" aria-labelledby="workbenchTitle" hidden>
+        <div class="workbench-head">
+          <div>
+            <p class="section-kicker">MY WORKSPACE</p>
+            <h2 id="workbenchTitle">我的工作台</h2>
+          </div>
+          <div class="workbench-stats" id="workbenchStats"></div>
+        </div>
+        <div class="workbench-body">
+          <div class="workbench-col">
+            <span class="workbench-label">📌 固定的应用</span>
+            <div class="workbench-chips" id="pinnedApps"></div>
+          </div>
+          <div class="workbench-col">
+            <span class="workbench-label">🕘 最近使用</span>
+            <div class="workbench-chips" id="recentApps"></div>
+          </div>
+        </div>
       </section>
 
       <!-- 页面中部：五三聊天室入口。这里的 a 链接直接跳到聊天室首页。 -->
@@ -198,6 +221,46 @@
             </span>
             <span class="app-name">小 AI</span>
             <span class="app-desc">聊天 · 操控网站 · 部署</span>
+            <span class="app-go" aria-hidden="true">→</span>
+          </a>
+
+          <!-- 53 内部：班级互动 -->
+          <a
+            class="app-tile"
+            href="/class"
+            title="班级互动（接龙报名 · 班级课表 · 匿名建议箱）"
+            data-category="internal"
+            data-featured="true"
+            data-search="班级互动 接龙 报名 课表 课程表 建议 建议箱 匿名 class hub timetable"
+          >
+            <span class="app-icon icon-class" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <rect x="5" y="7" width="22" height="19" rx="4" stroke="currentColor" stroke-width="2"></rect>
+                <path d="M5 13h22M11 5v4M21 5v4M10.5 18h4M17.5 18h4M10.5 22h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">班级互动</span>
+            <span class="app-desc">接龙 · 课表 · 建议箱</span>
+            <span class="app-go" aria-hidden="true">→</span>
+          </a>
+
+          <!-- 53 内部：五三奖励 -->
+          <a
+            class="app-tile"
+            href="/rewards"
+            title="五三奖励（每日任务 · 兑换商店 · 五三币流水）"
+            data-category="internal"
+            data-featured="true"
+            data-search="五三奖励 五三币 奖励 任务 签到 兑换 商店 徽章 主题 rewards coins shop"
+          >
+            <span class="app-icon icon-rewards" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <circle cx="16" cy="16" r="10.5" stroke="currentColor" stroke-width="2"></circle>
+                <path d="M16 9.5v13M19.6 12.4c-.7-1.2-2-1.9-3.6-1.9-2.1 0-3.6 1-3.6 2.7 0 1.6 1.2 2.2 3.6 2.8 2.4.6 3.6 1.2 3.6 2.8 0 1.7-1.5 2.7-3.6 2.7-1.6 0-3-.7-3.8-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </span>
+            <span class="app-name">五三奖励</span>
+            <span class="app-desc">做任务 · 赚五三币 · 兑换</span>
             <span class="app-go" aria-hidden="true">→</span>
           </a>
 

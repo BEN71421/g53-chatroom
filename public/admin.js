@@ -49,6 +49,22 @@ const els = {
   adminMessages: $('adminMessages'),
   searchInput: $('searchInput'),
   clearBtn: $('clearBtn'),
+  pinnedNoticeForm: $('pinnedNoticeForm'),
+  pinnedNoticeInput: $('pinnedNoticeInput'),
+  pinnedNoticeState: $('pinnedNoticeState'),
+  clearPinnedNoticeBtn: $('clearPinnedNoticeBtn'),
+  recycleList: $('recycleList'),
+  clearRecycleBtn: $('clearRecycleBtn'),
+  auditList: $('auditList'),
+  reloadAuditBtn: $('reloadAuditBtn'),
+  backupMeta: $('backupMeta'),
+  downloadBackupBtn: $('downloadBackupBtn'),
+  restoreFileInput: $('restoreFileInput'),
+  restoreConfirmInput: $('restoreConfirmInput'),
+  restoreBackupBtn: $('restoreBackupBtn'),
+  adminRolesList: $('adminRolesList'),
+  adminSessionsList: $('adminSessionsList'),
+  reloadSessionsBtn: $('reloadSessionsBtn'),
   toast: $('toast'),
 };
 
@@ -73,7 +89,10 @@ const CONFIRM_TEXTS = {
   ban: (name) => `确定要封禁「${name}」吗？封禁后 TA 将无法再进入聊天室，可在封禁名单里解除。`,
   unban: (name) => `确定要解除对「${name}」的封禁吗？`,
   deleteMessage: (name) => `确定删除「${name}」的这条消息吗？所有同学那里都会同步删除。`,
-  clearMessages: () => '确定要清空全部聊天记录吗？此操作不可恢复。',
+  clearMessages: () => '确定要清空全部聊天记录吗？消息会移入回收站，可以之后恢复。',
+  restoreMessage: () => '确定把这条消息恢复到聊天室吗？所有在线同学会重新看到它。',
+  deleteRecycle: () => '确定彻底删除这条消息吗？删除后无法找回。',
+  clearRecycle: () => '确定清空回收站吗？里面的消息将被彻底删除，无法找回。',
 };
 
 function el(tag, className, text) {
@@ -219,6 +238,12 @@ function render() {
   renderResetUsers();
   renderWalletUsers();
   renderTodoUsers();
+  renderPinnedNotice();
+  renderRecycle();
+  renderAudit();
+  renderBackupMeta();
+  renderAdminRoles();
+  renderAdminSessions();
   restoreUiState(saved);
 }
 
@@ -630,6 +655,163 @@ function renderMessages() {
   }
 }
 
+const ROLE_PERM_LABELS = {
+  moderation: '内容管理（禁言/删消息/回收站/公告）',
+  accounts: '账号管理（注册审批/重置密码）',
+  wallet: '五三币与 VIP',
+  system: '系统（备份恢复/角色/部署）',
+};
+
+function adminHasPerm(perm) {
+  const me = state && state.me;
+  if (!me) return false;
+  if (me.super) return true;
+  return Array.isArray(me.permissions) && me.permissions.includes(perm);
+}
+
+function renderPinnedNotice() {
+  if (!els.pinnedNoticeInput) return;
+  const pinned = state.pinnedNotice || { text: '', by: '', at: 0 };
+  if (document.activeElement !== els.pinnedNoticeInput) els.pinnedNoticeInput.value = pinned.text || '';
+  els.pinnedNoticeState.textContent = pinned.text ? `已置顶 · ${pinned.by || '管理员'}` : '未设置';
+}
+
+function renderRecycle() {
+  if (!els.recycleList) return;
+  const list = Array.isArray(state.recycle) ? state.recycle : [];
+  els.recycleList.replaceChildren();
+  if (!list.length) {
+    els.recycleList.append(el('li', 'empty-note', '回收站是空的。'));
+    return;
+  }
+  const canMod = adminHasPerm('moderation');
+  for (const item of list) {
+    const li = el('li', 'recycle-item');
+    const head = el('div', 'msg-admin-head');
+    head.append(el('strong', '', item.name || '未知'), el('span', '', `${formatTime(item.deletedAt)} 删除 · ${item.deletedBy || '管理员'} · ${item.reason || ''}`));
+    const text = el('div', 'msg-admin-text', item.text || '');
+    li.append(head, text);
+    if (canMod) {
+      const actions = el('div', 'msg-admin-actions');
+      const restore = el('button', 'mini-btn', '恢复');
+      restore.type = 'button';
+      restore.dataset.action = 'restoreMessage';
+      restore.dataset.id = item.id;
+      const forever = el('button', 'ghost-btn danger', '彻底删除');
+      forever.type = 'button';
+      forever.dataset.action = 'deleteRecycle';
+      forever.dataset.id = item.id;
+      actions.append(restore, forever);
+      li.append(actions);
+    }
+    els.recycleList.append(li);
+  }
+}
+
+function renderAudit() {
+  if (!els.auditList) return;
+  const list = Array.isArray(state.audit) ? state.audit : [];
+  els.auditList.replaceChildren();
+  if (!list.length) {
+    els.auditList.append(el('li', 'empty-note', '还没有操作记录。'));
+    return;
+  }
+  for (const item of list.slice(0, 100)) {
+    const li = el('li', 'audit-item');
+    li.append(
+      el('span', 'audit-time', formatTime(item.time)),
+      el('strong', '', item.actor || '系统'),
+      el('span', 'audit-action', item.action || ''),
+      el('span', 'audit-detail', item.detail || ''),
+    );
+    els.auditList.append(li);
+  }
+}
+
+function renderBackupMeta() {
+  if (!els.backupMeta) return;
+  const s = state.storage || {};
+  const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(1)} MB`;
+  const parts = [`数据目录占用 ${mb(s.dirBytes)}`];
+  if (s.totalBytes) parts.push(`卷剩余 ${mb(s.freeBytes)} / 共 ${mb(s.totalBytes)}（已用 ${s.usedPct || 0}%）`);
+  parts.push(s.lastBackupAt ? `上次导出 ${formatTime(s.lastBackupAt)}` : '还没有导出过备份');
+  if (s.lastRestoreAt) parts.push(`上次恢复 ${formatTime(s.lastRestoreAt)}`);
+  if (s.warning) parts.push('⚠️ 存储空间偏紧，请尽快备份或清理');
+  els.backupMeta.textContent = parts.join(' · ');
+}
+
+function renderAdminRoles() {
+  if (!els.adminRolesList) return;
+  const roles = state.adminRoles || {};
+  const canEdit = adminHasPerm('system');
+  els.adminRolesList.replaceChildren();
+  for (const [key, info] of Object.entries(roles)) {
+    const row = el('div', 'role-row');
+    row.append(el('strong', 'role-name', info.name || key));
+    const perms = Array.isArray(info.permissions) ? info.permissions : [];
+    const checks = el('div', 'role-checks');
+    for (const [perm, label] of Object.entries(ROLE_PERM_LABELS)) {
+      const lab = el('label', 'role-check');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = perms.includes('all') || perms.includes(perm);
+      input.disabled = !canEdit;
+      input.dataset.perm = perm;
+      lab.append(input, document.createTextNode(label));
+      checks.append(lab);
+    }
+    const save = el('button', 'mini-btn', '保存权限');
+    save.type = 'button';
+    save.disabled = !canEdit;
+    save.addEventListener('click', async () => {
+      const selected = [...checks.querySelectorAll('input:checked')].map((input) => input.dataset.perm);
+      try {
+        const data = await api('/api/admin/action', { method: 'POST', body: { action: 'setAdminRoles', name: info.name || key, permissions: selected } });
+        if (data.state) { state = data.state; render(); }
+        toast('权限已保存');
+      } catch (error) {
+        toast(error.message || '保存权限失败');
+      }
+    });
+    row.append(checks, save);
+    els.adminRolesList.append(row);
+  }
+}
+
+function renderAdminSessions() {
+  if (!els.adminSessionsList) return;
+  const list = Array.isArray(state.adminSessions) ? state.adminSessions : [];
+  els.adminSessionsList.replaceChildren();
+  if (!list.length) {
+    els.adminSessionsList.append(el('li', 'empty-note', '没有管理员登录会话。'));
+    return;
+  }
+  for (const item of list) {
+    const li = el('li', 'audit-item');
+    const who = item.super ? '管理员总密码' : (item.actor || '管理员');
+    li.append(
+      el('strong', '', `${who}${item.current ? '（当前设备）' : ''}`),
+      el('span', 'audit-detail', `登录 ${formatTime(item.createdAt)} · 到期 ${formatTime(item.expiresAt)} · ${item.ip || ''}`),
+    );
+    if (!item.current && adminHasPerm('system')) {
+      const btn = el('button', 'ghost-btn danger', '下线');
+      btn.type = 'button';
+      btn.addEventListener('click', async () => {
+        if (!window.confirm('下线这个管理员登录会话？')) return;
+        try {
+          const data = await api('/api/admin/action', { method: 'POST', body: { action: 'revokeAdminSession', token: item.token } });
+          if (data.state) { state = data.state; render(); }
+          toast('已下线');
+        } catch (error) {
+          toast(error.message || '下线失败');
+        }
+      });
+      li.append(btn);
+    }
+    els.adminSessionsList.append(li);
+  }
+}
+
 async function doAction(action, options = {}) {
   const { uid = '', id = '', name = '' } = options;
   const confirmFn = CONFIRM_TEXTS[action];
@@ -667,6 +849,76 @@ function handleDelegatedClick(event) {
     id: button.dataset.id || '',
     name: button.dataset.name || '这位同学',
   });
+}
+
+async function savePinnedNotice(text) {
+  try {
+    const data = await api('/api/admin/action', { method: 'POST', body: { action: 'setPinnedNotice', notice: text } });
+    if (data.state) { state = data.state; render(); }
+    toast(text ? '置顶公告已保存' : '已取消置顶公告');
+  } catch (error) {
+    toast(error.message || '保存公告失败');
+  }
+}
+
+async function downloadBackup() {
+  try {
+    const response = await fetch('/api/admin/backup', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || `导出失败（${response.status}）`);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = match ? match[1] : 'g53-backup.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    toast('备份已开始下载，请妥善保管备份文件');
+    loadState(true);
+  } catch (error) {
+    toast(error.message || '导出备份失败');
+  }
+}
+
+async function restoreBackup() {
+  const file = els.restoreFileInput?.files && els.restoreFileInput.files[0];
+  if (!file) {
+    toast('请先选择一个备份文件（g53-backup-*.json）');
+    return;
+  }
+  const confirmText = (els.restoreConfirmInput?.value || '').trim();
+  if (confirmText !== 'RESTORE') {
+    toast('请在确认框里输入大写 RESTORE');
+    return;
+  }
+  if (file.size > 60 * 1024 * 1024) {
+    toast('备份文件太大了（超过 60 MB）');
+    return;
+  }
+  if (!window.confirm('恢复备份会覆盖当前全部数据（账号、消息、待办、小 AI 配置等），确定继续吗？')) return;
+  try {
+    const text = await file.text();
+    let backup;
+    try {
+      backup = JSON.parse(text);
+    } catch {
+      toast('这个文件不是有效的备份 JSON');
+      return;
+    }
+    const data = await api('/api/admin/restore', { method: 'POST', body: { backup, confirm: confirmText } });
+    if (data.state) { state = data.state; render(); }
+    els.restoreConfirmInput.value = '';
+    els.restoreFileInput.value = '';
+    toast('备份已恢复');
+    loadState(true);
+  } catch (error) {
+    toast(error.message || '恢复备份失败');
+  }
 }
 
 function bindEvents() {
@@ -726,6 +978,39 @@ function bindEvents() {
   els.generateSignupCodeBtn?.addEventListener('click', generateSignupCode);
   els.signupApplicationsList?.addEventListener('click', handleDelegatedClick);
   els.clearBtn.addEventListener('click', () => doAction('clearMessages'));
+  if (els.recycleList) {
+    // 回收站里的“恢复 / 彻底删除”直接处理：恢复立即执行，彻底删除再确认一次
+    els.recycleList.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      event.stopImmediatePropagation();
+      const action = button.dataset.action;
+      const run = async () => {
+        try {
+          const data = await api('/api/admin/action', { method: 'POST', body: { action, id: button.dataset.id || '' } });
+          if (data.state) { state = data.state; render(); }
+          toast(action === 'restoreMessage' ? '已恢复这条消息' : '已彻底删除');
+        } catch (error) {
+          toast(error.message || '操作失败');
+        }
+      };
+      if (action === 'deleteRecycle' && !window.confirm('彻底删除这条消息？删除后无法找回。')) return;
+      run();
+    }, true);
+  }
+  els.clearRecycleBtn?.addEventListener('click', () => doAction('clearRecycle'));
+  els.reloadAuditBtn?.addEventListener('click', () => loadState(true));
+  els.reloadSessionsBtn?.addEventListener('click', () => loadState(true));
+  els.pinnedNoticeForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    savePinnedNotice((els.pinnedNoticeInput?.value || '').trim());
+  });
+  els.clearPinnedNoticeBtn?.addEventListener('click', () => {
+    if (els.pinnedNoticeInput) els.pinnedNoticeInput.value = '';
+    savePinnedNotice('');
+  });
+  els.downloadBackupBtn?.addEventListener('click', downloadBackup);
+  els.restoreBackupBtn?.addEventListener('click', restoreBackup);
   els.resetUserForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = els.resetUserName.value;

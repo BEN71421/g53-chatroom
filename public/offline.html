@@ -6,6 +6,22 @@
     <meta name="theme-color" content="#f3eee3" />
     <meta name="robots" content="noindex" />
     <title>网络暂时走丢了 · G5-3 聊天室</title>
+    <script>
+      // 新年主题：和全站一样在 2027-01-06 00:12（北京时间）自动结束；离线页也要能独立判断。
+      (function () {
+        try {
+          var disabled = localStorage.getItem('g53-newyear-disabled-v1') === '1';
+          var expiresAt = Date.parse('2027-01-06T00:12:00+08:00');
+          var left = expiresAt - Date.now();
+          if (!disabled && left > 0) {
+            document.documentElement.classList.add('ny-on');
+            setTimeout(function () { document.documentElement.classList.remove('ny-on'); }, Math.min(left + 50, 2147483647));
+          }
+        } catch (error) {
+          // 本地存储被禁用时，离线页保持原来的暖纸配色
+        }
+      })();
+    </script>
     <style>
       /* 离线页面：不引用任何外部资源，样式和图标全部内联，保证断网时也能完整显示。 */
       :root {
@@ -24,6 +40,73 @@
         --line: #ded6c6;
         --line-strong: #cbc2b0;
         --font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+
+      /* 新年主题：只改配色和装饰，到期自动恢复上面的暖纸色 */
+      html.ny-on {
+        --paper: #fbf0d7;
+        --paper-light: #fffaf0;
+        --paper-deep: #f4e0bb;
+        --ink: #361a15;
+        --muted: #745348;
+        --faint: #81675a;
+        --cobalt: #a41f28;
+        --cobalt-dark: #74121b;
+        --cobalt-soft: #f9e3d9;
+        --coral: #9f432d;
+        --coral-soft: #f9e2d8;
+        --aqua: #f0cb7b;
+        --line: #e8d2aa;
+        --line-strong: #d7b77c;
+      }
+
+      html.ny-on body {
+        background-image:
+          radial-gradient(900px 520px at 8% -12%, rgba(185, 37, 46, 0.16), transparent 62%),
+          radial-gradient(760px 460px at 108% 112%, rgba(209, 154, 58, 0.22), transparent 60%),
+          radial-gradient(rgba(128, 74, 37, 0.08) 1px, transparent 1.2px);
+      }
+
+      html.ny-on .card {
+        border-color: var(--line);
+        background: linear-gradient(180deg, #fffcf5, #fff8e9);
+        box-shadow: 0 2px 0 rgba(103, 30, 14, 0.03), 0 34px 64px -38px rgba(103, 30, 14, 0.55);
+      }
+
+      html.ny-on .card::before {
+        background: linear-gradient(90deg, rgba(244, 208, 134, 0.85), rgba(222, 166, 66, 0.82));
+      }
+
+      html.ny-on .mark {
+        filter: drop-shadow(0 14px 18px rgba(145, 24, 27, 0.32));
+      }
+
+      html.ny-on .kicker {
+        color: #986217;
+      }
+
+      html.ny-on h1 {
+        color: #8c1720;
+        font-family: "STZhongsong", "Songti SC", "Noto Serif SC", "SimSun", serif;
+      }
+
+      html.ny-on .pill {
+        background: var(--coral-soft);
+        color: #a43e24;
+      }
+
+      html.ny-on .retry {
+        background: linear-gradient(180deg, #b9252e, #8c1720);
+        box-shadow: 0 14px 26px -14px rgba(164, 31, 40, 0.75);
+      }
+
+      html.ny-on .retry:hover {
+        background: linear-gradient(180deg, #a41f28, #74121b);
+        box-shadow: 0 16px 28px -14px rgba(116, 18, 27, 0.8);
+      }
+
+      html.ny-on .retry:focus-visible {
+        outline-color: rgba(164, 31, 40, 0.4);
       }
 
       * {

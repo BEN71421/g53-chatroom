@@ -126,6 +126,8 @@ const STATIC_FILES = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
   '/pwa.js': ['pwa.js', 'text/javascript; charset=utf-8'],
   '/pwa.css': ['pwa.css', 'text/css; charset=utf-8'],
+  '/newyear.css': ['newyear.css', 'text/css; charset=utf-8'],
+  '/newyear.js': ['newyear.js', 'text/javascript; charset=utf-8'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
   '/icons/icon-192.png': ['icons/icon-192.png', 'image/png'],
   '/icons/icon-512.png': ['icons/icon-512.png', 'image/png'],
@@ -1158,6 +1160,7 @@ async function resolveAllowedName(raw) {
 // 把 “@英文名 消息内容” 解析成私聊对象；只认已经注册的账号
 function parsePrivateMention(rawText) {
   const text = String(rawText ?? '').trim();
+  if (/^@全体(?:成员)?(?=$|[\s，,：:])/.test(text)) return { to: '', text };
   if (!text.startsWith('@')) return { to: '', text };
   const lower = text.toLowerCase();
   const candidates = Object.values(users).sort((a, b) => b.name.length - a.name.length);

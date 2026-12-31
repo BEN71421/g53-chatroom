@@ -152,7 +152,7 @@ button {
   align-items: center;
   gap: 7px;
   padding: 8px 14px;
-  border: 1px solid rgba(47, 95, 255, 0.16);
+  border: 1px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.76);
   color: #111a3d;
@@ -169,18 +169,18 @@ button {
   width: 17px;
   height: 17px;
   flex: none;
-  color: #2f5fff;
+  color: var(--cobalt, #2f5fff);
 }
 
 .company-apps-link:hover {
   transform: translateY(calc(-50% - 1px));
-  border-color: rgba(47, 95, 255, 0.38);
+  border-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.38);
   background: #fff;
-  color: #2f5fff;
+  color: var(--cobalt, #2f5fff);
 }
 
 .company-apps-link:focus-visible {
-  outline: 3px solid rgba(47, 95, 255, 0.45);
+  outline: 3px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.45);
   outline-offset: 2px;
 }
 
@@ -4309,7 +4309,7 @@ html[data-reduce-motion="true"] *::after {
 }
 
 .call-btn-mute {
-  background: rgba(47, 95, 255, 0.1);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
   color: var(--ink);
 }
 
@@ -4369,7 +4369,7 @@ html[data-reduce-motion="true"] *::after {
   margin-top: 10px;
   padding: 9px 12px;
   border-radius: 10px;
-  background: rgba(47, 95, 255, 0.07);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.07);
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.65;
@@ -4385,6 +4385,566 @@ html[data-reduce-motion="true"] *::after {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.65;
+}
+
+/* ============================================================
+   聊天增强（前端）：置顶公告 / @全体成员 / 搜索 / 回复引用 / 表情回应 / 已读
+   只新增 class，不改动原有样式；颜色沿用暖纸风与主题变量
+   ============================================================ */
+
+/* ---------- 置顶公告横幅 ---------- */
+.pinned-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid rgba(191, 76, 50, 0.18);
+  border-left: 4px solid var(--coral, #bf4c32);
+  background: #fff8e2;
+  color: #6b4a12;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.pinned-notice .pinned-icon {
+  flex: none;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pinned-notice .pinned-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pinned-notice .pinned-by {
+  flex: none;
+  color: #9a7631;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.pinned-notice .pinned-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #a6833c;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pinned-notice .pinned-close:hover {
+  background: rgba(191, 76, 50, 0.12);
+  color: var(--coral, #bf4c32);
+}
+
+.pinned-notice .pinned-close:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt, #2f5fff));
+  outline-offset: 2px;
+}
+
+/* ---------- @全体成员 横幅（点一下收起） ---------- */
+.at-all-banner {
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 9px 18px;
+  border: none;
+  border-bottom: 1px solid rgba(191, 76, 50, 0.28);
+  background: #fff0e6;
+  color: #8a3a22;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  animation: msg-in 0.2s ease both;
+}
+
+.at-all-banner:hover {
+  background: #ffe6d6;
+}
+
+.at-all-banner:focus-visible {
+  outline: 2px solid var(--coral, #bf4c32);
+  outline-offset: -3px;
+}
+
+/* ---------- 搜索聊天记录面板 ---------- */
+.search-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(54vh, 430px);
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--line, #ded6c6);
+  background: var(--paper-light, #fffdf7);
+  box-shadow: 0 12px 26px -22px rgba(17, 26, 61, 0.5);
+}
+
+.search-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-bar .search-bar-icon {
+  flex: none;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.search-bar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong, #cbc2b0);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #1c2541);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.search-bar input:focus {
+  outline: none;
+  border-color: var(--accent, var(--cobalt, #2f5fff));
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.search-bar .search-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line, #ded6c6);
+  background: var(--paper-light, #fffdf7);
+  font-size: 13px;
+}
+
+.search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.search-result {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink, #1c2541);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.search-result:hover {
+  background: rgba(var(--accent-rgb), 0.07);
+  border-color: rgba(var(--accent-rgb), 0.2);
+}
+
+.search-result .search-result-time {
+  flex: none;
+  color: var(--faint, #67738e);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.search-result .search-result-name {
+  flex: none;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent-strong, var(--cobalt-dark, #1b3db5));
+  font-weight: 700;
+}
+
+.search-result .search-result-text {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.search-empty {
+  margin: 0;
+  padding: 14px 8px;
+  color: var(--muted, #5e6985);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@keyframes search-flash {
+  0% { background-color: rgba(255, 205, 100, 0.55); }
+  70% { background-color: rgba(255, 205, 100, 0.35); }
+  100% { background-color: transparent; }
+}
+
+.msg.search-flash {
+  border-radius: 18px;
+  animation: search-flash 1.8s ease both;
+}
+
+/* ---------- 回复引用：输入框上方预览 + 气泡上方引用 ---------- */
+.reply-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 4px 6px 4px 12px;
+  border-left: 3px solid var(--coral, #bf4c32);
+  border-radius: 10px;
+  background: #fff8e2;
+  color: #6b4a12;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reply-preview .reply-preview-icon {
+  flex: none;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.reply-preview .reply-preview-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.reply-preview .reply-preview-cancel {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #a6833c;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.reply-preview .reply-preview-cancel:hover {
+  background: rgba(191, 76, 50, 0.12);
+  color: var(--coral, #bf4c32);
+}
+
+.reply-preview .reply-preview-cancel:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt, #2f5fff));
+  outline-offset: 2px;
+}
+
+.msg-quote {
+  display: block;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-left: 3px solid var(--coral, #bf4c32);
+  border-radius: 8px;
+  background: rgba(191, 76, 50, 0.08);
+  color: #7a5b52;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msg-quote .msg-quote-label {
+  font-weight: 700;
+}
+
+.msg.mine .msg-quote {
+  border-left-color: var(--accent, var(--cobalt, #2f5fff));
+  background: rgba(var(--accent-rgb), 0.09);
+  color: var(--muted, #5e6985);
+}
+
+/* ---------- 消息操作：回复 / 撤回（鼠标悬停或触摸时出现） ---------- */
+.msg .msg-actions {
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.msg:hover .msg-actions,
+.msg:focus-within .msg-actions {
+  height: auto;
+  min-height: 18px;
+  overflow: visible;
+  opacity: 1;
+}
+
+.reply-btn {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint, #97a5b2);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.reply-btn:hover {
+  background: var(--accent-soft, #eef2ff);
+  color: var(--accent, var(--cobalt, #2f5fff));
+}
+
+.reply-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt, #2f5fff));
+  outline-offset: 1px;
+}
+
+@media (hover: none) {
+  .msg .msg-actions {
+    height: auto;
+    min-height: 18px;
+    overflow: visible;
+    opacity: 1;
+  }
+}
+
+/* ---------- 表情回应 ---------- */
+.msg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin-top: 1px;
+}
+
+.msg.mine .msg-reactions {
+  justify-content: flex-end;
+}
+
+.reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--muted, #5e6985);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.reaction-chip:hover {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: var(--accent-soft, #eef2ff);
+}
+
+.reaction-chip:active {
+  transform: scale(0.95);
+}
+
+.reaction-chip.is-mine {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.13);
+  color: var(--accent-strong, var(--cobalt-dark, #1b3db5));
+  font-weight: 700;
+}
+
+.reaction-chip .reaction-emoji {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.reaction-chip .reaction-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reaction-chip:focus-visible,
+.msg-react-add:focus-visible,
+.reaction-picker .reaction-picker-btn:focus-visible,
+.search-result:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt, #2f5fff));
+  outline-offset: 2px;
+}
+
+.msg-react-add {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px dashed rgba(var(--accent-rgb), 0.3);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #5e6985);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.msg-react-add:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: var(--accent-soft, #eef2ff);
+  color: var(--accent, var(--cobalt, #2f5fff));
+}
+
+.reaction-picker {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line, #ded6c6);
+  border-radius: 14px;
+  background: var(--paper-light, #fffdf7);
+  box-shadow: 0 8px 20px -12px rgba(17, 26, 61, 0.35);
+}
+
+.reaction-picker .reaction-picker-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.reaction-picker .reaction-picker-btn:hover {
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.reaction-picker .reaction-picker-btn:active {
+  transform: scale(0.92);
+}
+
+.reaction-picker .reaction-picker-btn.is-mine {
+  background: rgba(var(--accent-rgb), 0.16);
+}
+
+/* ---------- 自己的消息：已读 N ---------- */
+.msg-read {
+  padding: 0 4px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--faint, #97a5b2);
+  white-space: nowrap;
+}
+
+.msg-read.is-read {
+  color: #1a9a6c;
+}
+
+/* ---------- 小屏幕适配 ---------- */
+@media (max-width: 820px) {
+  /* 顶栏多了「班级互动」「奖励」两个链接：手机上允许横向滚动，不撑破布局 */
+  body[data-page="chat"] .topnav {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  body[data-page="chat"] .topnav::-webkit-scrollbar {
+    display: none;
+  }
+
+  body[data-page="chat"] .topnav a {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .search-panel {
+    max-height: 62vh;
+    padding: 8px 10px 10px;
+  }
+
+  .search-bar input {
+    height: 36px;
+    font-size: 13px;
+  }
+
+  .pinned-notice {
+    gap: 6px;
+    padding: 6px 6px 6px 10px;
+    font-size: 12px;
+  }
+
+  .pinned-notice .pinned-by {
+    display: none;
+  }
+
+  .reply-preview {
+    margin-bottom: 6px;
+  }
+
+  .msg-reactions {
+    gap: 4px;
+  }
+
+  .reaction-chip {
+    padding: 2px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg.search-flash {
+    animation: none;
+    background-color: rgba(255, 205, 100, 0.35);
+  }
 }
 
 /* ============================================================
@@ -4449,12 +5009,12 @@ body[data-page="apps"] .page-bg {
 
 body[data-page="chat"] ::selection,
 body[data-page="apps"] ::selection {
-  background: rgba(47, 95, 255, 0.18);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.18);
 }
 
 body[data-page="chat"] :focus-visible,
 body[data-page="apps"] :focus-visible {
-  outline: 3px solid rgba(47, 95, 255, 0.45);
+  outline: 3px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.45);
   outline-offset: 2px;
 }
 
@@ -4611,7 +5171,7 @@ body[data-page="apps"] .toast {
   height: 38px;
   flex: none;
   border-radius: 10px;
-  box-shadow: 0 7px 16px -9px rgba(21, 46, 166, 0.65);
+  box-shadow: 0 7px 16px -9px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.65);
 }
 
 .brand-text {
@@ -4654,7 +5214,7 @@ body[data-page="apps"] .toast {
 }
 
 .topnav a:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
 }
 
@@ -4697,7 +5257,7 @@ body[data-page="apps"] .toast {
   border-color: var(--cobalt);
   background: var(--paper-light);
   color: var(--cobalt);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.14);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.14);
   transform: none;
 }
 
@@ -4731,7 +5291,7 @@ body[data-page="apps"] .toast {
 }
 
 .company-header .company-apps-link:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
   transform: none !important;
 }
@@ -4832,7 +5392,7 @@ body[data-page="chat"] .online-count,
 body[data-page="chat"] .members-count {
   min-width: 23px;
   padding: 1px 8px;
-  border: 1px solid rgba(47, 95, 255, 0.16);
+  border: 1px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
   border-radius: 999px;
   background: #eff3ff;
   color: var(--accent-strong);
@@ -4861,7 +5421,7 @@ body[data-page="chat"] .online-item {
 
 body[data-page="chat"] .online-item:hover,
 body[data-page="chat"] .member-item:hover {
-  background: rgba(47, 95, 255, 0.07);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.07);
 }
 
 body[data-page="chat"] .member-item {
@@ -4935,7 +5495,7 @@ body[data-page="chat"] .icon-btn {
 }
 
 body[data-page="chat"] .icon-btn:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
 }
 
@@ -5051,7 +5611,7 @@ body[data-page="chat"] .vip-chip:hover {
 
 body[data-page="chat"] .vip-chip[data-tier="white"] {
   border-color: #c5d6e5;
-  background: #f7fbff;
+  background: var(--cobalt-soft, #f7fbff);
   color: #3f6488;
 }
 
@@ -5179,7 +5739,7 @@ body[data-page="chat"] .recall-btn {
 }
 
 body[data-page="chat"] .recall-btn:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--cobalt);
 }
 
@@ -5212,7 +5772,7 @@ body[data-page="chat"] .composer-box {
 
 body[data-page="chat"] .composer-box:focus-within {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 body[data-page="chat"] .emoji-btn {
@@ -5313,15 +5873,15 @@ body[data-page="chat"] .mention-tag {
 }
 
 body[data-page="chat"] .private-bubble {
-  border: 1px dashed rgba(47, 95, 255, 0.38);
+  border: 1px dashed rgba(var(--cobalt-rgb, 47, 95, 255), 0.38);
   border-radius: 12px 12px 12px 4px;
-  background: #f5f7ff;
+  background: var(--accent-soft, #f5f7ff);
   box-shadow: none;
 }
 
 body[data-page="chat"] .msg.private.mine .private-bubble {
   border-radius: 12px 12px 4px 12px;
-  border-color: rgba(47, 95, 255, 0.48);
+  border-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.48);
   background: #edf1ff;
 }
 
@@ -5331,7 +5891,7 @@ body[data-page="chat"] .private-label {
 }
 
 body[data-page="chat"] .private-text {
-  border-top-color: rgba(47, 95, 255, 0.15);
+  border-top-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.15);
   color: var(--ink);
 }
 
@@ -5423,7 +5983,7 @@ body[data-page="chat"] .private-chat-composer textarea {
 
 body[data-page="chat"] .private-chat-composer textarea:focus {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
 }
 
 /* ---------- 弹窗 ---------- */
@@ -5457,7 +6017,7 @@ body[data-page="chat"] .modal-card::before {
   left: 50%;
   width: 68px;
   height: 19px;
-  background: rgba(143, 228, 209, 0.75);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.75);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   pointer-events: none;
@@ -5555,7 +6115,7 @@ body[data-page="chat"] .vip-panel::before {
   z-index: 3;
   width: 76px;
   height: 20px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   pointer-events: none;
@@ -5650,7 +6210,7 @@ body[data-page="chat"] .landing-vip-quick {
 
 body[data-page="chat"] .landing-vip-quick:hover {
   border-color: var(--cobalt);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.14);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.14);
   transform: none;
 }
 
@@ -5866,9 +6426,9 @@ body[data-page="chat"] .auth-role-btn {
 
 body[data-page="chat"] .auth-role-btn.current {
   border-color: var(--cobalt);
-  background: #eef2ff;
+  background: var(--cobalt-soft, #eef2ff);
   color: var(--cobalt-dark);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.16);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
 }
 
 body[data-page="chat"] .auth-role-note {
@@ -6274,8 +6834,8 @@ body[data-page="chat"] .vip-tier-option-red {
 
 body[data-page="chat"] .vip-tier-option.current {
   border-color: var(--cobalt);
-  background: #eef2ff;
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.16);
+  background: var(--cobalt-soft, #eef2ff);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
 }
 
 body[data-page="chat"] .vip-option-daily {
@@ -6666,7 +7226,7 @@ body[data-page="apps"] .search {
 body[data-page="apps"] .search:focus-within {
   border-color: var(--cobalt);
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 body[data-page="apps"] .search-icon {
@@ -6826,7 +7386,7 @@ body[data-page="apps"] .date-card::before {
   left: 50%;
   width: 66px;
   height: 19px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.2deg);
 }
@@ -6895,7 +7455,7 @@ body[data-page="apps"] .launch::before {
   z-index: 3;
   width: 76px;
   height: 20px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   -webkit-mask-image: none;
@@ -6953,7 +7513,7 @@ body[data-page="apps"] .launch-icon {
   width: 58px;
   height: 58px;
   border-radius: 12px;
-  box-shadow: 0 3px 0 rgba(28, 37, 65, 0.12), 0 10px 20px -12px rgba(21, 46, 166, 0.55);
+  box-shadow: 0 3px 0 rgba(28, 37, 65, 0.12), 0 10px 20px -12px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.55);
 }
 
 body[data-page="apps"] .launch h2 {
@@ -6985,7 +7545,7 @@ body[data-page="apps"] .chatroom-link {
 }
 
 body[data-page="apps"] .chatroom-link:hover {
-  background: #254fe0;
+  background: var(--cobalt-hover, #244fe0);
   box-shadow: 0 3px 0 var(--cobalt-dark);
   transform: none;
 }
@@ -7119,7 +7679,7 @@ body[data-page="apps"] .app-tile {
 }
 
 body[data-page="apps"] .app-tile:hover {
-  border-color: rgba(47, 95, 255, 0.42);
+  border-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.42);
   background: #fff;
   box-shadow: var(--shadow);
   transform: translateY(-3px);
@@ -7160,7 +7720,7 @@ body[data-page="apps"] .app-icon--brand img {
 }
 
 body[data-page="apps"] .app-icon--brand {
-  box-shadow: 0 2px 0 rgba(17, 26, 61, 0.12), 0 8px 16px -10px rgba(21, 46, 166, 0.6);
+  box-shadow: 0 2px 0 rgba(17, 26, 61, 0.12), 0 8px 16px -10px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.6);
 }
 
 body[data-page="apps"] .glyph {
@@ -7208,7 +7768,7 @@ body[data-page="apps"] .empty {
 body[data-page="apps"] .empty-icon {
   border: 1px solid #cbd5ef;
   border-radius: 11px;
-  background: #eef2ff;
+  background: var(--cobalt-soft, #eef2ff);
   color: var(--cobalt);
 }
 
@@ -7229,7 +7789,7 @@ body[data-page="apps"] .empty-reset {
 }
 
 body[data-page="apps"] .empty-reset:hover {
-  background: #254fe0;
+  background: var(--cobalt-hover, #244fe0);
   transform: none;
 }
 
@@ -7463,6 +8023,1269 @@ body[data-page="apps"] .footer-links a:hover {
 }
 
 </style>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="五三聊天室" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="stylesheet" href="/pwa.css" />
+    <style>
+/* ============================================================
+   G5-3 聊天室 · 2027 新年主题「朱砂金笺」
+   ------------------------------------------------------------
+   有效时间：2027-01-01 00:12 ～ 2027-01-06 00:12（北京时间）
+   开关与到期由 public/newyear.js 控制：
+     - 到期（或手动关闭）后移除 html.ny-on，下面所有规则失效，
+       页面自动回到原来的暖纸 + 钴蓝主题，无需再改文件。
+     - 本文件只改「看」的部分，不改任何账号、消息、待办或数据。
+   ============================================================ */
+
+html.ny-on {
+  /* 节日专用色板 */
+  --ny-red-950: #581018;
+  --ny-red-900: #74121b;
+  --ny-red-800: #8c1720;
+  --ny-red-700: #a41f28;
+  --ny-red-600: #b9252e;
+  --ny-red-500: #c84032;
+  --ny-gold-800: #805016;
+  --ny-gold-700: #8f5c16;
+  --ny-gold-600: #b57c25;
+  --ny-gold-500: #d19a3a;
+  --ny-gold-300: #f0cb7b;
+  --ny-gold-100: #ffefc5;
+  --ny-cream: #fbf0d7;
+  --ny-cream-light: #fffaf0;
+  --ny-cream-deep: #f4e0bb;
+  --ny-ink: #361a15;
+  --ny-muted: #745348;
+  --ny-faint: #81675a;
+  --ny-line: #e8d2aa;
+  --ny-line-strong: #d7b77c;
+  --ny-font-display: "STZhongsong", "Songti SC", "Noto Serif SC", "SimSun", serif;
+
+  /* 接管全站原有的暖纸 / 钴蓝变量（页面 CSS 中的颜色都在用这些变量） */
+  --paper: var(--ny-cream);
+  --paper-light: var(--ny-cream-light);
+  --paper-deep: var(--ny-cream-deep);
+  --ink: var(--ny-ink);
+  --navy: var(--ny-ink);
+  --muted: var(--ny-muted);
+  --faint: var(--ny-faint);
+  --cobalt: var(--ny-red-700);
+  --cobalt-dark: var(--ny-red-900);
+  --cobalt-deep: var(--ny-red-900);
+  --cobalt-darkest: var(--ny-red-950);
+  --cobalt-bright: var(--ny-red-500);
+  --cobalt-hover: #981b24;
+  --cobalt-soft: #f9e3d9;
+  --cobalt-rgb: 164, 31, 40;
+  --cobalt-deep-rgb: 116, 18, 27;
+  --cobalt-soft-rgb: 249, 227, 217;
+  --coral: #9f432d;
+  --aqua: var(--ny-gold-300);
+  --aqua-rgb: 232, 190, 104;
+  --line: var(--ny-line);
+  --line-strong: var(--ny-line-strong);
+  --accent: var(--cobalt);
+  --accent-rgb: 164, 31, 40;
+  --accent-2: #df7b55;
+  --accent-2-rgb: 223, 123, 85;
+  --accent-soft: #f9e3d9;
+  --accent-softer: #fdf4e8;
+  --accent-strong: var(--ny-red-900);
+  --on-accent: #fffaf0;
+  --shadow: 0 2px 0 rgba(103, 30, 14, 0.03), 0 18px 38px -26px rgba(103, 30, 14, 0.46);
+  --shadow-sm: 0 2px 0 rgba(103, 30, 14, 0.03), 0 12px 26px -23px rgba(103, 30, 14, 0.46);
+  --shadow-md: 0 2px 0 rgba(103, 30, 14, 0.03), 0 22px 44px -28px rgba(103, 30, 14, 0.52);
+  --page-bg: linear-gradient(135deg, #fff8e7 0%, #fbf0d7 50%, #f6e4c3 100%);
+  color-scheme: light;
+}
+
+/* 聊天页的主题色由 app.js 写在 <html> 的行内样式上，单靠 :root 会被它盖掉。
+   把聊天页的强调色改在 <body> 上，就能在「新年主题」启用期间统一成朱砂红；
+   移除 ny-on 后这里失效，大家自己选的主题色会原样回来。 */
+
+html.ny-on body[data-page="chat"] {
+  --accent: var(--ny-red-700);
+  --accent-rgb: 164, 31, 40;
+  --accent-2: #df7b55;
+  --accent-2-rgb: 223, 123, 85;
+  --accent-soft: #f9e3d9;
+  --accent-softer: #fdf4e8;
+  --accent-strong: var(--ny-red-900);
+  --on-accent: #fffaf0;
+  --page-bg: linear-gradient(135deg, #fff8e7 0%, #fbf0d7 50%, #f6e4c3 100%);
+  --blob-1: #ebb39f;
+  --blob-2: #f0d59a;
+  --blob-3: #e7a28c;
+}
+
+/* ---------- 页面底色：暖金宣纸 + 朱砂与金色的光晕 ---------- */
+
+html.ny-on body[data-page] {
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(520px 380px at 5% 2%, rgba(185, 37, 46, 0.1), transparent 70%),
+    radial-gradient(520px 380px at 96% 2%, rgba(209, 154, 58, 0.18), transparent 70%),
+    radial-gradient(rgba(128, 74, 37, 0.1) 0.8px, transparent 1.05px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
+}
+
+html.ny-on body[data-page] .paper-bg,
+html.ny-on body[data-page="apps"] .page-bg {
+  background:
+    radial-gradient(520px 420px at 6% 10%, rgba(185, 37, 46, 0.11), transparent 70%),
+    radial-gradient(520px 420px at 96% 4%, rgba(209, 154, 58, 0.22), transparent 70%),
+    radial-gradient(420px 360px at 80% 96%, rgba(188, 92, 41, 0.09), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 36%),
+    radial-gradient(rgba(128, 74, 37, 0.1) 0.8px, transparent 1.05px),
+    var(--paper);
+  background-size: auto, auto, auto, auto, 24px 24px, auto;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-a {
+  background: #efad9b;
+  opacity: 0.32;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-b {
+  background: #f3d28b;
+  opacity: 0.36;
+}
+
+html.ny-on body[data-page="apps"] .bg-blob-c {
+  background: #e78465;
+  opacity: 0.22;
+}
+
+html.ny-on body[data-page="apps"] .bg-grid {
+  background-image: radial-gradient(rgba(128, 60, 32, 0.14) 1px, transparent 1.2px);
+  opacity: 0.42;
+}
+
+/* 聊天起始页：原来隐藏的 .backdrop 拿来放新年装饰，并隐藏旧色块 */
+
+html.ny-on body[data-page="chat"] .backdrop {
+  display: block;
+}
+
+html.ny-on body[data-page="chat"] .backdrop > .blob {
+  display: none;
+}
+
+/* 小 AI / 管理后台没有背景容器，用挂在 body 顶部的装饰层，内容区域抬到它上面 */
+
+html.ny-on body[data-page="ai"] .ai-main,
+html.ny-on body[data-page="admin"] .shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 顶栏：朱砂红底、金色描边 ---------- */
+
+html.ny-on .company-header,
+html.ny-on body .topbar,
+html.ny-on body[data-page] .topbar {
+  color: #fff6e2;
+  border-bottom: 2px solid rgba(240, 197, 112, 0.72);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 224, 150, 0.055) 0 1px, transparent 1px 13px),
+    linear-gradient(112deg, #690f18 0%, #8f1720 40%, #ad2528 76%, #891620 100%);
+  box-shadow: 0 12px 30px -20px rgba(68, 8, 12, 0.8), inset 0 -1px 0 rgba(78, 8, 13, 0.55);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.ny-on .company-header .brand-text strong,
+html.ny-on .topbar .brand-text strong {
+  color: #fff8e8;
+}
+
+html.ny-on .company-header .brand-text span,
+html.ny-on .topbar .brand-text span {
+  color: #ffd686;
+}
+
+html.ny-on .company-header .brand-mark,
+html.ny-on .topbar .brand-mark {
+  box-shadow: 0 0 0 2px rgba(255, 216, 140, 0.62), 0 8px 18px -9px rgba(37, 0, 4, 0.7);
+}
+
+/* 顶栏品牌后面加一个小巧的新年徽章（窄屏隐藏，避免挤导航） */
+@media (min-width: 1200px) {
+  html.ny-on .company-header .brand::after,
+  html.ny-on .topbar .brand::after {
+    content: "2027 · 新年快乐";
+    flex: none;
+    margin-left: 4px;
+    padding: 4px 9px 3px;
+    border: 1px solid rgba(255, 227, 160, 0.5);
+    border-radius: 999px;
+    background: rgba(255, 235, 183, 0.13);
+    color: #ffe4a8;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+}
+
+html.ny-on .topnav a {
+  color: #ffe7bd;
+}
+
+html.ny-on .topnav a:hover {
+  background: rgba(255, 235, 176, 0.15);
+  color: #fffdf5;
+}
+
+html.ny-on .topnav a.is-current,
+html.ny-on .topnav a[aria-current="page"] {
+  background: rgba(255, 232, 170, 0.2);
+  color: #fffdf5;
+  box-shadow: inset 0 -2px 0 #ffd98c;
+}
+
+html.ny-on .company-header .company-apps-link,
+html.ny-on .topnav .company-apps-link {
+  background: transparent;
+  color: #ffe7bd;
+}
+
+html.ny-on .company-header .company-apps-link:hover,
+html.ny-on .topnav .company-apps-link:hover {
+  background: rgba(255, 235, 176, 0.15);
+  color: #fffdf5;
+}
+
+/* 顶栏里的账号、设置、登录等控件 */
+
+html.ny-on .topbar .login-link {
+  border: 1px solid #ffe6ae;
+  background: linear-gradient(180deg, #ffeab3, #edc174);
+  color: #70121a;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.35);
+}
+
+html.ny-on .topbar .login-link:hover {
+  background: #fff2cf;
+  color: #70121a;
+}
+
+html.ny-on .topbar .user-chip {
+  border-color: rgba(255, 224, 156, 0.58);
+  background: rgba(255, 248, 228, 0.94);
+  color: #5d1519;
+}
+
+html.ny-on .topbar .account-avatar {
+  background: var(--ny-red-800);
+  color: #ffe5a5;
+}
+
+html.ny-on .topbar .admin-chip {
+  border-color: rgba(255, 224, 156, 0.52);
+  background: rgba(255, 234, 179, 0.18);
+  color: #ffe4a8;
+}
+
+html.ny-on .company-header .floating-settings-btn {
+  border-color: #ffe5a7;
+  background: linear-gradient(180deg, #ffeab5, #efc779);
+  color: #6e1119;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.34);
+}
+
+html.ny-on .company-header .floating-settings-btn:hover {
+  border-color: #fff2ce;
+  background: #fff3d4;
+  color: #6e1119;
+  box-shadow: 0 2px 0 rgba(77, 10, 15, 0.34);
+}
+
+html.ny-on .company-header .floating-settings-btn:active {
+  color: #6e1119;
+}
+
+/* 小 AI 顶栏 */
+
+html.ny-on .topbar .role-chip {
+  border-color: rgba(255, 224, 156, 0.45);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+}
+
+html.ny-on .topbar .role-chip i {
+  background: #ffd583;
+  box-shadow: 0 0 0 4px rgba(255, 214, 132, 0.18);
+}
+
+html.ny-on .topbar .role-chip.is-admin {
+  border-color: rgba(255, 224, 156, 0.6);
+  background: rgba(255, 238, 190, 0.18);
+  color: #fff2ce;
+}
+
+html.ny-on .topbar .role-chip.is-admin i {
+  background: #ffe09a;
+  box-shadow: 0 0 0 4px rgba(255, 224, 154, 0.2);
+}
+
+html.ny-on .topbar .settings-open-btn,
+html.ny-on .topbar .login-cta {
+  border-color: rgba(255, 226, 160, 0.52);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+  box-shadow: none;
+}
+
+html.ny-on .topbar .settings-open-btn:hover,
+html.ny-on .topbar .login-cta:hover {
+  border-color: #ffe9b2;
+  background: linear-gradient(180deg, #ffeab5, #efc779);
+  color: #6e1119;
+}
+
+/* 管理后台顶栏 */
+
+html.ny-on .topbar .ghost-btn {
+  border-color: rgba(255, 224, 156, 0.48);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bc;
+}
+
+html.ny-on .topbar .ghost-btn:hover {
+  border-color: #ffe9b2;
+  background: rgba(255, 243, 213, 0.22);
+  color: #fffdf5;
+}
+
+html.ny-on .topbar .ghost-btn.danger {
+  border-color: rgba(255, 199, 160, 0.46);
+  background: rgba(255, 219, 190, 0.1);
+  color: #ffd4bf;
+}
+
+html.ny-on .topbar .ghost-btn.danger:hover {
+  border-color: #ffd9c5;
+  background: rgba(255, 217, 197, 0.2);
+  color: #fff0e7;
+}
+
+html.ny-on .topbar .updated {
+  color: #efd49c;
+}
+
+/* 应用中心顶栏：搜索框、工作台标签 */
+
+html.ny-on body[data-page="apps"] .topbar .search {
+  border-color: rgba(255, 226, 160, 0.58);
+  background: rgba(255, 249, 232, 0.95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 0 rgba(79, 12, 16, 0.25);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search:focus-within {
+  border-color: #ffe4a1;
+  background: #fffdf6;
+  box-shadow: 0 0 0 4px rgba(255, 222, 151, 0.24);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search-icon {
+  color: var(--ny-red-700);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search input {
+  color: var(--ny-ink);
+}
+
+html.ny-on body[data-page="apps"] .topbar .search input::placeholder {
+  color: #81675a;
+}
+
+html.ny-on body[data-page="apps"] .topbar .search-kbd {
+  border-color: #e4c38d;
+  background: #f9e5c1;
+  color: #7c4629;
+}
+
+html.ny-on body[data-page="apps"] .topbar .top-chip {
+  border-color: rgba(255, 224, 156, 0.45);
+  background: rgba(255, 244, 217, 0.12);
+  color: #ffe8bd;
+}
+
+html.ny-on body[data-page="apps"] .topbar .avatar {
+  background: linear-gradient(145deg, #ffe9b4, #e7b75e);
+  color: #70121a;
+  box-shadow: 0 10px 20px -12px rgba(63, 5, 10, 0.7);
+}
+
+/* ---------- 标题、印章与小标签 ---------- */
+
+html.ny-on .page-head h1,
+html.ny-on .admin-heading h1,
+html.ny-on .hero h1,
+html.ny-on .welcome-card h1,
+html.ny-on .welcome-panel h1,
+html.ny-on .gate-card h1 {
+  color: var(--ny-red-800);
+  font-family: var(--ny-font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  text-shadow: 0 1px 0 rgba(255, 249, 232, 0.8);
+}
+
+html.ny-on .chat-head-title strong {
+  color: var(--ny-red-800);
+  font-family: var(--ny-font-display);
+  font-weight: 700;
+}
+
+html.ny-on .gradient-text {
+  background: linear-gradient(100deg, #a71f28 0%, #7b111a 48%, #bb8428 118%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html.ny-on .title-dot {
+  color: var(--ny-gold-600);
+}
+
+html.ny-on .section-kicker,
+html.ny-on .kicker,
+html.ny-on .eyebrow,
+html.ny-on .vip-eyebrow,
+html.ny-on .welcome-kicker {
+  color: var(--ny-gold-700);
+}
+
+html.ny-on .count-stamp,
+html.ny-on .stamp,
+html.ny-on .admin-stamp {
+  border-color: var(--ny-gold-600);
+  background: rgba(255, 250, 238, 0.76);
+  color: var(--ny-red-700);
+  box-shadow: inset 0 0 0 2px rgba(185, 124, 37, 0.1);
+}
+
+/* ---------- 纸胶带全部改成金色 ---------- */
+
+html.ny-on body[data-page="chat"] .landing-main::before,
+html.ny-on body[data-page="chat"] .auth-card::before,
+html.ny-on body[data-page="chat"] .vip-panel::before,
+html.ny-on .login-card::before,
+html.ny-on .compose .tape,
+html.ny-on .tape,
+html.ny-on .tape-blue {
+  background: linear-gradient(90deg, rgba(244, 208, 134, 0.82), rgba(222, 166, 66, 0.8));
+  box-shadow: 0 1px 1px rgba(92, 43, 10, 0.14);
+}
+
+/* ---------- 卡片：暖白纸面、细细的金边 ---------- */
+
+html.ny-on body[data-page="chat"] .landing-main,
+html.ny-on body[data-page="chat"] .landing-vip-panel,
+html.ny-on body[data-page="chat"] .auth-card,
+html.ny-on body[data-page="chat"] .vip-panel,
+html.ny-on .card,
+html.ny-on .compose,
+html.ny-on .login-card,
+html.ny-on .gate-paper,
+html.ny-on .panel,
+html.ny-on .stat-card,
+html.ny-on .balance-card,
+html.ny-on .tt-card,
+html.ny-on .date-card {
+  border-color: var(--line);
+  background: linear-gradient(180deg, #fffcf5 0%, #fff8e9 100%);
+  box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+html.ny-on body[data-page="chat"] .welcome-account,
+html.ny-on body[data-page="chat"] .landing-vip-quick,
+html.ny-on .stat-card,
+html.ny-on .tier-card {
+  background: linear-gradient(180deg, #fff9ec, #fdf0d8);
+  border-color: #ead4ab;
+}
+
+html.ny-on body[data-page="chat"] .welcome-account-coin {
+  border-color: #e5c98e;
+  background: #fff2c9;
+}
+
+html.ny-on body[data-page="chat"] .landing-main::after {
+  content: "2027\A新年快乐";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--ny-red-700);
+  border-radius: 10px;
+  background: rgba(255, 248, 231, 0.7);
+  color: var(--ny-red-700);
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: pre;
+  box-shadow: inset 0 0 0 2px rgba(164, 31, 40, 0.08);
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  html.ny-on body[data-page="chat"] .landing-main::after {
+    top: 8px;
+    right: 8px;
+    width: 46px;
+    height: 46px;
+    font-size: 9.5px;
+  }
+}
+
+/* 聊天的起始 logo 与小图标换成朱砂红底 */
+
+html.ny-on body[data-page="chat"] .welcome-logo,
+html.ny-on body[data-page="chat"] .auth-logo {
+  border-color: #e2bd77;
+  background: linear-gradient(145deg, #b9252e, #7e131c);
+  box-shadow: 0 8px 18px -12px rgba(111, 17, 25, 0.7), inset 0 0 0 1px rgba(255, 224, 154, 0.28);
+}
+
+/* 登录后的聊天区：暖白纸面 + 金色纸边 */
+
+html.ny-on body[data-page="chat"] .chat {
+  background: linear-gradient(180deg, #fffdf7 0%, #fdf5e3 100%);
+}
+
+html.ny-on body[data-page="chat"] .chat-header {
+  border-bottom-color: var(--line);
+  background: rgba(255, 251, 241, 0.94);
+}
+
+html.ny-on body[data-page="chat"] .sidebar {
+  background:
+    radial-gradient(rgba(128, 74, 37, 0.075) 0.8px, transparent 1px),
+    linear-gradient(180deg, #fdf6e7, #f8ecd3);
+  background-size: 19px 19px, auto;
+}
+
+html.ny-on body[data-page="chat"] .composer-box {
+  background: #fffdf7;
+}
+
+html.ny-on body[data-page="chat"] .sidebar-backdrop {
+  background: rgba(70, 25, 17, 0.42);
+}
+
+/* ---------- 应用中心 ---------- */
+
+html.ny-on .app-tile {
+  border-color: rgba(173, 113, 35, 0.2);
+  background: linear-gradient(180deg, rgba(255, 253, 245, 0.94), rgba(253, 241, 217, 0.86));
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html.ny-on .app-tile:hover {
+  border-color: rgba(164, 31, 40, 0.36);
+  background: #fffcf4;
+  box-shadow: 0 2px 4px rgba(103, 30, 14, 0.04), 0 22px 36px -24px rgba(126, 20, 24, 0.45);
+}
+
+html.ny-on .app-tile--brand {
+  border-color: rgba(190, 132, 42, 0.42);
+  background:
+    radial-gradient(180px 120px at 100% 0%, rgba(240, 201, 111, 0.34), transparent 70%),
+    linear-gradient(180deg, #fffdf6, #fdf1d9);
+}
+
+html.ny-on .app-tile--brand:hover,
+html.ny-on .app-tile--ai:hover {
+  border-color: rgba(164, 31, 40, 0.45);
+}
+
+html.ny-on .app-tile--ai {
+  border-color: rgba(190, 132, 42, 0.32);
+  background:
+    radial-gradient(170px 110px at 100% 0%, rgba(240, 198, 102, 0.32), transparent 72%),
+    linear-gradient(180deg, #fffdf6, #fdf1d9);
+}
+
+html.ny-on .quick-tag {
+  border-color: var(--line-strong);
+  background: rgba(255, 250, 238, 0.75);
+  color: var(--muted);
+}
+
+html.ny-on .quick-tag:hover {
+  border-color: rgba(164, 31, 40, 0.4);
+  background: #fffdf6;
+  color: var(--ny-red-700);
+}
+
+html.ny-on .top-chip {
+  border-color: var(--line);
+  background: rgba(255, 248, 231, 0.82);
+  color: var(--muted);
+}
+
+html.ny-on .workbench-chip:hover,
+html.ny-on .workbench-stat:hover {
+  border-color: var(--ny-red-700);
+  color: var(--ny-red-700);
+}
+
+/* ---------- 小 AI ---------- */
+
+html.ny-on .ai-orb {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 240, 196, 0.8), transparent 36%),
+    conic-gradient(from 210deg, #e8b659, #c63a30, #8c1720, #e8b659);
+}
+
+html.ny-on .chat-head-mark {
+  background: linear-gradient(140deg, #d24c3e 0%, #a41f28 54%, #7c131c 100%);
+  box-shadow: 0 14px 26px -16px rgba(102, 13, 19, 0.68);
+}
+
+html.ny-on .orb-star {
+  background: linear-gradient(140deg, #f6d68f 0%, #cf9a3e 62%, #9a6220 100%);
+}
+
+html.ny-on .dialog-shell::before {
+  background: linear-gradient(90deg, var(--ny-red-700) 0%, var(--ny-gold-500) 47%, var(--ny-gold-300) 72%, #e7a578 100%);
+}
+
+html.ny-on .ai-msg--user .msg-bubble {
+  background: linear-gradient(180deg, #b9252e, #941b24);
+  color: #fffaf0;
+}
+
+html.ny-on .send-btn {
+  background: linear-gradient(180deg, var(--ny-red-600), var(--ny-red-700));
+}
+
+html.ny-on .msg-avatar,
+html.ny-on .thinking-orb,
+html.ny-on .stream-star,
+html.ny-on .gate-orb {
+  background: linear-gradient(140deg, #d24b3c, #981b24 60%, #6e1119);
+}
+
+html.ny-on .suggestion-card:hover,
+html.ny-on .preset-card:hover,
+html.ny-on .preset-card.is-active {
+  border-color: rgba(164, 31, 40, 0.38);
+}
+
+/* ---------- 待办、班级互动、奖励、投票、点名、荣誉榜 ---------- */
+
+html.ny-on .tabs {
+  border-color: var(--line);
+  background: var(--paper-deep);
+}
+
+html.ny-on .tab.is-active {
+  background: #fffdf6;
+}
+
+html.ny-on .task-check .check-mark,
+html.ny-on .duty-day.is-today,
+html.ny-on .cal-cell.is-today {
+  border-color: var(--ny-red-700);
+}
+
+html.ny-on .poll-bar {
+  background: linear-gradient(90deg, rgba(164, 31, 40, 0.3), rgba(209, 154, 58, 0.5));
+}
+
+html.ny-on .my-rank,
+html.ny-on .rank-item.is-me {
+  border-color: rgba(164, 31, 40, 0.24);
+  background: linear-gradient(120deg, rgba(164, 31, 40, 0.06), rgba(209, 154, 58, 0.12));
+}
+
+/* 五三币相关的金色保留为暖金，更符合新年奖励感 */
+html.ny-on .welcome-account-coin,
+html.ny-on .vip-chip-gem,
+html.ny-on .stamp-num {
+  color: var(--ny-gold-700);
+}
+
+/* ---------- 通用焦点与选区 ---------- */
+
+html.ny-on ::selection {
+  background: rgba(164, 31, 40, 0.18);
+}
+
+html.ny-on :focus-visible {
+  outline-color: rgba(164, 31, 40, 0.5);
+}
+
+html.ny-on .field-label {
+  color: var(--muted);
+}
+
+html.ny-on input::placeholder,
+html.ny-on textarea::placeholder {
+  color: var(--ny-faint);
+}
+
+/* ---------- 新年装饰层（由 newyear.js 注入） ---------- */
+
+html.ny-on .ny-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html.ny-on .ny-ambient--page {
+  position: fixed;
+  z-index: 0;
+}
+
+html.ny-on .ny-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.45;
+}
+
+html.ny-on .ny-glow-a {
+  width: 520px;
+  height: 420px;
+  top: -190px;
+  left: -140px;
+  background: radial-gradient(circle, rgba(234, 123, 88, 0.65), transparent 66%);
+}
+
+html.ny-on .ny-glow-b {
+  width: 500px;
+  height: 420px;
+  top: -150px;
+  right: -160px;
+  background: radial-gradient(circle, rgba(238, 195, 105, 0.62), transparent 66%);
+}
+
+/* 烟花：用扇形光束和同心圆蒙版画出绽放感 */
+
+html.ny-on .ny-firework {
+  position: absolute;
+  width: var(--ny-fw-size, 300px);
+  height: var(--ny-fw-size, 300px);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 4deg,
+    var(--ny-fw-color, #d9a24a) 0deg 1.25deg,
+    transparent 1.25deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 0 14%, #000 16% 38%, transparent 41% 55%, #000 58% 70%, transparent 73% 100%);
+  mask-image: radial-gradient(circle, transparent 0 14%, #000 16% 38%, transparent 41% 55%, #000 58% 70%, transparent 73% 100%);
+  opacity: 0;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px rgba(224, 162, 64, 0.35));
+  animation: ny-fw-burst var(--ny-fw-dur, 8s) var(--ny-fw-delay, 0s) ease-out infinite;
+}
+
+html.ny-on .ny-fw-1 {
+  top: 7%;
+  left: -3%;
+  --ny-fw-size: clamp(220px, 23vw, 360px);
+  --ny-fw-color: #d9a24a;
+  --ny-fw-delay: 0.4s;
+  --ny-fw-dur: 8.6s;
+}
+
+html.ny-on .ny-fw-2 {
+  top: 2%;
+  right: -4%;
+  --ny-fw-size: clamp(250px, 28vw, 430px);
+  --ny-fw-color: #d9664d;
+  --ny-fw-delay: 2.4s;
+  --ny-fw-dur: 10s;
+}
+
+html.ny-on .ny-fw-3 {
+  bottom: 4%;
+  left: 2%;
+  --ny-fw-size: clamp(210px, 20vw, 310px);
+  --ny-fw-color: #e1ae58;
+  --ny-fw-delay: 4.4s;
+  --ny-fw-dur: 11.5s;
+}
+
+/* 宫灯 */
+
+html.ny-on .ny-lantern {
+  position: absolute;
+  top: 74px;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 42px;
+  transform-origin: 50% 0;
+  animation: ny-sway 5.8s ease-in-out infinite;
+}
+
+html.ny-on .ny-lantern-left {
+  left: clamp(12px, 2.4vw, 38px);
+}
+
+html.ny-on .ny-lantern-right {
+  right: clamp(12px, 2.4vw, 38px);
+  animation-delay: -2.2s;
+}
+
+@media (min-width: 1366px) {
+  html.ny-on .ny-lantern {
+    display: flex;
+  }
+}
+
+html.ny-on .ny-lantern .ny-rope {
+  width: 2px;
+  height: 40px;
+  background: linear-gradient(#e6c98d, rgba(230, 201, 141, 0.28));
+}
+
+html.ny-on .ny-lantern .ny-cap {
+  width: 24px;
+  height: 7px;
+  border-radius: 3px;
+  background: linear-gradient(#ffebba, #c78e31);
+  box-shadow: 0 1px 2px rgba(64, 8, 12, 0.4);
+}
+
+html.ny-on .ny-lantern .ny-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 50px;
+  margin-top: -1px;
+  border: 1px solid #e8b65c;
+  border-radius: 46% / 42%;
+  background:
+    radial-gradient(circle at 34% 26%, #f47a5d 0%, #d43a33 42%, #98141d 100%);
+  box-shadow:
+    inset -6px -4px 10px rgba(68, 4, 10, 0.42),
+    inset 5px 3px 9px rgba(255, 190, 122, 0.3),
+    0 12px 28px -10px rgba(124, 17, 25, 0.6);
+  color: #ffe09a;
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html.ny-on .ny-lantern .ny-core::before,
+html.ny-on .ny-lantern .ny-core::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 8px;
+  border: solid rgba(255, 220, 146, 0.28);
+  border-width: 0 1px;
+  border-radius: 50%;
+}
+
+html.ny-on .ny-lantern .ny-core::before {
+  left: 8px;
+}
+
+html.ny-on .ny-lantern .ny-core::after {
+  right: 8px;
+}
+
+html.ny-on .ny-lantern .ny-tassel {
+  position: relative;
+  width: 4px;
+  height: 30px;
+  margin-top: -1px;
+  border-radius: 0 0 2px 2px;
+  background: repeating-linear-gradient(180deg, #f5d58c 0 3px, #cb9334 3px 5px);
+}
+
+html.ny-on .ny-lantern .ny-tassel::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 13px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(#ffebba, #c48b30);
+  transform: translateX(-50%);
+}
+
+/* 飘落的金屑 */
+
+html.ny-on .ny-flake {
+  position: absolute;
+  top: -8vh;
+  left: var(--ny-left, 20%);
+  width: 7px;
+  height: 9px;
+  border-radius: 60% 10% 60% 10%;
+  background: linear-gradient(135deg, #ffe8ab, #d99f3d);
+  opacity: 0;
+  transform: rotate(18deg);
+  animation: ny-flake-fall var(--ny-dur, 13s) linear var(--ny-delay, 0s) infinite;
+}
+
+html.ny-on .ny-flake:nth-of-type(4n) {
+  width: 5px;
+  height: 6px;
+  background: linear-gradient(135deg, #f6a48e, #d24b3c);
+}
+
+html.ny-on .ny-flake:nth-of-type(4n + 1) {
+  background: linear-gradient(135deg, #ffe8ab, #d99f3d);
+}
+
+html.ny-on .ny-flake:nth-of-type(1) { --ny-left: 6%; --ny-delay: -1.2s; --ny-dur: 14s; --ny-drift: 42px; }
+html.ny-on .ny-flake:nth-of-type(2) { --ny-left: 14%; --ny-delay: -7s; --ny-dur: 17s; --ny-drift: -28px; }
+html.ny-on .ny-flake:nth-of-type(3) { --ny-left: 23%; --ny-delay: -4s; --ny-dur: 12.5s; --ny-drift: 36px; }
+html.ny-on .ny-flake:nth-of-type(4) { --ny-left: 31%; --ny-delay: -10s; --ny-dur: 18s; --ny-drift: -22px; }
+html.ny-on .ny-flake:nth-of-type(5) { --ny-left: 40%; --ny-delay: -2.5s; --ny-dur: 15s; --ny-drift: 30px; }
+html.ny-on .ny-flake:nth-of-type(6) { --ny-left: 49%; --ny-delay: -8.5s; --ny-dur: 16.5s; --ny-drift: -34px; }
+html.ny-on .ny-flake:nth-of-type(7) { --ny-left: 58%; --ny-delay: -5.5s; --ny-dur: 13.5s; --ny-drift: 38px; }
+html.ny-on .ny-flake:nth-of-type(8) { --ny-left: 67%; --ny-delay: -12s; --ny-dur: 19s; --ny-drift: -20px; }
+html.ny-on .ny-flake:nth-of-type(9) { --ny-left: 75%; --ny-delay: -3.2s; --ny-dur: 14.5s; --ny-drift: 32px; }
+html.ny-on .ny-flake:nth-of-type(10) { --ny-left: 82%; --ny-delay: -9.5s; --ny-dur: 16s; --ny-drift: -28px; }
+html.ny-on .ny-flake:nth-of-type(11) { --ny-left: 89%; --ny-delay: -6.5s; --ny-dur: 12.8s; --ny-drift: 24px; }
+html.ny-on .ny-flake:nth-of-type(12) { --ny-left: 95%; --ny-delay: -11s; --ny-dur: 17.5s; --ny-drift: -36px; }
+html.ny-on .ny-flake:nth-of-type(13) { --ny-left: 10%; --ny-delay: -14s; --ny-dur: 20s; --ny-drift: 24px; }
+html.ny-on .ny-flake:nth-of-type(14) { --ny-left: 72%; --ny-delay: -15s; --ny-dur: 21s; --ny-drift: 18px; }
+
+/* 右侧竖排的祝词，宽屏才显示 */
+
+html.ny-on .ny-blessing {
+  position: absolute;
+  top: 42%;
+  right: clamp(12px, 2vw, 30px);
+  display: none;
+  color: var(--ny-red-700);
+  font-family: "KaiTi", "STKaiti", var(--ny-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.2em;
+  opacity: 0.33;
+  writing-mode: vertical-rl;
+  text-shadow: 0 1px 0 rgba(255, 249, 233, 0.8);
+}
+
+@media (min-width: 1366px) {
+  html.ny-on .ny-blessing {
+    display: block;
+  }
+}
+
+/* ---------- 动画 ---------- */
+
+@keyframes ny-sway {
+  0%,
+  100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+@keyframes ny-fw-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.32) rotate(0deg);
+  }
+  10% {
+    opacity: 0.8;
+  }
+  42% {
+    opacity: 0.45;
+  }
+  78%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08) rotate(7deg);
+  }
+}
+
+@keyframes ny-flake-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 0.78;
+  }
+  86% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ny-drift, 30px), 108vh, 0) rotate(300deg);
+  }
+}
+
+/* 减少动画：保留静态装饰，不动画；系统设置了「减少动态效果」也一样 */
+
+html.ny-on[data-reduce-motion="true"] .ny-lantern,
+html.ny-on[data-reduce-motion="true"] .ny-flake,
+html.ny-on[data-reduce-motion="true"] .ny-firework {
+  animation: none;
+}
+
+html.ny-on[data-reduce-motion="true"] .ny-flake {
+  display: none;
+}
+
+html.ny-on[data-reduce-motion="true"] .ny-firework {
+  opacity: 0.16;
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ny-on .ny-lantern,
+  html.ny-on .ny-flake,
+  html.ny-on .ny-firework {
+    animation: none;
+  }
+
+  html.ny-on .ny-flake {
+    display: none;
+  }
+
+  html.ny-on .ny-firework {
+    opacity: 0.16;
+    transform: scale(0.9);
+  }
+}
+
+/* 手机：减少装饰数量，避免遮挡内容与占用性能 */
+
+@media (max-width: 767px) {
+  html.ny-on .ny-firework {
+    display: none;
+  }
+
+  html.ny-on .ny-flake:nth-of-type(n + 7) {
+    display: none;
+  }
+
+  html.ny-on .ny-blessing,
+  html.ny-on .ny-lantern {
+    display: none;
+  }
+}
+
+/* 小屏幕下顶栏的「新年快乐」徽章和竖排祝词已经隐藏，页面仍保留红金主题 */
+
+</style>
+    <script>
+// ============================================================
+// G5-3 聊天室 · 2027 新年主题开关
+// ------------------------------------------------------------
+// 主题有效期：2026-12-31 16:12 UTC ～ 2027-01-05 16:12 UTC
+//            （北京时间 2027-01-01 00:12 ～ 2027-01-06 00:12）
+//
+// 到期后会自动移除 <html> 上的 ny-on，public/newyear.css 里所有
+// 新年样式随之失效，页面恢复原来的暖纸 + 钴蓝主题，不需要手动改文件。
+// 也可以在「设置 → 节日主题」里提前关闭；偏好记在 localStorage。
+// 本脚本只负责外观，不读写账号、消息、待办或任何业务数据。
+// ============================================================
+(() => {
+  'use strict';
+
+  const EXPIRES_AT = Date.parse('2027-01-06T00:12:00+08:00');
+  const STORAGE_KEY = 'g53-newyear-disabled-v1';
+  const META_COLOR = '#8c1720';
+  const root = document.documentElement;
+
+  // 暴露只读信息，方便页面脚本、排查与自动化测试使用
+  if (typeof window !== 'undefined') {
+    window.G53_NEWYEAR = Object.freeze({ expiresAt: EXPIRES_AT, storageKey: STORAGE_KEY });
+  }
+
+  function readDisabled() {
+    try {
+      return window.localStorage.getItem(STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function writeDisabled(disabled) {
+    try {
+      if (disabled) window.localStorage.setItem(STORAGE_KEY, '1');
+      else window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // 浏览器禁用了本地存储时，关闭只在当前页面有效
+    }
+  }
+
+  function isExpired() {
+    return Date.now() >= EXPIRES_AT;
+  }
+
+  let expiryTimer = null;
+  let expiryWatch = null;
+
+  function updateThemeMeta(on) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      if (!meta.dataset.nyOriginal) meta.dataset.nyOriginal = meta.getAttribute('content') || '#f3eee3';
+      meta.setAttribute('content', on ? META_COLOR : meta.dataset.nyOriginal);
+    });
+  }
+
+  const DECOR_HTML = [
+    '<span class="ny-glow ny-glow-a"></span>',
+    '<span class="ny-glow ny-glow-b"></span>',
+    '<span class="ny-firework ny-fw-1"></span>',
+    '<span class="ny-firework ny-fw-2"></span>',
+    '<span class="ny-firework ny-fw-3"></span>',
+    '<span class="ny-lantern ny-lantern-left"><span class="ny-rope"></span><span class="ny-cap"></span><span class="ny-core">新</span><span class="ny-tassel"></span></span>',
+    '<span class="ny-lantern ny-lantern-right"><span class="ny-rope"></span><span class="ny-cap"></span><span class="ny-core">年</span><span class="ny-tassel"></span></span>',
+    '<span class="ny-blessing">新年快乐<br>万事胜意</span>',
+    '<i class="ny-flake"></i>'.repeat(14),
+  ].join('');
+
+  function removeDecor() {
+    document.querySelectorAll('.ny-ambient').forEach((node) => node.remove());
+  }
+
+  function addDecor() {
+    if (!root.classList.contains('ny-on') || !document.body) return;
+    if (document.querySelector('.ny-ambient')) return;
+
+    // 有专用的页面背景容器时，把装饰放进背景层（位于内容后面，不会盖住按钮）
+    let host = document.querySelector('.paper-bg, .page-bg');
+    let pageLevel = false;
+    if (!host && document.body.dataset.page === 'chat') {
+      host = document.querySelector('body[data-page="chat"] .backdrop');
+    }
+    if (!host) {
+      host = document.body;
+      pageLevel = true;
+    }
+
+    const ambient = document.createElement('div');
+    ambient.className = 'ny-ambient' + (pageLevel ? ' ny-ambient--page' : '');
+    ambient.setAttribute('aria-hidden', 'true');
+    ambient.innerHTML = DECOR_HTML;
+
+    if (pageLevel) host.insertBefore(ambient, host.firstChild);
+    else host.appendChild(ambient);
+  }
+
+  function syncToggle(active) {
+    const section = document.getElementById('newyearSection');
+    const toggle = document.getElementById('newyearToggle');
+    if (!section || !toggle) return;
+    section.hidden = isExpired();
+    toggle.checked = active;
+    toggle.disabled = isExpired();
+    toggle.setAttribute('aria-checked', String(active));
+  }
+
+  function setActive(on, { persist = false } = {}) {
+    const allowed = Boolean(on) && !isExpired();
+    root.classList.toggle('ny-on', allowed);
+    if (allowed) addDecor();
+    else removeDecor();
+    updateThemeMeta(allowed);
+    if (persist) writeDisabled(!allowed);
+    syncToggle(allowed);
+    if (allowed) scheduleExpiry();
+    return allowed;
+  }
+
+  function handleExpiry() {
+    if (!isExpired()) return;
+    if (expiryTimer) window.clearTimeout(expiryTimer);
+    if (expiryWatch) window.clearInterval(expiryWatch);
+    expiryTimer = null;
+    expiryWatch = null;
+    setActive(false);
+    document.documentElement.dataset.newyear = 'expired';
+  }
+
+  function scheduleExpiry() {
+    const remaining = EXPIRES_AT - Date.now();
+    if (remaining <= 0) {
+      handleExpiry();
+      return;
+    }
+    // setTimeout 的上限约为 24.8 天；这里的有效期只有 5 天，但仍做保护
+    if (expiryTimer) window.clearTimeout(expiryTimer);
+    expiryTimer = window.setTimeout(handleExpiry, Math.min(remaining + 80, 2147483647));
+    // 电脑睡眠或改过时钟时再加一道保险：每分钟检查一次是否过期
+    if (!expiryWatch) {
+      expiryWatch = window.setInterval(() => {
+        if (isExpired()) handleExpiry();
+      }, 60000);
+    }
+  }
+
+  function setupToggle() {
+    const toggle = document.getElementById('newyearToggle');
+    if (!toggle || toggle.dataset.nyBound === '1') return;
+    toggle.dataset.nyBound = '1';
+    toggle.addEventListener('change', () => {
+      if (isExpired()) {
+        toggle.checked = false;
+        setActive(false);
+        return;
+      }
+      setActive(toggle.checked, { persist: true });
+    });
+  }
+
+  function initDom() {
+    const active = !isExpired() && !readDisabled();
+    root.classList.toggle('ny-on', active);
+    updateThemeMeta(active);
+    if (active) {
+      addDecor();
+      scheduleExpiry();
+    }
+    setupToggle();
+    syncToggle(active);
+    if (isExpired()) document.documentElement.dataset.newyear = 'expired';
+  }
+
+  // 这段脚本放在 <head> 里同步执行：先判断是否到期 / 被手动关闭，
+  // 再立即决定加不加 ny-on，避免页面先闪一下新年配色。
+  if (!isExpired() && !readDisabled()) {
+    root.classList.add('ny-on');
+    updateThemeMeta(true);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDom, { once: true });
+  } else {
+    initDom();
+  }
+})();
+
+</script>
   </head>
   <body data-page="chat">
     <div class="backdrop" aria-hidden="true">
@@ -7482,6 +9305,8 @@ body[data-page="apps"] .footer-links a:hover {
           </span>
         </a>
         <nav class="topnav" aria-label="网站导航">
+          <a href="/class">班级互动</a>
+          <a href="/rewards">奖励</a>
         </nav>
         <div class="account-area">
           <button
@@ -7737,6 +9562,17 @@ body[data-page="apps"] .footer-links a:hover {
             <span class="vip-chip-coins"><span aria-hidden="true">🪙</span> <span id="vipChipCoins">0</span></span>
           </button>
           <button
+            class="icon-btn search-btn"
+            id="chatSearchBtn"
+            type="button"
+            title="搜索聊天记录"
+            aria-label="搜索聊天记录"
+            aria-controls="chatSearch"
+            aria-expanded="false"
+          >
+            <span aria-hidden="true">🔍</span>
+          </button>
+          <button
             class="icon-btn settings-btn"
             id="chatSettingsBtn"
             type="button"
@@ -7752,12 +9588,44 @@ body[data-page="apps"] .footer-links a:hover {
           </div>
         </header>
 
+        <!-- 搜索聊天记录：点 header 的 🔍 展开 -->
+        <section class="search-panel" id="chatSearch" hidden aria-label="搜索聊天记录">
+          <div class="search-bar">
+            <span class="search-bar-icon" aria-hidden="true">🔍</span>
+            <input
+              id="chatSearchInput"
+              type="search"
+              maxlength="60"
+              autocomplete="off"
+              placeholder="搜索聊天记录：关键词或同学名字"
+              aria-label="搜索聊天记录"
+              data-i18n-placeholder="搜索聊天记录：关键词或同学名字"
+              data-i18n-aria-label="搜索聊天记录"
+            />
+            <button class="icon-btn search-close" id="chatSearchClose" type="button" aria-label="关闭搜索" title="关闭搜索">
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+          <div class="search-results" id="chatSearchResults" role="region" aria-label="搜索结果" aria-live="polite"></div>
+        </section>
+
         <div class="demo-banner" id="demoBanner" hidden data-i18n="🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。">
           🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。
         </div>
         <div class="mute-banner" id="muteBanner" hidden data-i18n="🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。">
           🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。
         </div>
+        <!-- 置顶公告：管理员在后台设置，init 里带 text / by -->
+        <div class="pinned-notice" id="pinnedNotice" hidden role="status" aria-live="polite">
+          <span class="pinned-icon" aria-hidden="true">📌</span>
+          <span class="pinned-text" id="pinnedNoticeText"></span>
+          <span class="pinned-by" id="pinnedNoticeBy"></span>
+          <button class="pinned-close" id="pinnedNoticeClose" type="button" aria-label="收起置顶公告" title="收起置顶公告">
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+        <!-- @全体成员：管理员发 @全体成员 消息时短暂出现的横幅，点一下可收起 -->
+        <button class="at-all-banner" id="atAllBanner" type="button" hidden></button>
 
         <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息" data-i18n-aria-label="聊天消息">
           <div class="empty-state" id="emptyState">
@@ -7771,6 +9639,13 @@ body[data-page="apps"] .footer-links a:hover {
         <button class="new-msg-btn" id="newMsgBtn" type="button" hidden>↓ 有新消息</button>
 
         <footer class="composer">
+          <div class="reply-preview" id="replyPreview" hidden>
+            <span class="reply-preview-icon" aria-hidden="true">↩</span>
+            <span class="reply-preview-text" id="replyPreviewText"></span>
+            <button class="reply-preview-cancel" id="replyPreviewCancel" type="button" aria-label="取消回复" title="取消回复">
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
           <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情" data-i18n-aria-label="选择表情"></div>
           <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
           <div class="composer-box">
@@ -8060,6 +9935,27 @@ body[data-page="apps"] .footer-links a:hover {
               <button class="seg-btn" type="button" data-value="small" data-i18n="小">小</button>
               <button class="seg-btn" type="button" data-value="normal" data-i18n="标准">标准</button>
               <button class="seg-btn" type="button" data-value="large" data-i18n="大">大</button>
+            </div>
+          </section>
+
+          <section class="settings-section" id="newyearSection" hidden>
+            <h3 data-i18n="节日主题">节日主题</h3>
+            <p class="settings-desc" data-i18n="新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。">
+              新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。
+            </p>
+            <div class="setting-list">
+              <label class="setting-row" for="newyearToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="新年主题">新年主题</span>
+                  <span class="setting-desc" data-i18n="关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。">
+                    关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。
+                  </span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="newyearToggle" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
             </div>
           </section>
 
@@ -8383,6 +10279,12 @@ window.G53_EN = Object.freeze({
   '莓果粉': 'Berry',
   '葡萄紫': 'Grape',
   '石墨灰': 'Graphite',
+  '节日主题': 'Holiday theme',
+  '新年主题': 'New Year theme',
+  '新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。':
+    'The New Year theme turns on automatically and ends at 00:12 on Jan 6, 2027 (Beijing time).',
+  '关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。':
+    'Turn it off to restore the regular paper look immediately. It also ends automatically when it expires. During the holiday, the site temporarily uses red and gold throughout.',
   '自定义颜色': 'Custom color',
   '界面语言': 'Language',
   '选择你习惯的语言。': 'Choose the language you prefer.',
@@ -8595,6 +10497,19 @@ const els = {
   chatSub: $('chatSub'),
   demoBanner: $('demoBanner'),
   muteBanner: $('muteBanner'),
+  pinnedNotice: $('pinnedNotice'),
+  pinnedNoticeText: $('pinnedNoticeText'),
+  pinnedNoticeBy: $('pinnedNoticeBy'),
+  pinnedNoticeClose: $('pinnedNoticeClose'),
+  replyPreview: $('replyPreview'),
+  replyPreviewText: $('replyPreviewText'),
+  replyPreviewCancel: $('replyPreviewCancel'),
+  chatSearchBtn: $('chatSearchBtn'),
+  chatSearch: $('chatSearch'),
+  chatSearchInput: $('chatSearchInput'),
+  chatSearchClose: $('chatSearchClose'),
+  chatSearchResults: $('chatSearchResults'),
+  atAllBanner: $('atAllBanner'),
   messages: $('messages'),
   messageList: $('messageList'),
   emptyState: $('emptyState'),
@@ -8749,6 +10664,26 @@ let seenIds = new Set();
 let recallButtons = new Map(); // msgId -> { btn, time }
 let unread = 0;
 let toastTimer = null;
+// ---------- 聊天增强：置顶公告 / 回复 / 回应 / 搜索 / 已读 ----------
+const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '👏', '🔥'];
+const READ_REPORT_MIN_GAP_MS = 15000;
+let pinnedNotice = { text: '', by: '', at: 0 };
+let pinnedNoticeDismissedText = ''; // 本次页面里手动收起的公告文本（sessionStorage 不可用时的兜底）
+let replyTarget = null; // 正在回复的消息：{ id, name, text }
+let messageCache = new Map(); // 公开消息 id -> 消息对象（回复 / 已读 / 回应都要用）
+let reactionsByMessage = new Map(); // 消息 id -> [{ emoji, count, names }]
+let myReactions = new Set(); // "messageId|emoji"
+let reactionPicker = null; // 打开中的 emoji 选择器：{ el, messageId }
+let reactionPickerFor = '';
+let reactionBusy = new Set();
+let reads = new Map(); // 归一化名字 -> { name, at }
+let readReportTimer = null;
+let readReportBusy = false;
+let lastReadReportAt = 0;
+let searchTimer = null;
+let searchRequestSeq = 0;
+let atAllTimer = null;
+let documentTitleBase = '';
 let currentOnlineNames = [];
 let mentionState = null;
 let members = []; // 班级名单里的所有人：{ name, registered }
@@ -8977,9 +10912,17 @@ function isSendShortcut(event) {
 }
 
 function updateUnreadLabel() {
-  if (!els.newMsgBtn || unread <= 0) return;
-  els.newMsgBtn.textContent =
-    unread === 1 ? t('↓ 1 条新消息', { count: unread }) : t('↓ {count} 条新消息', { count: unread });
+  if (els.newMsgBtn && unread > 0) {
+    els.newMsgBtn.textContent =
+      unread === 1 ? t('↓ 1 条新消息', { count: unread }) : t('↓ {count} 条新消息', { count: unread });
+  }
+  updateDocumentTitle();
+}
+
+// 有未读时在标签页标题前面加 (N)，清零后恢复原标题
+function updateDocumentTitle() {
+  const base = documentTitleBase || t('G5-3 聊天室');
+  document.title = unread > 0 ? `(${unread}) ${base}` : base;
 }
 
 function updateAuthHeading() {
@@ -9014,6 +10957,7 @@ function updateSettingsTriggers() {
 
 function applyStaticTranslations() {
   document.title = t('G5-3 聊天室');
+  documentTitleBase = document.title;
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.getAttribute('data-i18n'));
   });
@@ -9113,7 +11057,12 @@ function applySettings() {
   root.dataset.reduceMotion = String(settings.reduceMotion);
   root.lang = currentLanguage() === 'en' ? 'en' : 'zh-CN';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', '#f3eee3');
+  if (meta) {
+    meta.setAttribute(
+      'content',
+      document.documentElement.classList.contains('ny-on') ? '#8c1720' : '#f3eee3',
+    );
+  }
   applyStaticTranslations();
   refreshLocalizedUI();
   if (previousLanguage !== null && previousLanguage !== appliedLanguage && connected) {
@@ -9955,6 +11904,7 @@ function scrollToBottom(smooth) {
 function hideNewMsgButton() {
   unread = 0;
   els.newMsgBtn.hidden = true;
+  updateUnreadLabel();
 }
 
 // ---------- 收到新消息的提示音（清泉叮咚） ----------
@@ -9997,6 +11947,11 @@ function appendMessage(msg, animate) {
   seenIds.add(msg.id);
   const near = isNearBottom();
   const mine = isOwnMessage(msg);
+  messageCache.set(msg.id, msg);
+  if (Array.isArray(msg.reactions)) {
+    if (msg.reactions.length) reactionsByMessage.set(msg.id, msg.reactions);
+    else reactionsByMessage.delete(msg.id);
+  }
 
   const row = document.createElement('div');
   row.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' new' : '');
@@ -10022,26 +11977,53 @@ function appendMessage(msg, animate) {
   timeEl.className = 'msg-time';
   timeEl.textContent = formatTime(msg.time);
   meta.append(nameEl, timeEl);
+  body.appendChild(meta);
+
+  // 回复引用：在气泡上方显示一条小引用（历史消息与实时消息走同一条路径）
+  if (msg.replyTo && !IS_LOCAL) body.appendChild(buildQuoteBlock(msg));
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   if (msg.kind === 'voice' && msg.voice) fillVoiceBubble(bubble, msg);
   else bubble.textContent = msg.text; // 用 textContent，天然防止 HTML 注入
+  body.appendChild(bubble);
 
-  body.append(meta, bubble);
-  if (mine && Date.now() - msg.time < RECALL_LIMIT_MS) {
+  // 表情回应区（仅服务器模式）
+  if (!IS_LOCAL) renderMessageReactions(body, msg.id);
+
+  // 悬停 / 触摸时出现的操作：回复（所有人）+ 撤回（自己的 2 分钟内消息）
+  if (!IS_LOCAL || (mine && Date.now() - msg.time < RECALL_LIMIT_MS)) {
     const actions = document.createElement('div');
     actions.className = 'msg-actions';
-    const recallBtn = document.createElement('button');
-    recallBtn.type = 'button';
-    recallBtn.className = 'recall-btn';
-    recallBtn.textContent = t('↩ 撤回');
-    recallBtn.title = t('撤回这条消息');
-    recallBtn.addEventListener('click', () => recallMessage(msg.id));
-    actions.appendChild(recallBtn);
+    if (!IS_LOCAL) {
+      const replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'reply-btn';
+      replyBtn.textContent = t('↩ 回复');
+      replyBtn.title = t('回复这条消息');
+      replyBtn.setAttribute('aria-label', t('回复 {name} 的这条消息', { name: msg.name }));
+      replyBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        beginReplyTo(msg);
+      });
+      actions.appendChild(replyBtn);
+    }
+    if (mine && Date.now() - msg.time < RECALL_LIMIT_MS) {
+      const recallBtn = document.createElement('button');
+      recallBtn.type = 'button';
+      recallBtn.className = 'recall-btn';
+      recallBtn.textContent = t('↩ 撤回');
+      recallBtn.title = t('撤回这条消息');
+      recallBtn.addEventListener('click', () => recallMessage(msg.id));
+      actions.appendChild(recallBtn);
+      recallButtons.set(msg.id, { btn: recallBtn, time: msg.time });
+    }
     body.appendChild(actions);
-    recallButtons.set(msg.id, { btn: recallBtn, time: msg.time });
   }
+
+  // 自己的消息下方显示「已读 N」（N > 0 才显示）
+  if (!IS_LOCAL && mine) updateReadBadge(body, msg.time);
+
   row.append(avatar, body);
   els.messageList.appendChild(row);
   renderEmpty();
@@ -10057,7 +12039,10 @@ function appendMessage(msg, animate) {
     }
   }
   // 只有实时收到别人发的公开消息才响；自己发的和历史记录不响
-  if (animate && !mine) playNotifySound();
+  if (animate && !mine) {
+    playNotifySound();
+    scheduleReadReport(1500, true);
+  }
 }
 
 function appendPrivateMessage(msg, animate) {
@@ -10152,11 +12137,17 @@ function appendPrivateMessage(msg, animate) {
 function removeMessage(id) {
   if (!id) return;
   if (voiceAudioId === id) stopVoicePlayback();
+  if (reactionPickerFor === id) closeReactionPicker();
   for (const row of [...els.messageList.children]) {
     if (row.dataset && row.dataset.id === id) row.remove();
   }
   seenIds.delete(id);
   recallButtons.delete(id);
+  messageCache.delete(id);
+  reactionsByMessage.delete(id);
+  for (const key of [...myReactions]) {
+    if (key.startsWith(`${id}|`)) myReactions.delete(key);
+  }
   renderEmpty();
 }
 
@@ -10245,6 +12236,13 @@ function connect() {
   setConnected(false, 'connecting');
   seenIds = new Set();
   recallButtons.clear();
+  messageCache = new Map();
+  reactionsByMessage = new Map();
+  myReactions = new Set();
+  reads = new Map();
+  closeReactionPicker();
+  clearReplyTarget();
+  hideAtAllBanner();
   els.messageList.innerHTML = '';
   renderEmpty();
   hideNewMsgButton();
@@ -10274,7 +12272,23 @@ function connect() {
     }
     stopVoicePlayback();
     seenIds = new Set();
+    messageCache = new Map();
+    closeReactionPicker();
+    hideAtAllBanner();
     els.messageList.innerHTML = '';
+    // 聊天增强：置顶公告 / 已读进度 / 表情回应
+    setPinnedNotice(data.pinnedNotice || { text: '', by: '', at: 0 });
+    loadReads(data.reads);
+    reactionsByMessage = new Map();
+    if (data.reactions && typeof data.reactions === 'object') {
+      for (const [id, list] of Object.entries(data.reactions)) {
+        const clean = cleanReactionList(list);
+        if (clean.length) reactionsByMessage.set(String(id), clean);
+      }
+    }
+    myReactions = new Set(
+      (Array.isArray(data.myReactions) ? data.myReactions : []).map((key) => String(key)),
+    );
     myPrivateMessages = [];
     (data.privateMessages || []).forEach(addMyPrivateMessage);
     const combined = [
@@ -10295,11 +12309,121 @@ function connect() {
     syncPushSubscriptionToAccount();
     scrollToBottom(false);
     els.input.focus();
+    scheduleReadReport(1200, false);
   });
 
   source.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
     appendMessage(msg, true);
+  });
+
+  // 表情回应：reactions 是该消息的最新全量
+  source.addEventListener('reaction', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || !data.messageId) return;
+    if (data.by && me.name && normalizeNameKey(data.by) === normalizeNameKey(me.name)) {
+      const key = `${data.messageId}|${data.emoji}`;
+      if (data.added) myReactions.add(key);
+      else myReactions.delete(key);
+    }
+    applyReactions(data.messageId, data.reactions);
+  });
+
+  // 已读进度：某个同学读到了 at 这个时间
+  source.addEventListener('read', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || !data.name) return;
+    setReadEntry(data.name, data.at);
+    refreshReadCounts();
+  });
+
+  // 置顶公告：管理员设置 / 取消置顶
+  source.addEventListener('pinnedNotice', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    const text = String(data.text || '');
+    setPinnedNotice({
+      text,
+      by: text && text === pinnedNotice.text ? pinnedNotice.by : '',
+      at: Date.now(),
+    });
+  });
+
+  // @全体成员：管理员发出的公开消息（消息本身会另走 message 事件）
+  source.addEventListener('atAll', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    if (me.name && data.from && normalizeNameKey(data.from) === normalizeNameKey(me.name)) return;
+    const text = `📢 ${data.from || t('管理员')} @全体成员：${String(data.text || '')}`;
+    showAtAllBanner(text);
+    toast(text);
+    playNotifySound();
+  });
+
+  // 待办提醒（只推给本人）
+  source.addEventListener('todoReminder', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    const text = String(data.text || '').trim();
+    if (text) toast(text);
+    try {
+      if (text && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+        const notice = new Notification('五三待办提醒', {
+          body: text,
+          icon: '/branding/53-logo-icon.png',
+          tag: `todo-${data.id || ''}`,
+        });
+        notice.onclick = () => {
+          try {
+            window.focus();
+          } catch {
+            // ignore
+          }
+        };
+      }
+    } catch {
+      // 浏览器不支持系统通知时忽略（不会主动申请权限）
+    }
+  });
+
+  // 班级共享任务：新建时如果指派给我或者没指派，就提示一下
+  source.addEventListener('sharedTodo', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || data.action !== 'created' || !data.task) return;
+    const task = data.task;
+    const assignee = String(task.assignee || '').trim();
+    if (assignee && me.name && normalizeNameKey(assignee) !== normalizeNameKey(me.name)) return;
+    toast(t('📋 新班级任务：{title}', { title: String(task.title || '') }));
   });
 
   source.addEventListener('privateMessage', (event) => {
@@ -10387,6 +12511,10 @@ function connect() {
       else if (row.classList && row.classList.contains('sys-msg')) row.remove();
     }
     recallButtons.clear();
+    closeReactionPicker();
+    messageCache.clear();
+    reactionsByMessage.clear();
+    myReactions.clear();
     hideNewMsgButton();
     addNotice(localizeMessage(data.notice || t('管理员清空了聊天记录')));
     renderEmpty();
@@ -10929,6 +13057,549 @@ async function removeAvatar() {
   }
 }
 
+// ============================================================
+// 聊天增强（前端）：置顶公告 / 回复引用 / 表情回应 / 搜索 / 已读 / @全体成员
+// 这些功能都依赖服务端接口，IS_LOCAL（单文件本地预览）时全部优雅跳过。
+// ============================================================
+
+// ---------- 置顶公告 ----------
+function hashPinnedText(text) {
+  const value = String(text ?? '');
+  let hash = 5381;
+  for (let i = 0; i < value.length; i += 1) hash = ((hash << 5) + hash + value.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
+function pinnedDismissKey(text) {
+  return `g5-3-pinned-dismissed:${hashPinnedText(text)}`;
+}
+
+function isPinnedNoticeDismissed(text) {
+  if (!text) return false;
+  if (pinnedNoticeDismissedText && pinnedNoticeDismissedText === text) return true;
+  try {
+    return sessionStorage.getItem(pinnedDismissKey(text)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function renderPinnedNotice() {
+  const box = els.pinnedNotice;
+  if (!box) return;
+  const text = String((pinnedNotice && pinnedNotice.text) || '').trim();
+  const by = String((pinnedNotice && pinnedNotice.by) || '').trim();
+  if (!text || isPinnedNoticeDismissed(text)) {
+    box.hidden = true;
+    return;
+  }
+  if (els.pinnedNoticeText) els.pinnedNoticeText.textContent = text; // 只用 textContent，公告内容不会变成 HTML
+  if (els.pinnedNoticeBy) els.pinnedNoticeBy.textContent = `— ${by || t('管理员')}`;
+  box.hidden = false;
+}
+
+function setPinnedNotice(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  pinnedNotice = {
+    text: String(source.text || ''),
+    by: String(source.by || ''),
+    at: Number(source.at) || 0,
+  };
+  renderPinnedNotice();
+}
+
+function dismissPinnedNotice() {
+  const text = String((pinnedNotice && pinnedNotice.text) || '').trim();
+  if (text) {
+    pinnedNoticeDismissedText = text;
+    try {
+      sessionStorage.setItem(pinnedDismissKey(text), '1');
+    } catch {
+      // 浏览器禁用 sessionStorage 时只用内存里的标记
+    }
+  }
+  renderPinnedNotice();
+}
+
+// ---------- 回复引用 ----------
+function replySummaryOf(msg) {
+  const raw = String((msg && msg.text) ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (raw.length <= 120) return raw;
+  return `${raw.slice(0, 120)}…`;
+}
+
+function buildQuoteBlock(msg) {
+  const quote = document.createElement('div');
+  quote.className = 'msg-quote';
+  const label = document.createElement('span');
+  label.className = 'msg-quote-label';
+  label.textContent = `↪ 回复 @${msg.replyName || t('同学')}`;
+  const text = document.createElement('span');
+  text.className = 'msg-quote-text';
+  text.textContent = `：${msg.replyText || ''}`;
+  quote.append(label, text);
+  return quote;
+}
+
+function renderReplyPreview() {
+  if (!els.replyPreview) return;
+  if (!replyTarget) {
+    els.replyPreview.hidden = true;
+    if (els.replyPreviewText) els.replyPreviewText.textContent = '';
+    return;
+  }
+  if (els.replyPreviewText) {
+    els.replyPreviewText.textContent = t('回复 @{name}：{text}', {
+      name: replyTarget.name,
+      text: replyTarget.text || '…',
+    });
+  }
+  els.replyPreview.hidden = false;
+}
+
+function setReplyTarget(target) {
+  replyTarget =
+    target && target.id
+      ? {
+          id: String(target.id),
+          name: String(target.name || t('同学')),
+          text: replySummaryOf({ text: target.text }),
+        }
+      : null;
+  renderReplyPreview();
+  if (replyTarget && els.input && !els.input.disabled) els.input.focus();
+}
+
+function clearReplyTarget() {
+  if (!replyTarget && (!els.replyPreview || els.replyPreview.hidden)) return;
+  replyTarget = null;
+  renderReplyPreview();
+}
+
+function beginReplyTo(msg) {
+  if (!msg || !msg.id) return;
+  if (IS_LOCAL) {
+    toast(t('本地预览模式暂不支持回复引用'));
+    return;
+  }
+  setReplyTarget({ id: msg.id, name: msg.name || t('同学'), text: msg.text || '' });
+}
+
+// ---------- 表情回应 ----------
+function directChildByClass(parent, className) {
+  if (!parent) return null;
+  for (const child of parent.children) {
+    if (child.classList && child.classList.contains(className)) return child;
+  }
+  return null;
+}
+
+function cleanReactionList(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((item) => item && item.emoji && Number(item.count) > 0)
+    .map((item) => ({
+      emoji: String(item.emoji),
+      count: Number(item.count) || 0,
+      names: Array.isArray(item.names) ? item.names.map((name) => String(name)).filter(Boolean) : [],
+    }));
+}
+
+function reactionsForMessage(messageId) {
+  const list = reactionsByMessage.get(messageId);
+  return Array.isArray(list) ? list : [];
+}
+
+function isMyReaction(messageId, emoji) {
+  return myReactions.has(`${messageId}|${emoji}`);
+}
+
+function reactionNamesTitle(item) {
+  const names = Array.isArray(item.names) ? item.names.filter(Boolean) : [];
+  const label = names.slice(0, 8).join('、');
+  if (!label) return t('{emoji} 回应', { emoji: item.emoji });
+  return item.count > names.length ? `${label} 等 ${item.count} 人` : label;
+}
+
+function findMessageRow(id) {
+  if (!id) return null;
+  for (const row of els.messageList.children) {
+    if (row.dataset && row.dataset.id === id) return row;
+  }
+  return null;
+}
+
+function closeReactionPicker() {
+  if (reactionPicker && reactionPicker.el && reactionPicker.el.parentNode) {
+    reactionPicker.el.parentNode.removeChild(reactionPicker.el);
+  }
+  reactionPicker = null;
+  reactionPickerFor = '';
+  for (const btn of els.messageList.querySelectorAll('.msg-react-add')) {
+    btn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleReactionPicker(messageId, body) {
+  if (reactionPickerFor === messageId) {
+    closeReactionPicker();
+    return;
+  }
+  closeReactionPicker();
+  const zone = directChildByClass(body, 'msg-reactions');
+  if (!zone) return;
+  const picker = document.createElement('div');
+  picker.className = 'reaction-picker';
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', t('选择表情回应'));
+  for (const emoji of REACTION_EMOJIS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'reaction-picker-btn' + (isMyReaction(messageId, emoji) ? ' is-mine' : '');
+    btn.textContent = emoji;
+    btn.title = t('回应 {emoji}', { emoji });
+    btn.setAttribute('aria-label', t('回应 {emoji}', { emoji }));
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeReactionPicker();
+      toggleReaction(messageId, emoji);
+    });
+    picker.appendChild(btn);
+  }
+  picker.addEventListener('click', (event) => event.stopPropagation());
+  zone.appendChild(picker);
+  reactionPicker = { el: picker, messageId };
+  reactionPickerFor = messageId;
+  const addBtn = zone.querySelector('.msg-react-add');
+  if (addBtn) addBtn.setAttribute('aria-expanded', 'true');
+}
+
+// 在消息气泡下方渲染 / 刷新回应区（.msg-reactions）
+function renderMessageReactions(body, messageId) {
+  if (!body || !messageId) return;
+  if (reactionPickerFor === messageId) closeReactionPicker();
+  let zone = directChildByClass(body, 'msg-reactions');
+  if (!zone) {
+    zone = document.createElement('div');
+    zone.className = 'msg-reactions';
+    const actions = directChildByClass(body, 'msg-actions');
+    if (actions) body.insertBefore(zone, actions);
+    else body.appendChild(zone);
+  }
+  zone.textContent = '';
+  for (const item of reactionsForMessage(messageId)) {
+    const mine = isMyReaction(messageId, item.emoji);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'reaction-chip' + (mine ? ' is-mine' : '');
+    chip.dataset.emoji = item.emoji;
+    chip.title = reactionNamesTitle(item);
+    chip.setAttribute('aria-pressed', String(mine));
+    const emojiEl = document.createElement('span');
+    emojiEl.className = 'reaction-emoji';
+    emojiEl.textContent = item.emoji;
+    const countEl = document.createElement('span');
+    countEl.className = 'reaction-count';
+    countEl.textContent = String(item.count);
+    chip.append(emojiEl, countEl);
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleReaction(messageId, item.emoji);
+    });
+    zone.appendChild(chip);
+  }
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'msg-react-add';
+  addBtn.textContent = '＋';
+  addBtn.title = t('添加表情回应');
+  addBtn.setAttribute('aria-label', t('添加表情回应'));
+  addBtn.setAttribute('aria-haspopup', 'true');
+  addBtn.setAttribute('aria-expanded', String(reactionPickerFor === messageId));
+  addBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleReactionPicker(messageId, body);
+  });
+  zone.appendChild(addBtn);
+}
+
+function applyReactions(messageId, list) {
+  if (!messageId) return;
+  const clean = cleanReactionList(list);
+  if (clean.length) reactionsByMessage.set(messageId, clean);
+  else reactionsByMessage.delete(messageId);
+  const cached = messageCache.get(messageId);
+  if (cached) cached.reactions = clean;
+  const row = findMessageRow(messageId);
+  if (row) renderMessageReactions(row.querySelector('.msg-body'), messageId);
+}
+
+async function toggleReaction(messageId, emoji) {
+  if (IS_LOCAL || !messageId || !emoji) return;
+  const key = `${messageId}|${emoji}`;
+  if (reactionBusy.has(key)) return;
+  reactionBusy.add(key);
+  try {
+    const response = await fetch(`/api/messages/${encodeURIComponent(messageId)}/react`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emoji }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('回应没有成功，请稍后再试')));
+    if (data.reacted) myReactions.add(key);
+    else myReactions.delete(key);
+    if (Array.isArray(data.reactions)) applyReactions(messageId, data.reactions);
+  } catch (error) {
+    toast(localizeMessage(error.message || t('回应没有成功，请稍后再试')));
+  } finally {
+    reactionBusy.delete(key);
+  }
+}
+
+// ---------- 已读进度（近似） ----------
+function loadReads(list) {
+  reads = new Map();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || !item.name) continue;
+    const key = normalizeNameKey(item.name);
+    const time = Number(item.at) || 0;
+    if (!key || !time) continue;
+    const existing = reads.get(key);
+    if (existing && existing.at >= time) continue;
+    reads.set(key, { name: String(item.name), at: time });
+  }
+  refreshReadCounts();
+}
+
+function setReadEntry(name, at) {
+  const key = normalizeNameKey(name);
+  const time = Number(at) || 0;
+  if (!key || !time) return;
+  const existing = reads.get(key);
+  if (existing && existing.at >= time) return;
+  reads.set(key, { name: String(name), at: time });
+}
+
+// N = 除自己以外，已读时间 >= 这条消息时间的同学数
+function readCountFor(time) {
+  const stamp = Number(time) || 0;
+  if (!stamp || !me.name) return 0;
+  const selfKey = normalizeNameKey(me.name);
+  let count = 0;
+  for (const [key, entry] of reads) {
+    if (key === selfKey) continue;
+    if (entry && entry.at >= stamp) count += 1;
+  }
+  return count;
+}
+
+function updateReadBadge(body, time) {
+  if (!body) return;
+  const count = readCountFor(time);
+  let badge = directChildByClass(body, 'msg-read');
+  if (count <= 0) {
+    if (badge) badge.remove();
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'msg-read is-read';
+    body.appendChild(badge);
+  }
+  badge.textContent = t('已读 {count}', { count });
+}
+
+function refreshReadCounts() {
+  for (const row of els.messageList.children) {
+    if (!row.classList || !row.classList.contains('msg')) continue;
+    if (row.classList.contains('private') || !row.classList.contains('mine')) continue;
+    const id = row.dataset && row.dataset.id;
+    const msg = id ? messageCache.get(id) : null;
+    if (!msg) continue;
+    updateReadBadge(row.querySelector('.msg-body'), msg.time);
+  }
+}
+
+function readReportAllowed() {
+  if (IS_LOCAL || !connected || !me.name) return false;
+  if (document.visibilityState !== 'visible') return false;
+  if (typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
+  return true;
+}
+
+async function postReadNow(force) {
+  if (!readReportAllowed() || readReportBusy) return;
+  const now = Date.now();
+  if (!force && now - lastReadReportAt < READ_REPORT_MIN_GAP_MS) return;
+  readReportBusy = true;
+  lastReadReportAt = now;
+  try {
+    await fetch('/api/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    // 已读进度只是锦上添花，网络抖动时静默忽略
+  } finally {
+    readReportBusy = false;
+  }
+}
+
+function scheduleReadReport(delay, force) {
+  if (IS_LOCAL || !connected || !me.name) return;
+  if (readReportTimer) clearTimeout(readReportTimer);
+  readReportTimer = setTimeout(() => {
+    readReportTimer = null;
+    postReadNow(Boolean(force));
+  }, Math.max(0, Number(delay) || 0));
+}
+
+// ---------- 搜索聊天记录 ----------
+function setSearchPanelOpen(open) {
+  if (!els.chatSearch) return;
+  const next = Boolean(open) && !IS_LOCAL;
+  els.chatSearch.hidden = !next;
+  if (els.chatSearchBtn) {
+    els.chatSearchBtn.setAttribute('aria-expanded', String(next));
+    els.chatSearchBtn.classList.toggle('is-active', next);
+  }
+  if (next) {
+    setTimeout(() => {
+      if (els.chatSearchInput) els.chatSearchInput.focus();
+    }, 30);
+    if (els.chatSearchInput && els.chatSearchInput.value.trim()) scheduleSearch();
+  }
+}
+
+function scheduleSearch() {
+  if (!els.chatSearchInput) return;
+  clearTimeout(searchTimer);
+  const query = els.chatSearchInput.value.trim();
+  if (!query) {
+    searchRequestSeq += 1;
+    renderSearchResults([], '', '');
+    return;
+  }
+  searchTimer = setTimeout(() => {
+    searchTimer = null;
+    runSearch(query);
+  }, 300);
+}
+
+async function runSearch(rawQuery) {
+  const query = String(rawQuery ?? '').trim();
+  if (!query || IS_LOCAL) return;
+  const seq = ++searchRequestSeq;
+  try {
+    const response = await fetch(`/api/messages/search?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== searchRequestSeq) return;
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('搜索失败，请稍后再试')));
+    renderSearchResults(Array.isArray(data.results) ? data.results : [], query, '');
+  } catch (error) {
+    if (seq !== searchRequestSeq) return;
+    renderSearchResults([], query, localizeMessage(error.message || t('搜索失败，请稍后再试')));
+  }
+}
+
+// 结果全部用 createElement + textContent 构建，用户文本不会进入 innerHTML
+function renderSearchResults(results, query, errorText) {
+  const box = els.chatSearchResults;
+  if (!box) return;
+  box.textContent = '';
+  if (errorText) {
+    const failed = document.createElement('p');
+    failed.className = 'search-empty';
+    failed.textContent = errorText;
+    box.appendChild(failed);
+    return;
+  }
+  if (!query) {
+    const hint = document.createElement('p');
+    hint.className = 'search-empty';
+    hint.textContent = t('输入关键词，搜索最近 300 条公开聊天记录');
+    box.appendChild(hint);
+    return;
+  }
+  if (!results.length) {
+    const empty = document.createElement('p');
+    empty.className = 'search-empty';
+    empty.textContent = t('没有找到和「{query}」有关的消息', { query });
+    box.appendChild(empty);
+    return;
+  }
+  for (const item of results) {
+    if (!item || !item.id) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-result';
+    btn.dataset.id = String(item.id);
+    const time = document.createElement('span');
+    time.className = 'search-result-time';
+    time.textContent = formatTime(item.time);
+    const name = document.createElement('span');
+    name.className = 'search-result-name';
+    name.textContent = String(item.name || '');
+    const text = document.createElement('span');
+    text.className = 'search-result-text';
+    text.textContent = String(item.text || '');
+    btn.append(time, name, text);
+    box.appendChild(btn);
+  }
+}
+
+function jumpToSearchResult(id) {
+  if (!id) return;
+  const row = findMessageRow(id);
+  if (!row) {
+    toast(t('这条消息不在当前加载的记录里'));
+    return;
+  }
+  try {
+    row.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  } catch {
+    row.scrollIntoView();
+  }
+  row.classList.remove('search-flash');
+  void row.offsetWidth; // 强制回流，让高亮动画能重新播放
+  row.classList.add('search-flash');
+  setTimeout(() => row.classList.remove('search-flash'), 1800);
+}
+
+// ---------- @全体成员 横幅 ----------
+function showAtAllBanner(text) {
+  if (!els.atAllBanner) return;
+  els.atAllBanner.textContent = text;
+  els.atAllBanner.hidden = false;
+  clearTimeout(atAllTimer);
+  atAllTimer = setTimeout(() => {
+    if (els.atAllBanner) els.atAllBanner.hidden = true;
+  }, 10000);
+}
+
+function hideAtAllBanner() {
+  clearTimeout(atAllTimer);
+  if (els.atAllBanner) els.atAllBanner.hidden = true;
+}
+
+// 离开聊天 / 退出登录时把聊天增强的本地状态清干净
+function resetChatExtras() {
+  clearReplyTarget();
+  closeReactionPicker();
+  setSearchPanelOpen(false);
+  hideAtAllBanner();
+  pinnedNotice = { text: '', by: '', at: 0 };
+  renderPinnedNotice();
+  reads = new Map();
+  messageCache = new Map();
+  reactionsByMessage = new Map();
+  myReactions = new Set();
+  reactionBusy = new Set();
+}
+
 // ---------- 发送消息 ----------
 async function sendMessage() {
   if (!connected || sending || muted) return;
@@ -10960,18 +13631,33 @@ async function sendMessage() {
   sending = true;
   updateSendButton();
   try {
+    const payload = { cid: me.cid, text };
+    // 回复引用只针对公开消息；私聊（@同学）时服务端会忽略 replyTo
+    if (replyTarget && replyTarget.id) payload.replyTo = replyTarget.id;
     const response = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cid: me.cid, text }),
+      body: JSON.stringify(payload),
     });
     const data = await response.json().catch(() => ({}));
+    // 202 + aiPending：小 AI 在群里接下了这个问题，不算失败
+    if (response.status === 202 && data && data.aiPending) {
+      els.input.value = '';
+      autoGrow();
+      els.input.focus();
+      els.emojiPanel.hidden = true;
+      hideMentionPicker();
+      clearReplyTarget();
+      toast(t('🤖 小 AI 正在思考，马上回复…'));
+      return;
+    }
     if (!response.ok) throw new Error(localizeMessage(data.error || t('消息没发出去，再试一次吧')));
     els.input.value = '';
     autoGrow();
     els.input.focus();
     els.emojiPanel.hidden = true;
     hideMentionPicker();
+    clearReplyTarget();
   } catch (error) {
     const message = localizeMessage(error.message || t('发送失败，请检查网络'));
     if (message.includes('禁言') || /\bmuted\b/i.test(message)) setMuted(true);
@@ -11137,6 +13823,7 @@ function showLanding() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  resetChatExtras();
   renderLandingAccount();
   renderLandingVipSummary();
   updateSettingsTriggers();
@@ -11267,6 +13954,7 @@ function goHome() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  resetChatExtras();
   els.blockedModal.hidden = true;
   els.emojiPanel.hidden = true;
   landingLoggedIn = true;
@@ -11321,6 +14009,7 @@ function leaveChat() {
   updateAvatarControls();
   hideMentionPicker();
   closePrivateChat();
+  resetChatExtras();
   members = [];
   myPrivateMessages = [];
   renderMembers();
@@ -12506,6 +15195,29 @@ function bindEvents() {
   });
   els.privateChatSendBtn.addEventListener('click', sendPrivateChatMessage);
 
+  // 聊天增强：置顶公告收起 / 取消回复 / 搜索聊天记录 / @全体成员横幅
+  els.pinnedNoticeClose?.addEventListener('click', dismissPinnedNotice);
+  els.replyPreviewCancel?.addEventListener('click', clearReplyTarget);
+  els.chatSearchBtn?.addEventListener('click', () => {
+    setSearchPanelOpen(Boolean(els.chatSearch && els.chatSearch.hidden));
+  });
+  els.chatSearchClose?.addEventListener('click', () => setSearchPanelOpen(false));
+  els.chatSearchInput?.addEventListener('input', scheduleSearch);
+  els.chatSearchInput?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      runSearch(els.chatSearchInput.value);
+    }
+  });
+  els.chatSearchResults?.addEventListener('click', (event) => {
+    const target = event.target;
+    const button = target && typeof target.closest === 'function' ? target.closest('.search-result') : null;
+    if (button && button.dataset.id) jumpToSearchResult(button.dataset.id);
+  });
+  els.atAllBanner?.addEventListener('click', hideAtAllBanner);
+
   els.emojiBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     els.emojiPanel.hidden = !els.emojiPanel.hidden;
@@ -12521,6 +15233,9 @@ function bindEvents() {
       !els.input.contains(event.target)
     ) {
       hideMentionPicker();
+    }
+    if (reactionPicker && reactionPicker.el && !reactionPicker.el.contains(event.target)) {
+      closeReactionPicker();
     }
   });
 
@@ -12546,6 +15261,14 @@ function bindEvents() {
         stopVoiceRecording(false);
         return;
       }
+      if (reactionPicker) {
+        closeReactionPicker();
+        return;
+      }
+      if (els.chatSearch && !els.chatSearch.hidden) {
+        setSearchPanelOpen(false);
+        return;
+      }
       if (!els.vipModal.hidden) {
         closeVipModal();
         return;
@@ -12563,7 +15286,16 @@ function bindEvents() {
         els.nameModal.hidden = true;
         els.nameError.hidden = true;
       }
+      if (replyTarget) clearReplyTarget();
     }
+  });
+
+  // 回到页面 / 窗口重新聚焦时上报已读（15 秒内只报一次）
+  window.addEventListener('focus', () => {
+    postReadNow(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') postReadNow(false);
   });
 
   window.addEventListener('storage', (event) => {
@@ -12638,6 +15370,10 @@ async function init() {
     els.membersHead.hidden = true;
     els.memberList.innerHTML = '';
     els.privateChatPanel.hidden = true;
+    // 单文件预览版没有服务端：搜索聊天记录这类增强入口直接隐藏
+    if (els.chatSearchBtn) els.chatSearchBtn.hidden = true;
+    if (els.chatSearch) els.chatSearch.hidden = true;
+    if (els.pinnedNotice) els.pinnedNotice.hidden = true;
     els.input.placeholder = t('说点什么吧…');
     updateSettingsTriggers();
     hideMentionPicker();
@@ -12676,5 +15412,6 @@ async function init() {
 init();
 
 </script>
+    <script src="/pwa.js" defer></script>
   </body>
 </html>

@@ -15,6 +15,8 @@
     <meta name="apple-mobile-web-app-title" content="五三聊天室" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="stylesheet" href="/pwa.css" />
+    <link rel="stylesheet" href="/newyear.css">
+    <script src="/newyear.js"></script>
   </head>
   <body data-page="chat">
     <div class="backdrop" aria-hidden="true">
@@ -668,6 +670,27 @@
               <button class="seg-btn" type="button" data-value="small" data-i18n="小">小</button>
               <button class="seg-btn" type="button" data-value="normal" data-i18n="标准">标准</button>
               <button class="seg-btn" type="button" data-value="large" data-i18n="大">大</button>
+            </div>
+          </section>
+
+          <section class="settings-section" id="newyearSection" hidden>
+            <h3 data-i18n="节日主题">节日主题</h3>
+            <p class="settings-desc" data-i18n="新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。">
+              新年主题会自动启用，并在 2027-01-06 00:12（北京时间）自动结束。
+            </p>
+            <div class="setting-list">
+              <label class="setting-row" for="newyearToggle">
+                <span class="setting-copy">
+                  <span class="setting-name" data-i18n="新年主题">新年主题</span>
+                  <span class="setting-desc" data-i18n="关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。">
+                    关闭后立即恢复原来的暖纸主题；到期后也会自动恢复。期间全站暂时统一为朱砂红与金色。
+                  </span>
+                </span>
+                <span class="switch">
+                  <input type="checkbox" id="newyearToggle" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
             </div>
           </section>
 

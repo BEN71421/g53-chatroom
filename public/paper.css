@@ -60,12 +60,12 @@ body[data-page="apps"] .page-bg {
 
 body[data-page="chat"] ::selection,
 body[data-page="apps"] ::selection {
-  background: rgba(47, 95, 255, 0.18);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.18);
 }
 
 body[data-page="chat"] :focus-visible,
 body[data-page="apps"] :focus-visible {
-  outline: 3px solid rgba(47, 95, 255, 0.45);
+  outline: 3px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.45);
   outline-offset: 2px;
 }
 
@@ -222,7 +222,7 @@ body[data-page="apps"] .toast {
   height: 38px;
   flex: none;
   border-radius: 10px;
-  box-shadow: 0 7px 16px -9px rgba(21, 46, 166, 0.65);
+  box-shadow: 0 7px 16px -9px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.65);
 }
 
 .brand-text {
@@ -265,7 +265,7 @@ body[data-page="apps"] .toast {
 }
 
 .topnav a:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
 }
 
@@ -308,7 +308,7 @@ body[data-page="apps"] .toast {
   border-color: var(--cobalt);
   background: var(--paper-light);
   color: var(--cobalt);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.14);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.14);
   transform: none;
 }
 
@@ -342,7 +342,7 @@ body[data-page="apps"] .toast {
 }
 
 .company-header .company-apps-link:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
   transform: none !important;
 }
@@ -443,7 +443,7 @@ body[data-page="chat"] .online-count,
 body[data-page="chat"] .members-count {
   min-width: 23px;
   padding: 1px 8px;
-  border: 1px solid rgba(47, 95, 255, 0.16);
+  border: 1px solid rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
   border-radius: 999px;
   background: #eff3ff;
   color: var(--accent-strong);
@@ -472,7 +472,7 @@ body[data-page="chat"] .online-item {
 
 body[data-page="chat"] .online-item:hover,
 body[data-page="chat"] .member-item:hover {
-  background: rgba(47, 95, 255, 0.07);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.07);
 }
 
 body[data-page="chat"] .member-item {
@@ -546,7 +546,7 @@ body[data-page="chat"] .icon-btn {
 }
 
 body[data-page="chat"] .icon-btn:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--ink);
 }
 
@@ -662,7 +662,7 @@ body[data-page="chat"] .vip-chip:hover {
 
 body[data-page="chat"] .vip-chip[data-tier="white"] {
   border-color: #c5d6e5;
-  background: #f7fbff;
+  background: var(--cobalt-soft, #f7fbff);
   color: #3f6488;
 }
 
@@ -790,7 +790,7 @@ body[data-page="chat"] .recall-btn {
 }
 
 body[data-page="chat"] .recall-btn:hover {
-  background: rgba(47, 95, 255, 0.08);
+  background: rgba(var(--cobalt-rgb, 47, 95, 255), 0.08);
   color: var(--cobalt);
 }
 
@@ -823,7 +823,7 @@ body[data-page="chat"] .composer-box {
 
 body[data-page="chat"] .composer-box:focus-within {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 body[data-page="chat"] .emoji-btn {
@@ -924,15 +924,15 @@ body[data-page="chat"] .mention-tag {
 }
 
 body[data-page="chat"] .private-bubble {
-  border: 1px dashed rgba(47, 95, 255, 0.38);
+  border: 1px dashed rgba(var(--cobalt-rgb, 47, 95, 255), 0.38);
   border-radius: 12px 12px 12px 4px;
-  background: #f5f7ff;
+  background: var(--accent-soft, #f5f7ff);
   box-shadow: none;
 }
 
 body[data-page="chat"] .msg.private.mine .private-bubble {
   border-radius: 12px 12px 4px 12px;
-  border-color: rgba(47, 95, 255, 0.48);
+  border-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.48);
   background: #edf1ff;
 }
 
@@ -942,7 +942,7 @@ body[data-page="chat"] .private-label {
 }
 
 body[data-page="chat"] .private-text {
-  border-top-color: rgba(47, 95, 255, 0.15);
+  border-top-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.15);
   color: var(--ink);
 }
 
@@ -1034,7 +1034,7 @@ body[data-page="chat"] .private-chat-composer textarea {
 
 body[data-page="chat"] .private-chat-composer textarea:focus {
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.1);
 }
 
 /* ---------- 弹窗 ---------- */
@@ -1068,7 +1068,7 @@ body[data-page="chat"] .modal-card::before {
   left: 50%;
   width: 68px;
   height: 19px;
-  background: rgba(143, 228, 209, 0.75);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.75);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   pointer-events: none;
@@ -1166,7 +1166,7 @@ body[data-page="chat"] .vip-panel::before {
   z-index: 3;
   width: 76px;
   height: 20px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   pointer-events: none;
@@ -1261,7 +1261,7 @@ body[data-page="chat"] .landing-vip-quick {
 
 body[data-page="chat"] .landing-vip-quick:hover {
   border-color: var(--cobalt);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.14);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.14);
   transform: none;
 }
 
@@ -1477,9 +1477,9 @@ body[data-page="chat"] .auth-role-btn {
 
 body[data-page="chat"] .auth-role-btn.current {
   border-color: var(--cobalt);
-  background: #eef2ff;
+  background: var(--cobalt-soft, #eef2ff);
   color: var(--cobalt-dark);
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.16);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
 }
 
 body[data-page="chat"] .auth-role-note {
@@ -1885,8 +1885,8 @@ body[data-page="chat"] .vip-tier-option-red {
 
 body[data-page="chat"] .vip-tier-option.current {
   border-color: var(--cobalt);
-  background: #eef2ff;
-  box-shadow: 0 2px 0 rgba(47, 95, 255, 0.16);
+  background: var(--cobalt-soft, #eef2ff);
+  box-shadow: 0 2px 0 rgba(var(--cobalt-rgb, 47, 95, 255), 0.16);
 }
 
 body[data-page="chat"] .vip-option-daily {
@@ -2277,7 +2277,7 @@ body[data-page="apps"] .search {
 body[data-page="apps"] .search:focus-within {
   border-color: var(--cobalt);
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(47, 95, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--cobalt-rgb, 47, 95, 255), 0.12);
 }
 
 body[data-page="apps"] .search-icon {
@@ -2437,7 +2437,7 @@ body[data-page="apps"] .date-card::before {
   left: 50%;
   width: 66px;
   height: 19px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.2deg);
 }
@@ -2506,7 +2506,7 @@ body[data-page="apps"] .launch::before {
   z-index: 3;
   width: 76px;
   height: 20px;
-  background: rgba(143, 228, 209, 0.72);
+  background: rgba(var(--aqua-rgb, 143, 228, 209), 0.72);
   box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
   transform: translateX(-50%) rotate(-1.5deg);
   -webkit-mask-image: none;
@@ -2564,7 +2564,7 @@ body[data-page="apps"] .launch-icon {
   width: 58px;
   height: 58px;
   border-radius: 12px;
-  box-shadow: 0 3px 0 rgba(28, 37, 65, 0.12), 0 10px 20px -12px rgba(21, 46, 166, 0.55);
+  box-shadow: 0 3px 0 rgba(28, 37, 65, 0.12), 0 10px 20px -12px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.55);
 }
 
 body[data-page="apps"] .launch h2 {
@@ -2596,7 +2596,7 @@ body[data-page="apps"] .chatroom-link {
 }
 
 body[data-page="apps"] .chatroom-link:hover {
-  background: #254fe0;
+  background: var(--cobalt-hover, #244fe0);
   box-shadow: 0 3px 0 var(--cobalt-dark);
   transform: none;
 }
@@ -2730,7 +2730,7 @@ body[data-page="apps"] .app-tile {
 }
 
 body[data-page="apps"] .app-tile:hover {
-  border-color: rgba(47, 95, 255, 0.42);
+  border-color: rgba(var(--cobalt-rgb, 47, 95, 255), 0.42);
   background: #fff;
   box-shadow: var(--shadow);
   transform: translateY(-3px);
@@ -2771,7 +2771,7 @@ body[data-page="apps"] .app-icon--brand img {
 }
 
 body[data-page="apps"] .app-icon--brand {
-  box-shadow: 0 2px 0 rgba(17, 26, 61, 0.12), 0 8px 16px -10px rgba(21, 46, 166, 0.6);
+  box-shadow: 0 2px 0 rgba(17, 26, 61, 0.12), 0 8px 16px -10px rgba(var(--cobalt-deep-rgb, 21, 46, 166), 0.6);
 }
 
 body[data-page="apps"] .glyph {
@@ -2819,7 +2819,7 @@ body[data-page="apps"] .empty {
 body[data-page="apps"] .empty-icon {
   border: 1px solid #cbd5ef;
   border-radius: 11px;
-  background: #eef2ff;
+  background: var(--cobalt-soft, #eef2ff);
   color: var(--cobalt);
 }
 
@@ -2840,7 +2840,7 @@ body[data-page="apps"] .empty-reset {
 }
 
 body[data-page="apps"] .empty-reset:hover {
-  background: #254fe0;
+  background: var(--cobalt-hover, #244fe0);
   transform: none;
 }
 
