@@ -43,6 +43,8 @@
     capabilityThirdDesc: $('capabilityThirdDesc'),
     suggestionGrid: $('suggestionGrid'),
     messageList: $('messageList'),
+    streamBubble: $('streamBubble'),
+    streamText: $('streamText'),
     thinkingCard: $('thinkingCard'),
     thinkingText: $('thinkingText'),
     promptInput: $('promptInput'),
@@ -54,10 +56,28 @@
     settingsTabs: $('settingsTabs'),
     tabProvider: $('tabProvider'),
     tabDeploy: $('tabDeploy'),
+    tabPersonal: $('tabPersonal'),
     settingsReadonlyNote: $('settingsReadonlyNote'),
     settingsReadonlySummary: $('settingsReadonlySummary'),
     panelProvider: $('panelProvider'),
     panelDeploy: $('panelDeploy'),
+    panelPersonal: $('panelPersonal'),
+    prefAllowPublic: $('prefAllowPublic'),
+    memoryList: $('memoryList'),
+    memoryInput: $('memoryInput'),
+    addMemoryBtn: $('addMemoryBtn'),
+    refreshMemoryBtn: $('refreshMemoryBtn'),
+    clearMemoriesBtn: $('clearMemoriesBtn'),
+    personalMsg: $('personalMsg'),
+    personalQuota: $('personalQuota'),
+    clearAiDataBtn: $('clearAiDataBtn'),
+    backupList: $('backupList'),
+    backupPreset: $('backupPreset'),
+    backupModel: $('backupModel'),
+    backupBaseUrl: $('backupBaseUrl'),
+    backupKey: $('backupKey'),
+    addBackupBtn: $('addBackupBtn'),
+    poolStatus: $('poolStatus'),
     presetCards: $('presetCards'),
     providerSelect: $('providerSelect'),
     presetHint: $('presetHint'),
@@ -108,6 +128,8 @@
     sending: false,
     currentPresetId: 'deepseek',
     activeTab: 'provider',
+    streamText: '',
+    backups: [],
   };
   let toastTimer = null;
 
@@ -379,7 +401,8 @@
             ? '免密钥公共试用'
             : '无需 API Key';
       els.providerName.textContent = provider.label || 'AI 已连接';
-      els.providerDesc.textContent = `${provider.model || ''} · ${sourceText}`;
+      const chainCount = Array.isArray(provider.pool?.chain) ? provider.pool.chain.length : 0;
+      els.providerDesc.textContent = `${provider.model || ''} · ${sourceText}${chainCount > 1 ? ` · ${chainCount} 条线路` : ''}`;
     } else {
       els.providerName.textContent = 'AI 尚未连接';
       els.providerDesc.textContent = admin ? '打开连接设置，接入免费 AI' : '请管理员在连接设置里配置 AI';

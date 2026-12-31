@@ -162,6 +162,11 @@
 
             <div class="message-list" id="messageList" hidden aria-live="polite"></div>
 
+            <div class="stream-bubble" id="streamBubble" hidden aria-live="polite">
+              <span class="stream-star" aria-hidden="true">✦</span>
+              <div class="stream-text" id="streamText"></div>
+            </div>
+
             <div class="thinking-card" id="thinkingCard" hidden role="status" aria-live="polite">
               <span class="thinking-orb" aria-hidden="true">✦</span>
               <div class="thinking-copy">
@@ -211,12 +216,13 @@
         <div class="dialog-tabs" id="settingsTabs" role="tablist" aria-label="设置分类">
           <button class="dialog-tab is-active" id="tabProvider" type="button" role="tab" aria-selected="true" aria-controls="panelProvider" data-tab="provider">AI 连接</button>
           <button class="dialog-tab" id="tabDeploy" type="button" role="tab" aria-selected="false" aria-controls="panelDeploy" data-tab="deploy">GitHub 与 Railway</button>
+          <button class="dialog-tab" id="tabPersonal" type="button" role="tab" aria-selected="false" aria-controls="panelPersonal" data-tab="personal">我的数据</button>
         </div>
 
         <div class="dialog-body">
           <div class="readonly-note" id="settingsReadonlyNote" hidden>
-            <strong>只有管理员登录后才能修改连接设置。</strong>
-            <p>普通同学可以正常和小 AI 聊天、整理自己的待办。需要配置 AI 或部署令牌时，请让管理员先到 <a href="/admin">管理后台</a> 登录，再回到这里。</p>
+            <strong>连接设置只有管理员可以修改。</strong>
+            <p>普通同学可以在「我的数据」里管理自己的记忆、隐私开关和聊天记录；AI 与部署配置请让管理员登录后再修改。</p>
             <div class="readonly-summary" id="settingsReadonlySummary"></div>
           </div>
 
@@ -269,6 +275,30 @@
             </div>
 
             <p class="preset-docs" id="presetDocs"></p>
+
+            <h3 class="settings-subtitle">备用线路（可选）</h3>
+            <p class="field-help">主线路限流、超时或报错时，小 AI 会自动切换到下面的备用线路；全部冷却时会自动恢复重试。最多 5 条。</p>
+            <div class="backup-list" id="backupList"></div>
+            <div class="backup-add">
+              <div class="field">
+                <label for="backupPreset">添加备用服务商</label>
+                <select id="backupPreset"></select>
+              </div>
+              <div class="field">
+                <label for="backupModel">模型</label>
+                <input id="backupModel" type="text" autocomplete="off" spellcheck="false" placeholder="例如 gemini-2.5-flash">
+              </div>
+              <div class="field">
+                <label for="backupBaseUrl">接口地址（可留空用预设）</label>
+                <input id="backupBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…/chat/completions">
+              </div>
+              <div class="field">
+                <label for="backupKey">API Key（预设免密钥可留空）</label>
+                <input id="backupKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="备用线路的 API Key">
+              </div>
+              <button class="secondary-btn backup-add-btn" id="addBackupBtn" type="button">添加这条备用线路</button>
+            </div>
+            <p class="pool-status" id="poolStatus"></p>
 
             <div class="settings-actions">
               <button class="secondary-btn" id="testProviderBtn" type="button">测试连接</button>
@@ -356,6 +386,41 @@
               Railway → Account Settings → Tokens（或项目 Settings → Tokens）。
               密钥会加密保存在服务器的数据目录里，不会上传到 GitHub。
             </p>
+          </section>
+
+          <section class="settings-panel" id="panelPersonal" role="tabpanel" aria-labelledby="tabPersonal" hidden>
+            <div class="panel-intro">
+              这里的内容只属于你自己：小 AI 的对话和记忆按账号隔离，其他同学和管理员都看不到。你可以随时删除。
+            </div>
+
+            <h3 class="settings-subtitle">今日额度</h3>
+            <p class="personal-quota" id="personalQuota">—</p>
+
+            <h3 class="settings-subtitle">隐私</h3>
+            <label class="check-row" for="prefAllowPublic">
+              <input id="prefAllowPublic" type="checkbox" checked>
+              <span>允许我的对话在匿名公共线路（免密钥公共 AI）上处理</span>
+            </label>
+            <p class="field-help">关闭后，如果主线路失败，小 AI 不会把你的对话交给免密钥公共模型；会直接提示稍后再试。无论开关如何，对话都会发送给管理员配置的 AI 服务商，请不要输入密码、住址等隐私信息。</p>
+
+            <h3 class="settings-subtitle">小 AI 对我的记忆</h3>
+            <p class="field-help">你可以在聊天里说“请记住……”，或者在这里手动添加。最多 20 条；记忆会作为提示词的一部分发送给 AI 服务商。</p>
+            <div class="memory-list" id="memoryList"></div>
+            <div class="memory-add">
+              <input id="memoryInput" type="text" maxlength="200" placeholder="例如：回答尽量简短，用中文" aria-label="添加一条记忆">
+              <button class="secondary-btn" id="addMemoryBtn" type="button">添加</button>
+            </div>
+            <div class="memory-actions">
+              <button class="secondary-btn" id="refreshMemoryBtn" type="button">刷新记忆</button>
+              <button class="secondary-btn danger-soft" id="clearMemoriesBtn" type="button">清空全部记忆</button>
+            </div>
+            <p class="form-msg" id="personalMsg" role="status" hidden></p>
+
+            <h3 class="settings-subtitle">清空我的 AI 数据</h3>
+            <p class="field-help">删除你在小 AI 里的全部对话、记忆、今日额度和隐私设置，无法恢复。不会影响聊天室消息、待办或五三币。</p>
+            <div class="memory-actions">
+              <button class="secondary-btn danger-soft" id="clearAiDataBtn" type="button">清空全部 AI 数据</button>
+            </div>
           </section>
         </div>
       </div>

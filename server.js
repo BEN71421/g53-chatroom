@@ -16,11 +16,13 @@ import {
   sign as signPayload,
   timingSafeEqual,
 } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statfsSync, statSync, unlinkSync, writeFileSync, readFileSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createAiService } from './ai-service.js';
+import { createRewardsService } from './rewards-service.js';
+import { createClassService } from './class-service.js';
 import { encryptWebPushPayload } from './web-push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +47,8 @@ const AI_API_URL = String(process.env.AI_API_URL || 'https://api.deepseek.com/v1
 const AI_API_KEY = String(process.env.AI_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
 const AI_MODEL = String(process.env.AI_MODEL || 'deepseek-chat').trim();
 let aiRuntime = null;
+let rewardsRuntime = null;
+let classRuntime = null;
 const RATE_WINDOW_MS = 10_000;    // 限流窗口：10 秒
 const RATE_MAX_MESSAGES = 8;      // 10 秒内最多发 8 条
 const RECALL_WINDOW_MS = 2 * 60 * 1000;   // 发出后 2 分钟内可以撤回
@@ -111,6 +115,23 @@ const STATIC_FILES = {
   '/poll.js': ['poll.js', 'text/javascript; charset=utf-8'],
   '/pick.js': ['pick.js', 'text/javascript; charset=utf-8'],
   '/rank.js': ['rank.js', 'text/javascript; charset=utf-8'],
+  '/class': ['class.html', 'text/html; charset=utf-8'],
+  '/class.html': ['class.html', 'text/html; charset=utf-8'],
+  '/class.css': ['class.css', 'text/css; charset=utf-8'],
+  '/class.js': ['class.js', 'text/javascript; charset=utf-8'],
+  '/rewards': ['rewards.html', 'text/html; charset=utf-8'],
+  '/rewards.html': ['rewards.html', 'text/html; charset=utf-8'],
+  '/rewards.css': ['rewards.css', 'text/css; charset=utf-8'],
+  '/rewards.js': ['rewards.js', 'text/javascript; charset=utf-8'],
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+  '/pwa.js': ['pwa.js', 'text/javascript; charset=utf-8'],
+  '/pwa.css': ['pwa.css', 'text/css; charset=utf-8'],
+  '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
+  '/icons/icon-192.png': ['icons/icon-192.png', 'image/png'],
+  '/icons/icon-512.png': ['icons/icon-512.png', 'image/png'],
+  '/icons/icon-maskable-512.png': ['icons/icon-maskable-512.png', 'image/png'],
+  '/icons/apple-touch-icon-180.png': ['icons/apple-touch-icon-180.png', 'image/png'],
+  '/icons/badge-96.png': ['icons/badge-96.png', 'image/png'],
   '/vip/vip-tiers.png': ['vip/vip-tiers.png', 'image/png'],
   '/branding/53-logo-icon.svg': ['branding/53-logo-icon.svg', 'image/svg+xml'],
 };
@@ -255,6 +276,56 @@ db.exec(`
     ip TEXT NOT NULL DEFAULT '',
     user_agent TEXT NOT NULL DEFAULT ''
   );
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    time INTEGER NOT NULL,
+    actor TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    target TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS message_recycle (
+    id TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL,
+    deleted_by TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS message_reactions (
+    message_id TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (message_id, name_key, emoji)
+  );
+  CREATE TABLE IF NOT EXISTS chat_reads (
+    name_key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    last_read_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS shared_todo_tasks (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    assignee_key TEXT NOT NULL DEFAULT '',
+    assignee_name TEXT NOT NULL DEFAULT '',
+    due_date TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS admin_sessions (
+    token TEXT PRIMARY KEY,
+    actor TEXT NOT NULL DEFAULT 'admin',
+    role TEXT NOT NULL DEFAULT 'super',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT ''
+  );
   CREATE TABLE IF NOT EXISTS ai_conversations (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
@@ -292,6 +363,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_voice_clips_scope ON voice_clips(scope);
   CREATE INDEX IF NOT EXISTS idx_push_subscriptions_name ON push_subscriptions(name_key);
   CREATE INDEX IF NOT EXISTS idx_signup_applications_created ON signup_applications(created_at);
+  CREATE INDEX IF NOT EXISTS idx_audit_time ON audit_log(time);
+  CREATE INDEX IF NOT EXISTS idx_message_recycle_time ON message_recycle(deleted_at);
+  CREATE INDEX IF NOT EXISTS idx_message_reactions_message ON message_reactions(message_id);
 `);
 try {
   const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
@@ -300,6 +374,30 @@ try {
   }
 } catch (error) {
   console.warn('补充 VIP 申请费用字段失败：', error.message);
+}
+try {
+  const todoColumns = db.prepare('PRAGMA table_info(todo_tasks)').all();
+  if (!todoColumns.some((column) => column.name === 'recurrence')) {
+    db.exec("ALTER TABLE todo_tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''");
+  }
+  if (!todoColumns.some((column) => column.name === 'remind_at')) {
+    db.exec('ALTER TABLE todo_tasks ADD COLUMN remind_at INTEGER');
+  }
+  if (!todoColumns.some((column) => column.name === 'last_reminded_at')) {
+    db.exec('ALTER TABLE todo_tasks ADD COLUMN last_reminded_at INTEGER');
+  }
+} catch (error) {
+  console.warn('补充待办提醒 / 重复字段失败：', error.message);
+}
+try {
+  const messageColumns = db.prepare('PRAGMA table_info(messages)').all();
+  if (!messageColumns.some((column) => column.name === 'reply_to')) {
+    db.exec("ALTER TABLE messages ADD COLUMN reply_to TEXT NOT NULL DEFAULT ''");
+    db.exec("ALTER TABLE messages ADD COLUMN reply_text TEXT NOT NULL DEFAULT ''");
+    db.exec("ALTER TABLE messages ADD COLUMN reply_name TEXT NOT NULL DEFAULT ''");
+  }
+} catch (error) {
+  console.warn('补充回复引用字段失败：', error.message);
 }
 
 function getSetting(key) {
@@ -382,6 +480,56 @@ function noteSignupCodeFailure(ip, now = Date.now()) {
 let history = [];
 let privateHistory = [];
 
+// ---------- 表情回应 / 已读进度 ----------
+const ALLOWED_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '👏', '🔥'];
+// messageId -> [{ emoji, count, names }]
+const reactionIndex = new Map();
+// nameKey -> { name, lastReadAt }
+const readProgress = new Map();
+
+function loadChatExtras() {
+  reactionIndex.clear();
+  try {
+    const rows = db.prepare('SELECT message_id, emoji, name FROM message_reactions ORDER BY created_at ASC, rowid ASC').all();
+    for (const row of rows) {
+      const id = String(row.message_id);
+      if (!reactionIndex.has(id)) reactionIndex.set(id, new Map());
+      const byEmoji = reactionIndex.get(id);
+      if (!byEmoji.has(row.emoji)) byEmoji.set(row.emoji, { count: 0, names: [] });
+      const entry = byEmoji.get(row.emoji);
+      entry.count += 1;
+      if (entry.names.length < 8) entry.names.push(String(row.name));
+    }
+  } catch (error) {
+    console.warn('读取表情回应失败：', error.message);
+  }
+  try {
+    readProgress.clear();
+    for (const row of db.prepare('SELECT name_key, name, last_read_at FROM chat_reads').all()) {
+      readProgress.set(String(row.name_key), { name: String(row.name), lastReadAt: Number(row.last_read_at) || 0 });
+    }
+  } catch (error) {
+    console.warn('读取已读进度失败：', error.message);
+  }
+}
+
+function reactionsFor(messageId) {
+  const byEmoji = reactionIndex.get(String(messageId));
+  if (!byEmoji) return [];
+  return [...byEmoji.entries()].map(([emoji, info]) => ({ emoji, count: info.count, names: info.names.slice(0, 8) }));
+}
+
+function attachReactions(list) {
+  for (const message of list) {
+    const reactions = reactionsFor(message.id);
+    if (reactions.length) message.reactions = reactions;
+  }
+}
+
+function readsSummary() {
+  return [...readProgress.values()].map((item) => ({ name: item.name, at: item.lastReadAt }));
+}
+
 // uid -> { name, since }
 const muted = new Map();
 const banned = new Map();
@@ -414,7 +562,7 @@ async function loadHistory() {
   try {
     const voiceMap = loadVoiceMeta('public');
     history = db
-      .prepare('SELECT id, name, cid, uid, text, time FROM messages ORDER BY time ASC, rowid ASC')
+      .prepare('SELECT id, name, cid, uid, text, time, reply_to, reply_text, reply_name FROM messages ORDER BY time ASC, rowid ASC')
       .all()
       .map((m) => ({
         id: String(m.id),
@@ -423,9 +571,11 @@ async function loadHistory() {
         uid: String(m.uid),
         text: String(m.text),
         time: Number(m.time),
+        ...(m.reply_to ? { replyTo: String(m.reply_to), replyText: String(m.reply_text || ''), replyName: String(m.reply_name || '') } : {}),
       }))
       .slice(-MAX_HISTORY)
       .map((m) => withVoiceFields(m, voiceMap));
+    attachReactions(history);
   } catch (error) {
     console.warn('⚠️ 读取聊天记录失败，将使用空记录：', error.message);
   }
@@ -433,11 +583,11 @@ async function loadHistory() {
 
 function persistHistory() {
   try {
-    const insert = db.prepare('INSERT INTO messages (id, name, cid, uid, text, time) VALUES (?, ?, ?, ?, ?, ?)');
+    const insert = db.prepare('INSERT INTO messages (id, name, cid, uid, text, time, reply_to, reply_text, reply_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     runInTransaction(() => {
       db.exec('DELETE FROM messages');
-      for (const m of history) insert.run(m.id, m.name, m.cid, m.uid, m.text, m.time);
-      db.exec("DELETE FROM voice_clips WHERE scope = 'public' AND id NOT IN (SELECT id FROM messages)");
+      for (const m of history) insert.run(m.id, m.name, m.cid, m.uid, m.text, m.time, m.replyTo || '', m.replyText || '', m.replyName || '');
+      db.exec("DELETE FROM voice_clips WHERE scope = 'public' AND id NOT IN (SELECT id FROM messages) AND id NOT IN (SELECT id FROM message_recycle)");
     });
   } catch (error) {
     console.error('⚠️ 保存聊天记录失败：', error.message);
@@ -1021,6 +1171,14 @@ function parsePrivateMention(rawText) {
   return { error: '找不到要私聊的同学，请用 @ 从在线列表里选人' };
 }
 
+// 聊天室里 @小 AI ... ：识别为向小 AI 提问（在私聊 @ 同学之前判断）
+function parseAiRoomMention(rawText) {
+  const text = String(rawText ?? '').trim();
+  const match = /^@\s*(?:小\s*AI|小ai|小AI|xiao\s*ai)(?=$|[\s，,：:])[\s，,：:]*/i.exec(text);
+  if (!match) return null;
+  return { question: text.slice(match[0].length).trim() };
+}
+
 // ---------- 待办自然语言拆分 ----------
 const TODO_BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -1408,6 +1566,7 @@ if (!adminPassword) {
 }
 
 const adminTokens = new Map(); // token -> 过期时间戳
+const adminActors = new Map(); // token -> { actor, super, createdAt }
 const loginAttempts = new Map(); // ip -> { count, resetAt }
 
 function getClientIp(req) {
@@ -1459,6 +1618,338 @@ function adminCookie(req, value, maxAgeSeconds) {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
   const secure = proto === 'https' ? '; Secure' : '';
   return `${ADMIN_COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+// ---------- 管理员角色、登录会话持久化、审计与回收站 ----------
+const ADMIN_PERMISSIONS = ['moderation', 'accounts', 'wallet', 'system'];
+const ADMIN_PERMISSION_LABELS = {
+  moderation: '内容管理（禁言、封禁、删消息、回收站、置顶公告）',
+  accounts: '账号管理（注册审批、注册方式、重置密码）',
+  wallet: '五三币与 VIP（改余额、审核申请）',
+  system: '系统（备份恢复、角色分配、AI 与部署设置）',
+};
+
+function loadAdminSessions() {
+  try {
+    const now = Date.now();
+    const rows = db.prepare('SELECT * FROM admin_sessions WHERE expires_at > ?').all(now);
+    for (const row of rows) {
+      adminTokens.set(String(row.token), Number(row.expires_at));
+      adminActors.set(String(row.token), {
+        actor: String(row.actor || 'admin'),
+        super: row.role === 'super',
+        createdAt: Number(row.created_at) || now,
+      });
+    }
+    db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
+  } catch (error) {
+    console.warn('恢复管理员登录会话失败：', error.message);
+  }
+}
+
+function createAdminSession(req, { actor = 'admin', isSuper = true, role = 'super' } = {}) {
+  const token = randomBytes(24).toString('hex');
+  const now = Date.now();
+  const expires = now + ADMIN_TOKEN_TTL_MS;
+  adminTokens.set(token, expires);
+  adminActors.set(token, { actor, super: isSuper, createdAt: now });
+  try {
+    db.prepare(
+      'INSERT INTO admin_sessions (token, actor, role, created_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ).run(token, actor, role, now, expires, getClientIp(req), String(req.headers['user-agent'] || '').slice(0, 200));
+  } catch (error) {
+    console.warn('保存管理员登录会话失败：', error.message);
+  }
+  return token;
+}
+
+function destroyAdminSession(token) {
+  if (!token) return;
+  adminTokens.delete(token);
+  adminActors.delete(token);
+  try {
+    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
+  } catch {
+    // ignore
+  }
+}
+
+function getAdminSession(req) {
+  if (!isAdmin(req)) return null;
+  const token = getAdminToken(req);
+  const actor = adminActors.get(token) || { actor: 'admin', super: true };
+  return { token, actor: actor.actor, super: Boolean(actor.super) };
+}
+
+function getAdminRolesSetting() {
+  try {
+    const parsed = JSON.parse(getSetting('admin_roles') || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function getAdminRolePerms(actorName) {
+  const key = normalizeNameKey(actorName);
+  const roles = getAdminRolesSetting();
+  const list = Array.isArray(roles[key]) ? roles[key] : null;
+  if (!list) return [...ADMIN_PERMISSIONS];
+  if (list.includes('all')) return [...ADMIN_PERMISSIONS];
+  return ADMIN_PERMISSIONS.filter((perm) => list.includes(perm));
+}
+
+function adminCan(req, permission) {
+  const session = getAdminSession(req);
+  if (!session) return false;
+  if (session.super) return true;
+  if (!permission) return true;
+  return getAdminRolePerms(session.actor).includes(permission);
+}
+
+function adminPermissionList(req) {
+  const session = getAdminSession(req);
+  if (!session) return [];
+  if (session.super) return [...ADMIN_PERMISSIONS];
+  return getAdminRolePerms(session.actor);
+}
+
+function adminPermissionForAction(action) {
+  if (['mute', 'unmute', 'kick', 'ban', 'unban', 'deleteMessage', 'clearMessages', 'restoreMessage', 'deleteRecycle', 'clearRecycle', 'setPinnedNotice', 'setRoomNotice'].includes(action)) return 'moderation';
+  if (['approveSignup', 'rejectSignup', 'setSignupPolicy', 'resetUserPassword'].includes(action)) return 'accounts';
+  if (['setUserWallet', 'approveVip', 'rejectVip'].includes(action)) return 'wallet';
+  if (['setAdminRoles', 'createBackup', 'restoreBackup', 'revokeAdminSession', 'saveAiConfig', 'saveDeployConfig'].includes(action)) return 'system';
+  return 'system';
+}
+
+function audit(actor, action, detail = '', target = '', role = '') {
+  try {
+    db.prepare('INSERT INTO audit_log (time, actor, role, action, detail, target) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(Date.now(), String(actor || '系统').slice(0, 60), String(role || '').slice(0, 30), String(action || '').slice(0, 80), String(detail || '').slice(0, 600), String(target || '').slice(0, 120));
+  } catch (error) {
+    console.warn('写入审计日志失败：', error.message);
+  }
+  try {
+    const count = db.prepare('SELECT COUNT(*) AS n FROM audit_log').get().n;
+    if (Number(count) > 2000) db.prepare('DELETE FROM audit_log WHERE id NOT IN (SELECT id FROM audit_log ORDER BY id DESC LIMIT 1500)').run();
+  } catch {
+    // ignore
+  }
+}
+
+function listAudit(limit = 80) {
+  try {
+    return db.prepare('SELECT id, time, actor, role, action, detail, target FROM audit_log ORDER BY id DESC LIMIT ?')
+      .all(Math.min(300, Math.max(1, Number(limit) || 80)))
+      .map((row) => ({
+        id: Number(row.id),
+        time: Number(row.time),
+        actor: String(row.actor || ''),
+        role: String(row.role || ''),
+        action: String(row.action || ''),
+        detail: String(row.detail || ''),
+        target: String(row.target || ''),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function moveToRecycle(message, deletedBy = '', reason = '') {
+  if (!message || !message.id) return false;
+  try {
+    db.prepare(
+      `INSERT INTO message_recycle (id, payload, deleted_at, deleted_by, reason) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, deleted_at = excluded.deleted_at, deleted_by = excluded.deleted_by, reason = excluded.reason`,
+    ).run(String(message.id), JSON.stringify(message), Date.now(), String(deletedBy || '').slice(0, 60), String(reason || '').slice(0, 80));
+    return true;
+  } catch (error) {
+    console.warn('移入回收站失败：', error.message);
+    return false;
+  }
+}
+
+function listRecycle(limit = 100) {
+  try {
+    return db.prepare('SELECT * FROM message_recycle ORDER BY deleted_at DESC LIMIT ?').all(Math.min(200, Math.max(1, Number(limit) || 100)))
+      .map((row) => {
+        const payload = (() => { try { return JSON.parse(row.payload); } catch { return {}; } })();
+        return {
+          id: String(row.id),
+          name: String(payload.name || ''),
+          text: String(payload.text || ''),
+          time: Number(payload.time) || 0,
+          deletedAt: Number(row.deleted_at) || 0,
+          deletedBy: String(row.deleted_by || ''),
+          reason: String(row.reason || ''),
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+function restoreRecycledMessage(id, actorName = '管理员') {
+  let row = null;
+  try {
+    row = db.prepare('SELECT * FROM message_recycle WHERE id = ?').get(String(id || ''));
+  } catch {
+    row = null;
+  }
+  if (!row) return { ok: false, error: '回收站里找不到这条消息' };
+  let payload = null;
+  try {
+    payload = JSON.parse(row.payload);
+  } catch {
+    payload = null;
+  }
+  if (!payload || !payload.id) return { ok: false, error: '这条回收记录已经损坏，无法恢复' };
+  if (history.some((item) => item.id === payload.id)) {
+    db.prepare('DELETE FROM message_recycle WHERE id = ?').run(String(id));
+    return { ok: false, error: '这条消息已经在聊天室里了' };
+  }
+  db.prepare('DELETE FROM message_recycle WHERE id = ?').run(String(id));
+  history.push(payload);
+  history.sort((a, b) => Number(a.time) - Number(b.time));
+  if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+  persistHistory();
+  broadcast('message', payload);
+  audit(actorName, '恢复消息', `恢复 ${payload.name || '未知'} 的消息：${String(payload.text || '').slice(0, 60)}`, String(payload.id));
+  return { ok: true, message: payload };
+}
+
+// ---------- 备份 / 恢复 / 存储空间 ----------
+function dataDirSize(dir = DATA_DIR) {
+  let total = 0;
+  try {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) total += dataDirSize(full);
+      else if (entry.isFile()) total += statSync(full).size;
+    }
+  } catch {
+    // ignore
+  }
+  return total;
+}
+
+function storageInfo() {
+  let totalBytes = 0;
+  let freeBytes = 0;
+  try {
+    const st = statfsSync(DATA_DIR);
+    totalBytes = Number(st.blocks) * Number(st.bsize);
+    freeBytes = Number(st.bavail) * Number(st.bsize);
+  } catch {
+    // 某些平台不支持 statfs
+  }
+  const dirBytes = dataDirSize();
+  const usedPct = totalBytes ? Math.round(((totalBytes - freeBytes) / totalBytes) * 100) : 0;
+  return {
+    dirBytes,
+    totalBytes,
+    freeBytes,
+    usedPct,
+    warning: totalBytes ? (freeBytes < 60 * 1024 * 1024 || usedPct >= 90) : false,
+    lastBackupAt: Number(getSetting('last_backup_at')) || 0,
+    lastRestoreAt: Number(getSetting('last_restore_at')) || 0,
+  };
+}
+
+function buildBackupPayload() {
+  const tmp = path.join(DATA_DIR, `backup-${randomUUID()}.sqlite`);
+  try {
+    db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+    const dbBytes = readFileSync(tmp);
+    const secretPath = path.join(DATA_DIR, 'ai-secret.key');
+    const secretKeyBase64 = existsSync(secretPath) ? readFileSync(secretPath).toString('base64') : '';
+    return {
+      format: 'g53-backup-v1',
+      createdAt: Date.now(),
+      app: ROOM_NAME,
+      dbBase64: dbBytes.toString('base64'),
+      secretKeyBase64,
+    };
+  } finally {
+    try { unlinkSync(tmp); } catch { /* ignore */ }
+  }
+}
+
+function restoreBackupPayload(payload) {
+  if (!payload || payload.format !== 'g53-backup-v1' || typeof payload.dbBase64 !== 'string') {
+    throw Object.assign(new Error('备份文件格式不正确，需要本网站导出的 g53-backup-v1 JSON'), { status: 400 });
+  }
+  const bytes = Buffer.from(payload.dbBase64, 'base64');
+  if (bytes.length < 100 || bytes.length > 60 * 1024 * 1024) {
+    throw Object.assign(new Error('备份数据库大小不正常'), { status: 400 });
+  }
+  if (bytes.subarray(0, 15).toString('latin1') !== 'SQLite format 3') {
+    throw Object.assign(new Error('备份里的数据库不是有效的 SQLite 文件'), { status: 400 });
+  }
+  const tmp = path.join(DATA_DIR, `restore-${randomUUID()}.sqlite`);
+  writeFileSync(tmp, bytes);
+  let bak = null;
+  try {
+    bak = new DatabaseSync(tmp, { readOnly: true });
+    const check = bak.prepare('PRAGMA integrity_check').get();
+    if (!check || String(Object.values(check)[0]).toLowerCase() !== 'ok') throw new Error('备份数据库完整性校验失败');
+    const bakTables = bak.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((row) => String(row.name));
+    for (const required of ['users', 'settings', 'messages', 'todo_tasks', 'vip_wallets', 'sessions']) {
+      if (!bakTables.includes(required)) throw new Error(`备份缺少必要的表：${required}`);
+    }
+    bak.close();
+    bak = null;
+    db.exec(`ATTACH DATABASE '${tmp.replace(/'/g, "''")}' AS bak`);
+    let restoredTables = 0;
+    try {
+      const mainTables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((row) => String(row.name)));
+      const keep = new Set(['audit_log', 'admin_sessions']);
+      const targets = bakTables.filter((table) => mainTables.has(table) && !keep.has(table));
+      const columnsOf = (schema, table) => db.prepare(`PRAGMA ${schema}.table_info("${String(table).replace(/"/g, '""')}")`).all().map((column) => String(column.name)).join(',');
+      for (const table of targets) {
+        if (columnsOf('main', table) !== columnsOf('bak', table)) {
+          throw new Error(`备份与当前版本的数据结构不一致（表 ${table}）`);
+        }
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const table of targets) {
+          db.exec(`DELETE FROM main."${table}"`);
+          db.exec(`INSERT INTO main."${table}" SELECT * FROM bak."${table}"`);
+          restoredTables += 1;
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+        throw error;
+      }
+    } finally {
+      try { db.exec('DETACH DATABASE bak'); } catch { /* ignore */ }
+    }
+    if (payload.secretKeyBase64 && !process.env.AI_SECRET_KEY) {
+      const key = Buffer.from(String(payload.secretKeyBase64), 'base64').toString('utf8').trim();
+      if (/^[0-9a-f]{64}$/i.test(key)) {
+        writeFileSync(path.join(DATA_DIR, 'ai-secret.key'), key, { mode: 0o600 });
+        try { aiRuntime?.resetSecretCache?.(); } catch { /* ignore */ }
+      }
+    }
+    return { tables: restoredTables };
+  } finally {
+    try { bak?.close(); } catch { /* ignore */ }
+    try { unlinkSync(tmp); } catch { /* ignore */ }
+  }
+}
+
+async function reloadAllStateAfterRestore() {
+  await loadHistory();
+  await loadPrivateHistory();
+  await loadModeration();
+  await loadUsers();
+  await loadVipWallets();
+  await loadSessions();
+  await refreshNameList();
+  await refreshBlockedTerms();
+  try { claimAllVipRewards(); } catch { /* ignore */ }
 }
 
 // ---------- 在线连接（SSE 实时推送） ----------
@@ -2164,12 +2655,62 @@ function buildAdminState() {
       maxTextLength: MAX_TEXT_LENGTH,
       recallWindowMinutes: RECALL_WINDOW_MS / 60_000,
     },
+    pinnedNotice: getPinnedNotice(),
+    audit: listAudit(100),
+    recycle: listRecycle(100),
+    adminRoles: ADMIN_NAMES.size ? Object.fromEntries([...ADMIN_NAMES].map((key) => {
+      const name = users[key]?.name || key;
+      return [key, { name, permissions: getAdminRolePerms(name) }];
+    })) : {},
+    adminSessions: listAdminSessions(),
+    storage: storageInfo(),
   };
 }
 
-async function handleAdminAction(body, res) {
+function getPinnedNotice() {
+  try {
+    const parsed = JSON.parse(getSetting('pinned_notice') || '{}');
+    if (!parsed || typeof parsed !== 'object') return { text: '', by: '', at: 0 };
+    return { text: String(parsed.text || ''), by: String(parsed.by || ''), at: Number(parsed.at) || 0 };
+  } catch {
+    return { text: '', by: '', at: 0 };
+  }
+}
+
+function listAdminSessions() {
+  const rows = [];
+  try {
+    for (const row of db.prepare('SELECT * FROM admin_sessions WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40').all(Date.now())) {
+      rows.push({
+        token: String(row.token).slice(0, 8),
+        actor: String(row.actor || 'admin'),
+        role: row.role === 'super' ? 'super' : 'named',
+        createdAt: Number(row.created_at) || 0,
+        expiresAt: Number(row.expires_at) || 0,
+        ip: String(row.ip || ''),
+        userAgent: String(row.user_agent || '').slice(0, 120),
+        current: false,
+      });
+    }
+  } catch {
+    // ignore
+  }
+  return rows;
+}
+
+async function handleAdminAction(req, body, res) {
   const action = String(body.action || '');
   const uid = cleanCid(body.uid);
+  const adminSession = getAdminSession(req);
+  if (!adminSession) {
+    sendJson(res, 401, { error: '请先登录管理员账号' });
+    return;
+  }
+  const requiredPermission = adminPermissionForAction(action);
+  if (!adminCan(req, requiredPermission)) {
+    sendJson(res, 403, { error: `当前管理员身份没有这项权限：${ADMIN_PERMISSION_LABELS[requiredPermission] || requiredPermission}` });
+    return;
+  }
 
   if (action === 'setSignupPolicy') {
     const mode = String(body.mode || '').trim();
@@ -2380,15 +2921,84 @@ async function handleAdminAction(body, res) {
         sendJson(res, 404, { error: '消息不存在或已被删除' });
         return;
       }
-      history.splice(index, 1);
+      const [removed] = history.splice(index, 1);
+      moveToRecycle(removed, getAdminSession(req)?.actor || '管理员', '管理员删除');
       await persistHistory();
       broadcast('delete', { id, notice: '管理员删除了一条消息' });
+      audit(getAdminSession(req)?.actor || '管理员', '删除消息', `${removed.name}：${String(removed.text || '').slice(0, 60)}`, removed.id);
       break;
     }
     case 'clearMessages': {
+      for (const item of history) moveToRecycle(item, getAdminSession(req)?.actor || '管理员', '清空聊天记录');
       history = [];
       await persistHistory();
       broadcast('clear', { notice: '管理员清空了聊天记录' });
+      audit(getAdminSession(req)?.actor || '管理员', '清空公开聊天', '公开消息已移入回收站，可在回收站恢复');
+      break;
+    }
+    case 'restoreMessage': {
+      const result = restoreRecycledMessage(String(body.id || ''), getAdminSession(req)?.actor || '管理员');
+      if (!result.ok) {
+        sendJson(res, 404, { error: result.error });
+        return;
+      }
+      break;
+    }
+    case 'deleteRecycle': {
+      const id = String(body.id || '');
+      const deleted = db.prepare('DELETE FROM message_recycle WHERE id = ?').run(id);
+      if (!deleted.changes) {
+        sendJson(res, 404, { error: '回收站里找不到这条消息' });
+        return;
+      }
+      audit(getAdminSession(req)?.actor || '管理员', '彻底删除消息', `消息 ${id}`, id);
+      break;
+    }
+    case 'clearRecycle': {
+      const count = db.prepare('SELECT COUNT(*) AS n FROM message_recycle').get().n;
+      db.exec('DELETE FROM message_recycle');
+      audit(getAdminSession(req)?.actor || '管理员', '清空回收站', `彻底删除 ${count} 条消息`);
+      break;
+    }
+    case 'setPinnedNotice': {
+      const notice = String(body.notice ?? '').replace(/\r\n/g, '\n').trim().slice(0, 300);
+      if (notice && await findBlockedTerm(notice)) {
+        sendJson(res, 400, { error: '置顶公告里有不文明用语，请换一种说法' });
+        return;
+      }
+      setSetting('pinned_notice', JSON.stringify({ text: notice, by: getAdminSession(req)?.actor || '管理员', at: Date.now() }));
+      broadcast('pinnedNotice', { text: notice });
+      audit(getAdminSession(req)?.actor || '管理员', notice ? '设置置顶公告' : '取消置顶公告', notice.slice(0, 80));
+      break;
+    }
+    case 'setAdminRoles': {
+      const name = String(body.name || '').trim();
+      const key = normalizeNameKey(name);
+      if (!ADMIN_NAMES.has(key)) {
+        sendJson(res, 400, { error: '只能给 Benjamin、Andrew、安助 设置管理权限' });
+        return;
+      }
+      const perms = Array.isArray(body.permissions) ? body.permissions.filter((item) => ADMIN_PERMISSIONS.includes(item)) : [];
+      const roles = getAdminRolesSetting();
+      roles[key] = perms.includes('all') || perms.length === ADMIN_PERMISSIONS.length ? ['all'] : perms;
+      setSetting('admin_roles', JSON.stringify(roles));
+      audit(getAdminSession(req)?.actor || '管理员', '修改管理员权限', `${name}：${roles[key].join(', ') || '无'}`);
+      break;
+    }
+    case 'revokeAdminSession': {
+      const tokenPrefix = String(body.token || '').trim();
+      if (!tokenPrefix) {
+        sendJson(res, 400, { error: '缺少会话编号' });
+        return;
+      }
+      let revoked = 0;
+      for (const token of [...adminTokens.keys()]) {
+        if (token === tokenPrefix || token.startsWith(tokenPrefix)) {
+          destroyAdminSession(token);
+          revoked += 1;
+        }
+      }
+      audit(getAdminSession(req)?.actor || '管理员', '下线管理员设备', `撤销 ${revoked} 个管理员登录会话`);
       break;
     }
     default:
@@ -2396,6 +3006,9 @@ async function handleAdminAction(body, res) {
       return;
   }
 
+  if (!['deleteMessage', 'clearMessages', 'restoreMessage', 'deleteRecycle', 'clearRecycle', 'setPinnedNotice', 'setAdminRoles', 'revokeAdminSession'].includes(action)) {
+    audit(adminSession.actor, action, String(body.name || body.note || body.id || body.tier || '').slice(0, 120), uid || '');
+  }
   sendJson(res, 200, { ok: true, state: buildAdminState() });
 }
 
@@ -2485,17 +3098,21 @@ async function aiModerateByName(rawName, action) {
 async function aiDeleteMessage(id) {
   const index = history.findIndex((message) => message.id === String(id || ''));
   if (index === -1) throw new Error('消息不存在或已经被删除了');
-  history.splice(index, 1);
+  const [removed] = history.splice(index, 1);
+  moveToRecycle(removed, '小 AI（管理员确认）', '小 AI 删除');
   await persistHistory();
   broadcast('delete', { id: String(id), notice: '管理员删除了一条消息' });
+  audit('小 AI', '删除消息', `${removed.name}：${String(removed.text || '').slice(0, 60)}`, removed.id);
   return { ok: true };
 }
 
 async function aiClearMessages() {
   const count = history.length;
+  for (const item of history) moveToRecycle(item, '小 AI（管理员确认）', '小 AI 清空聊天记录');
   history = [];
   await persistHistory();
   broadcast('clear', { notice: '管理员清空了聊天记录' });
+  audit('小 AI', '清空公开聊天', `清空 ${count} 条公开消息（可在回收站恢复）`);
   return count;
 }
 
@@ -2557,6 +3174,7 @@ aiRuntime = createAiService({
   setSetting,
   getSession: getSessionFromRequest,
   isAdmin,
+  adminPermissions: adminPermissionList,
   normalizeNameKey,
   getUsers: () => users,
   vipTiers: VIP_TIERS,
@@ -2575,6 +3193,137 @@ aiRuntime = createAiService({
   aiSetUserWallet,
   aiReviewVipApplication,
 });
+
+rewardsRuntime = createRewardsService({
+  db,
+  ensureWallet: (key) => ensureVipWallet(key),
+  persistWallet: (key) => persistVipWallet(key),
+  notifyVipChanged: (key) => notifyVipChanged(key),
+  vipDayKey,
+  getUsers: () => users,
+  normalizeNameKey,
+  getSession: getSessionFromRequest,
+  isAdmin,
+  adminCan,
+  sendEventToUser: (name, event, data) => sendToUsers(event, data, [name]),
+  vipTiers: VIP_TIERS,
+  readJsonBody,
+});
+
+classRuntime = createClassService({
+  db,
+  getSession: getSessionFromRequest,
+  isAdmin,
+  adminCan,
+  getUsers: () => users,
+  normalizeNameKey,
+  broadcast,
+  sendJson,
+  readJsonBody,
+  isAdminName: (name) => ADMIN_NAMES.has(normalizeNameKey(name)),
+});
+
+// ---------- 待办：重复任务 / 提醒时间 / 全班共享任务 / 值日表 ----------
+function normalizeTodoRecurrence(value) {
+  const r = String(value ?? '').trim().toLowerCase();
+  return ['daily', 'weekly', 'monthly'].includes(r) ? r : '';
+}
+
+function normalizeRemindAt(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const ms = n < 1e12 ? Math.round(n * 1000) : Math.round(n);
+  if (ms < Date.now() - 365 * 24 * 60 * 60 * 1000 || ms > Date.now() + 5 * 365 * 24 * 60 * 60 * 1000) return null;
+  return ms;
+}
+
+function shiftTodoDateString(dateStr, recurrence) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  let base = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+  if (!base) {
+    const t = beijingToday();
+    base = new Date(Date.UTC(t.year, t.month - 1, t.day));
+  }
+  if (recurrence === 'daily') base.setUTCDate(base.getUTCDate() + 1);
+  else if (recurrence === 'weekly') base.setUTCDate(base.getUTCDate() + 7);
+  else if (recurrence === 'monthly') {
+    const day = base.getUTCDate();
+    base.setUTCDate(1);
+    base.setUTCMonth(base.getUTCMonth() + 1);
+    const dim = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+    base.setUTCDate(Math.min(day, dim));
+  } else return '';
+  return base.toISOString().slice(0, 10);
+}
+
+function spawnNextRecurringTask(row, key) {
+  const recurrence = normalizeTodoRecurrence(row.recurrence);
+  if (!recurrence) return null;
+  const nextDate = shiftTodoDateString(row.due_date, recurrence);
+  let nextRemind = null;
+  if (row.remind_at) {
+    const deltaMs = recurrence === 'daily' ? 86400000 : recurrence === 'weekly' ? 7 * 86400000 : 30 * 86400000;
+    nextRemind = Number(row.remind_at) + deltaMs;
+  }
+  const id = randomUUID();
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO todo_tasks (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at,recurrence,remind_at,last_reminded_at)
+     VALUES (?,?,?,?,?,?,0,NULL,?,?,?,?,NULL)`,
+  ).run(id, key, String(row.title), String(row.notes || ''), nextDate, row.priority || 'normal', now, now, recurrence, nextRemind);
+  return { id, title: String(row.title), notes: String(row.notes || ''), dueDate: nextDate, priority: row.priority || 'normal', completed: false, recurrence, remindAt: nextRemind, createdAt: now, updatedAt: now };
+}
+
+function checkTodoReminders() {
+  try {
+    const now = Date.now();
+    const t = beijingToday(now);
+    const todayStr = `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`;
+    const rows = db.prepare("SELECT * FROM todo_tasks WHERE completed = 0 AND (remind_at IS NOT NULL OR due_date <> '')").all();
+    for (const row of rows) {
+      let reason = '';
+      if (row.remind_at && Number(row.remind_at) <= now && (!row.last_reminded_at || Number(row.last_reminded_at) < Number(row.remind_at))) reason = 'remind';
+      else if (row.due_date && String(row.due_date) <= todayStr && !row.last_reminded_at) reason = 'due';
+      if (!reason) continue;
+      const user = users[String(row.name_key)];
+      if (!user) continue;
+      const online = [...clients.values()].some((client) => client.name === user.name);
+      if (!online) continue;
+      db.prepare('UPDATE todo_tasks SET last_reminded_at = ? WHERE id = ?').run(now, row.id);
+      const title = String(row.title);
+      const due = String(row.due_date || '');
+      const text = reason === 'remind'
+        ? `⏰ 提醒：${title}`
+        : (due && due < todayStr ? `⏰ 已过期：${title}（${due}）` : `⏰ 今天到期：${title}`);
+      sendToUsers('todoReminder', { id: row.id, title, dueDate: due, reason, text, at: now }, [user.name]);
+    }
+  } catch (error) {
+    console.warn('待办提醒检查失败：', error.message);
+  }
+}
+
+function buildDutyRoster(now = Date.now()) {
+  const t = beijingToday(now);
+  const names = [...allowedNames.values()];
+  const groupSize = 4;
+  const groups = [];
+  if (names.length) {
+    for (let i = 0; i < names.length; i += groupSize) groups.push(names.slice(i, i + groupSize));
+  }
+  const weekStart = new Date(Date.UTC(t.year, t.month - 1, t.day));
+  const dow = weekStart.getUTCDay() || 7;
+  weekStart.setUTCDate(weekStart.getUTCDate() - (dow - 1));
+  const weekNo = Math.floor((weekStart.getTime() - Date.UTC(2026, 0, 5)) / (7 * 86400000));
+  const days = [];
+  for (let i = 0; i < 5; i += 1) {
+    const date = new Date(weekStart.getTime() + i * 86400000);
+    const dateStr = date.toISOString().slice(0, 10);
+    const members = groups.length ? groups[(((weekNo * 5 + i) % groups.length) + groups.length) % groups.length] : [];
+    days.push({ date: dateStr, weekday: ['周一', '周二', '周三', '周四', '周五'][i], members, isToday: dateStr === `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}` });
+  }
+  return { days, groupSize, weekStart: weekStart.toISOString().slice(0, 10) };
+}
 
 // ---------- 路由 ----------
 async function handleRequest(req, res) {
@@ -2625,9 +3374,29 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/class/') {
+    res.writeHead(302, { Location: `/class${url.search}` });
+    res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/rewards/') {
+    res.writeHead(302, { Location: `/rewards${url.search}` });
+    res.end();
+    return;
+  }
+
   // 小 AI：状态、连接设置、会话、聊天与操作确认
   if (pathname.startsWith('/api/ai/')) {
     await aiRuntime.handleRequest(req, res, url);
+    return;
+  }
+  if (pathname.startsWith('/api/rewards/')) {
+    await rewardsRuntime.handleRequest(req, res, url);
+    return;
+  }
+  if (pathname.startsWith('/api/class/')) {
+    await classRuntime.handleRequest(req, res, url);
     return;
   }
 
@@ -2686,7 +3455,7 @@ async function handleRequest(req, res) {
     const key = normalizeNameKey(session.name);
     try {
       const tasks = db.prepare(
-        `SELECT id,title,notes,due_date,priority,completed,completed_at,created_at,updated_at
+        `SELECT id,title,notes,due_date,priority,completed,completed_at,created_at,updated_at,recurrence,remind_at
          FROM todo_tasks
          WHERE name_key=?
          ORDER BY
@@ -2702,6 +3471,8 @@ async function handleRequest(req, res) {
         priority: ['high', 'normal', 'low'].includes(row.priority) ? row.priority : 'normal',
         completed: Boolean(row.completed),
         completedAt: row.completed_at ? Number(row.completed_at) : null,
+        recurrence: normalizeTodoRecurrence(row.recurrence),
+        remindAt: row.remind_at ? Number(row.remind_at) : null,
         createdAt: Number(row.created_at),
         updatedAt: Number(row.updated_at),
       }));
@@ -2738,17 +3509,19 @@ async function handleRequest(req, res) {
     const notes = String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1000);
     const dueDate = normalizeTodoDueDate(body.dueDate);
     const priority = ['high', 'normal', 'low'].includes(String(body.priority)) ? String(body.priority) : 'normal';
+    const recurrence = normalizeTodoRecurrence(body.recurrence);
+    const remindAt = normalizeRemindAt(body.remindAt);
     const id = randomUUID();
     const now = Date.now();
     try {
       db.prepare(
         `INSERT INTO todo_tasks
-         (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at)
-         VALUES (?,?,?,?,?,?,0,NULL,?,?)`,
-      ).run(id, normalizeNameKey(session.name), title, notes, dueDate, priority, now, now);
+         (id,name_key,title,notes,due_date,priority,completed,completed_at,created_at,updated_at,recurrence,remind_at)
+         VALUES (?,?,?,?,?,?,0,NULL,?,?,?,?)`,
+      ).run(id, normalizeNameKey(session.name), title, notes, dueDate, priority, now, now, recurrence, remindAt);
       sendJson(res, 201, {
         ok: true,
-        task: { id, title, notes, dueDate, priority, completed: false, completedAt: null, createdAt: now, updatedAt: now },
+        task: { id, title, notes, dueDate, priority, completed: false, completedAt: null, recurrence, remindAt, createdAt: now, updatedAt: now },
       });
     } catch (error) {
       console.error('添加待办失败：', error.message);
@@ -2808,12 +3581,18 @@ async function handleRequest(req, res) {
     const completedAt = completed
       ? (body.completed ? now : (row.completed_at ? Number(row.completed_at) : now))
       : null;
+    const recurrence = body.recurrence === undefined ? normalizeTodoRecurrence(row.recurrence) : normalizeTodoRecurrence(body.recurrence);
+    const remindAt = body.remindAt === undefined ? (row.remind_at ? Number(row.remind_at) : null) : normalizeRemindAt(body.remindAt);
     try {
       db.prepare(
         `UPDATE todo_tasks
-         SET title=?,notes=?,due_date=?,priority=?,completed=?,completed_at=?,updated_at=?
+         SET title=?,notes=?,due_date=?,priority=?,completed=?,completed_at=?,updated_at=?,recurrence=?,remind_at=?
          WHERE id=? AND name_key=?`,
-      ).run(title, notes, dueDate, priority, completed ? 1 : 0, completedAt, now, id, key);
+      ).run(title, notes, dueDate, priority, completed ? 1 : 0, completedAt, now, recurrence, remindAt, id, key);
+      let nextTask = null;
+      if (completed && !row.completed && recurrence) {
+        nextTask = spawnNextRecurringTask({ ...row, title, notes, due_date: dueDate, priority, recurrence, remind_at: remindAt }, key);
+      }
       sendJson(res, 200, {
         ok: true,
         task: {
@@ -2824,9 +3603,12 @@ async function handleRequest(req, res) {
           priority,
           completed,
           completedAt,
+          recurrence,
+          remindAt,
           createdAt: Number(row.created_at),
           updatedAt: now,
         },
+        ...(nextTask ? { nextTask } : {}),
       });
     } catch (error) {
       console.error('修改待办失败：', error.message);
@@ -3032,6 +3814,142 @@ async function handleRequest(req, res) {
       return;
     }
     sendJson(res, 200, { ok: true, ...buildLeaderboardPayload(normalizeNameKey(session.name)) });
+    return;
+  }
+
+  // ---------- 全班共享任务 / 值日表 ----------
+  if (pathname === '/api/todo/shared' || pathname.startsWith('/api/todo/shared/')) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const canManage = typeof adminCan === 'function' ? adminCan(req, 'moderation') : isAdmin(req);
+    const sharedMatch = pathname.match(/^\/api\/todo\/shared\/([A-Za-z0-9-]+)(\/done)?$/);
+    try {
+      if (req.method === 'GET' && pathname === '/api/todo/shared') {
+        const rows = db.prepare(
+          `SELECT * FROM shared_todo_tasks ORDER BY completed ASC,
+             CASE WHEN due_date='' THEN '9999-12-31' ELSE due_date END ASC, created_at DESC LIMIT 100`,
+        ).all();
+        sendJson(res, 200, {
+          ok: true,
+          tasks: rows.map((r) => ({
+            id: String(r.id), title: String(r.title), notes: String(r.notes || ''),
+            assignee: String(r.assignee_name || ''), assigneeKey: String(r.assignee_key || ''),
+            dueDate: String(r.due_date || ''), completed: Boolean(r.completed),
+            completedAt: r.completed_at ? Number(r.completed_at) : null,
+            createdBy: String(r.created_by || ''), createdAt: Number(r.created_at) || 0,
+          })),
+        });
+        return;
+      }
+      if (req.method === 'POST' && pathname === '/api/todo/shared') {
+        if (!canManage) {
+          sendJson(res, 403, { error: '只有管理员可以发布班级任务' });
+          return;
+        }
+        let body;
+        try {
+          body = await readJsonBody(req, 4000);
+        } catch (error) {
+          sendJson(res, error.status || 400, { error: error.message });
+          return;
+        }
+        const title = String(body.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (!title) {
+          sendJson(res, 400, { error: '任务名称不能为空' });
+          return;
+        }
+        const assigneeName = String(body.assignee ?? '').trim();
+        let assigneeKey = '';
+        let canonicalAssignee = '';
+        if (assigneeName) {
+          const found = Object.values(users).find((u) => normalizeNameKey(u.name) === normalizeNameKey(assigneeName));
+          if (!found) {
+            sendJson(res, 400, { error: '找不到这个同学' });
+            return;
+          }
+          assigneeKey = normalizeNameKey(found.name);
+          canonicalAssignee = found.name;
+        }
+        const dueDate = normalizeTodoDueDate(body.dueDate);
+        const notes = String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 500);
+        const id = randomUUID();
+        const now = Date.now();
+        db.prepare(
+          `INSERT INTO shared_todo_tasks (id,title,notes,assignee_key,assignee_name,due_date,created_by,created_at,completed,completed_at)
+           VALUES (?,?,?,?,?,?,?,?,0,NULL)`,
+        ).run(id, title, notes, assigneeKey, canonicalAssignee, dueDate, session.name, now);
+        const task = { id, title, notes, assignee: canonicalAssignee, assigneeKey, dueDate, completed: false, completedAt: null, createdBy: session.name, createdAt: now };
+        broadcast('sharedTodo', { action: 'created', task });
+        if (canonicalAssignee) {
+          sendToUsers('todoReminder', { id, title, text: `📋 新班级任务：${title}${dueDate ? `（${dueDate}）` : ''}`, reason: 'shared', at: now }, [canonicalAssignee]);
+        }
+        audit(session.name, '发布班级任务', `${title}${canonicalAssignee ? ` → ${canonicalAssignee}` : ''}`);
+        sendJson(res, 201, { ok: true, task });
+        return;
+      }
+      if (sharedMatch && req.method === 'POST' && sharedMatch[2]) {
+        const id = sharedMatch[1];
+        const row = db.prepare('SELECT * FROM shared_todo_tasks WHERE id = ?').get(id);
+        if (!row) {
+          sendJson(res, 404, { error: '找不到这个班级任务' });
+          return;
+        }
+        const can = canManage || (row.assignee_key && String(row.assignee_key) === key);
+        if (!can) {
+          sendJson(res, 403, { error: '只有管理员或被指派的同学可以完成这个任务' });
+          return;
+        }
+        let body = {};
+        try {
+          body = await readJsonBody(req, 1000);
+        } catch {
+          body = {};
+        }
+        const done = body.done === undefined ? true : Boolean(body.done);
+        const now = Date.now();
+        db.prepare('UPDATE shared_todo_tasks SET completed = ?, completed_at = ? WHERE id = ?').run(done ? 1 : 0, done ? now : null, id);
+        const task = {
+          id: String(row.id), title: String(row.title), notes: String(row.notes || ''),
+          assignee: String(row.assignee_name || ''), assigneeKey: String(row.assignee_key || ''),
+          dueDate: String(row.due_date || ''), completed: done, completedAt: done ? now : null,
+          createdBy: String(row.created_by || ''), createdAt: Number(row.created_at) || 0,
+        };
+        broadcast('sharedTodo', { action: 'updated', task });
+        sendJson(res, 200, { ok: true, task });
+        return;
+      }
+      if (sharedMatch && req.method === 'DELETE' && !sharedMatch[2]) {
+        if (!canManage) {
+          sendJson(res, 403, { error: '只有管理员可以删除班级任务' });
+          return;
+        }
+        const id = sharedMatch[1];
+        const deleted = db.prepare('DELETE FROM shared_todo_tasks WHERE id = ?').run(id);
+        if (!deleted.changes) {
+          sendJson(res, 404, { error: '找不到这个班级任务' });
+          return;
+        }
+        broadcast('sharedTodo', { action: 'deleted', id });
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+    } catch (error) {
+      console.error('班级共享任务处理失败：', error.message);
+      sendJson(res, 500, { error: '班级任务暂时处理失败，请稍后再试' });
+      return;
+    }
+  }
+  if (req.method === 'GET' && pathname === '/api/todo/duty') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, ...buildDutyRoster() });
     return;
   }
 
@@ -3399,8 +4317,7 @@ async function handleRequest(req, res) {
     const token = await createSession(canonical);
     const adminCookies = [];
     if (role === 'admin' && ADMIN_NAMES.has(key)) {
-      const adminToken = randomBytes(24).toString('hex');
-      adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
+      const adminToken = createAdminSession(req, { actor: canonical, isSuper: false, role: 'named' });
       adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
     }
     res.writeHead(201, {
@@ -3466,8 +4383,7 @@ async function handleRequest(req, res) {
     const vip = buildVipProfile(key, { claim: true });
     const adminCookies = [];
     if (role === 'admin' && ADMIN_NAMES.has(key)) {
-      const adminToken = randomBytes(24).toString('hex');
-      adminTokens.set(adminToken, Date.now() + ADMIN_TOKEN_TTL_MS);
+      const adminToken = createAdminSession(req, { actor: user.name, isSuper: false, role: 'named' });
       adminCookies.push(adminCookie(req, adminToken, Math.floor(ADMIN_TOKEN_TTL_MS / 1000)));
     }
     res.writeHead(200, {
@@ -3648,6 +4564,11 @@ async function handleRequest(req, res) {
       vipTiers: vipTierMap(),
       room: ROOM_NAME,
       muted: muted.has(uid),
+      pinnedNotice: getPinnedNotice(),
+      reads: readsSummary(),
+      reactions: Object.fromEntries(history.map((m) => [m.id, reactionsFor(m.id)]).filter(([, list]) => list.length)),
+      myReactions: [...db.prepare('SELECT message_id, emoji FROM message_reactions WHERE name_key = ?').all(selfKey)].map((row) => `${row.message_id}|${row.emoji}`),
+      meName: name,
     });
     broadcastOnline();
 
@@ -3714,6 +4635,57 @@ async function handleRequest(req, res) {
     }
 
     // 以 @英文名 开头的是私聊消息，只发给发送者和接收者
+    const aiAsk = parseAiRoomMention(rawText);
+    if (aiAsk) {
+      if (!aiAsk.question) {
+        sendJson(res, 400, { error: '想问小 AI 什么？在 @小 AI 后面写上问题就可以。' });
+        return;
+      }
+      if (aiAsk.question.length > 1000) {
+        sendJson(res, 400, { error: '问题太长了，请控制在 1000 字以内。' });
+        return;
+      }
+      const askBlocked = await findBlockedTerm(aiAsk.question);
+      if (askBlocked) {
+        sendJson(res, 400, { error: BLOCKED_MESSAGE, blocked: true });
+        return;
+      }
+      if (isFlooding(cid)) {
+        sendJson(res, 429, { error: '发得太快啦，休息几秒再发吧～' });
+        return;
+      }
+      if (!aiRuntime) {
+        sendJson(res, 503, { error: '小 AI 暂时还没有准备好，请稍后再试。' });
+        return;
+      }
+      const askerName = sender.name;
+      sendJson(res, 202, { ok: true, aiPending: true });
+      setImmediate(async () => {
+        let answerText = '';
+        try {
+          const answer = await aiRuntime.answerRoomQuestion({ req, senderName: askerName, question: aiAsk.question });
+          if (answer.ok) {
+            answerText = String(answer.content || '').trim();
+          } else {
+            answerText = `小 AI 没能回答：${answer.error || '请稍后再试'}`;
+          }
+        } catch (error) {
+          console.warn('聊天室 @小 AI 处理失败：', error.message);
+          answerText = '小 AI 暂时没能回答，请稍后再试。';
+        }
+        if (!answerText) answerText = '小 AI 没有返回内容，请换个问法再试一次。';
+        if ([...answerText].length > MAX_TEXT_LENGTH) {
+          answerText = `${[...answerText].slice(0, MAX_TEXT_LENGTH - 1).join('')}…`;
+        }
+        try {
+          await aiSendAnnouncement(`@${askerName} ${answerText}`.slice(0, MAX_TEXT_LENGTH));
+        } catch (error) {
+          console.warn('聊天室 @小 AI 回复发送失败：', error.message);
+        }
+      });
+      return;
+    }
+
     const mention = parsePrivateMention(rawText);
     if (mention.error) {
       sendJson(res, 400, { error: mention.error });
@@ -3742,6 +4714,11 @@ async function handleRequest(req, res) {
       sendJson(res, 429, { error: '发得太快啦，休息几秒再发吧～' });
       return;
     }
+    const atAllMatch = /^@全体(?:成员)?(?=$|[\s，,：:])/.test(text);
+    if (atAllMatch && !(isAdmin(req) || ADMIN_NAMES.has(normalizeNameKey(sender.name)))) {
+      sendJson(res, 403, { error: '只有管理员可以 @全体成员' });
+      return;
+    }
 
     if (isPrivate) {
       const privateMessage = {
@@ -3764,6 +4741,17 @@ async function handleRequest(req, res) {
       return;
     }
 
+    let replyTo = '';
+    let replyText = '';
+    let replyName = '';
+    if (body.replyTo) {
+      const target = history.find((m) => m.id === String(body.replyTo));
+      if (target) {
+        replyTo = target.id;
+        replyName = target.name;
+        replyText = String(target.text || '').slice(0, 120);
+      }
+    }
     const message = {
       id: randomUUID(),
       name: sender.name,
@@ -3772,13 +4760,100 @@ async function handleRequest(req, res) {
       text,
       time: Date.now(),
       vip: vipTierFor(normalizeNameKey(sender.name)),
+      ...(replyTo ? { replyTo, replyText, replyName } : {}),
     };
     history.push(message);
     if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
     await persistHistory();
     broadcast('message', message);
+    if (atAllMatch) broadcast('atAll', { id: message.id, from: sender.name, time: message.time, text: text.slice(0, 120) });
     scheduleOfflinePush(message, false);
     sendJson(res, 201, { ok: true, message });
+    return;
+  }
+
+  // 4.5) 表情回应：登录用户可对公开消息添加 / 取消回应
+  const reactMatch = pathname.match(/^\/api\/messages\/([A-Za-z0-9-]+)\/react$/);
+  if (req.method === 'POST' && reactMatch) {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const messageId = reactMatch[1];
+    const target = history.find((m) => m.id === messageId);
+    if (!target) {
+      sendJson(res, 404, { error: '消息不存在或已经被删除' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req, 1000);
+    } catch (error) {
+      sendJson(res, error.status || 400, { error: error.message });
+      return;
+    }
+    const emoji = String(body.emoji || '');
+    if (!ALLOWED_REACTIONS.includes(emoji)) {
+      sendJson(res, 400, { error: '不支持这个表情回应' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const existing = db.prepare('SELECT 1 AS hit FROM message_reactions WHERE message_id = ? AND name_key = ? AND emoji = ?').get(messageId, key, emoji);
+    if (existing) {
+      db.prepare('DELETE FROM message_reactions WHERE message_id = ? AND name_key = ? AND emoji = ?').run(messageId, key, emoji);
+    } else {
+      const recent = db.prepare('SELECT COUNT(*) AS n FROM message_reactions WHERE name_key = ? AND created_at > ?').get(key, Date.now() - 60_000).n;
+      if (Number(recent) >= 30) {
+        sendJson(res, 429, { error: '回应得太快啦，休息一下再试～' });
+        return;
+      }
+      db.prepare('INSERT INTO message_reactions (message_id, name_key, name, emoji, created_at) VALUES (?, ?, ?, ?, ?)').run(messageId, key, session.name, emoji, Date.now());
+    }
+    loadChatExtras();
+    target.reactions = reactionsFor(messageId);
+    broadcast('reaction', { messageId, reactions: target.reactions, by: session.name, emoji, added: !existing });
+    sendJson(res, 200, { ok: true, messageId, reactions: target.reactions, reacted: !existing });
+    return;
+  }
+
+  // 4.6) 搜索公开聊天记录（最近 300 条内，按内容或发言人）
+  if (req.method === 'GET' && pathname === '/api/messages/search') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 60);
+    if (!q) {
+      sendJson(res, 200, { ok: true, results: [] });
+      return;
+    }
+    const results = history
+      .filter((m) => String(m.text || '').toLowerCase().includes(q) || String(m.name || '').toLowerCase().includes(q))
+      .slice(-40)
+      .reverse()
+      .map((m) => ({ id: m.id, name: m.name, text: String(m.text || '').slice(0, 200), time: m.time }));
+    sendJson(res, 200, { ok: true, results });
+    return;
+  }
+
+  // 4.7) 已读进度：记录本人读到哪里，并广播给在线同学
+  if (req.method === 'POST' && pathname === '/api/read') {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      sendJson(res, 401, { error: '请先登录' });
+      return;
+    }
+    const key = normalizeNameKey(session.name);
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO chat_reads (name_key, name, last_read_at) VALUES (?, ?, ?)
+       ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, last_read_at = excluded.last_read_at`,
+    ).run(key, session.name, now);
+    readProgress.set(key, { name: session.name, lastReadAt: now });
+    broadcast('read', { name: session.name, at: now });
+    sendJson(res, 200, { ok: true, at: now });
     return;
   }
 
@@ -4381,8 +5456,10 @@ async function handleRequest(req, res) {
       return;
     }
     loginAttempts.delete(ip);
-    const token = randomBytes(24).toString('hex');
-    adminTokens.set(token, now + ADMIN_TOKEN_TTL_MS);
+    const token = createAdminSession(req, namedAdminLogin
+      ? { actor: adminUser.name, isSuper: false, role: 'named' }
+      : { actor: 'admin', isSuper: true, role: 'super' });
+    audit(namedAdminLogin ? adminUser.name : '管理员密码', '管理员登录', `${ip} · ${String(req.headers['user-agent'] || '').slice(0, 80)}`);
     let userCookie = '';
     if (namedAdminLogin) {
       const sessionToken = await createSession(adminUser.name);
@@ -4403,7 +5480,7 @@ async function handleRequest(req, res) {
 
   if (req.method === 'POST' && pathname === '/api/admin/logout') {
     const token = getAdminToken(req);
-    if (token) adminTokens.delete(token);
+    if (token) destroyAdminSession(token);
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -4421,7 +5498,76 @@ async function handleRequest(req, res) {
       return;
     }
     if (req.method === 'GET' && pathname === '/api/admin/state') {
-      sendJson(res, 200, buildAdminState());
+      const state = buildAdminState();
+      const sess = getAdminSession(req);
+      state.me = {
+        actor: sess?.actor || 'admin',
+        super: Boolean(sess?.super),
+        permissions: adminPermissionList(req),
+        tokenPrefix: sess?.token ? sess.token.slice(0, 8) : '',
+      };
+      if (Array.isArray(state.adminSessions)) {
+        for (const item of state.adminSessions) item.current = item.token === state.me.tokenPrefix;
+      }
+      sendJson(res, 200, state);
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/api/admin/backup') {
+      if (!adminCan(req, 'system')) {
+        sendJson(res, 403, { error: '当前管理员身份没有备份权限' });
+        return;
+      }
+      try {
+        const payload = buildBackupPayload();
+        setSetting('last_backup_at', String(Date.now()));
+        audit(getAdminSession(req)?.actor || '管理员', '导出备份', `包含数据库与加密主密钥（约 ${Math.round((payload.dbBase64.length * 0.75) / 1024)} KB）`);
+        const stamp = new Date(Date.now() + 8 * 3600 * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 12);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="g53-backup-${stamp}.json"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(JSON.stringify(payload));
+      } catch (error) {
+        sendJson(res, 500, { error: error.message || '导出备份失败' });
+      }
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/admin/restore') {
+      if (!adminCan(req, 'system')) {
+        sendJson(res, 403, { error: '当前管理员身份没有恢复权限' });
+        return;
+      }
+      if (!getAdminSession(req)?.super) {
+        sendJson(res, 403, { error: '恢复备份会覆盖全部数据，只有用管理员总密码登录的会话可以操作。' });
+        return;
+      }
+      let body;
+      try {
+        body = await readJsonBody(req, 80 * 1024 * 1024);
+      } catch (error) {
+        sendJson(res, error.status || 400, { error: error.message });
+        return;
+      }
+      if (String(body.confirm || '') !== 'RESTORE') {
+        sendJson(res, 400, { error: '请输入 RESTORE 确认恢复' });
+        return;
+      }
+      if (!body.backup || typeof body.backup !== 'object') {
+        sendJson(res, 400, { error: '请选择备份文件内容' });
+        return;
+      }
+      try {
+        const result = restoreBackupPayload(body.backup);
+        await reloadAllStateAfterRestore();
+        setSetting('last_restore_at', String(Date.now()));
+        audit(getAdminSession(req)?.actor || '管理员', '恢复备份', `恢复了 ${result.tables} 张表的数据`);
+        sendJson(res, 200, { ok: true, tables: result.tables, state: buildAdminState() });
+      } catch (error) {
+        console.warn('恢复备份失败：', error.message);
+        sendJson(res, error.status || 500, { error: error.message || '恢复备份失败' });
+      }
       return;
     }
     if (req.method === 'POST' && pathname === '/api/admin/action') {
@@ -4432,7 +5578,7 @@ async function handleRequest(req, res) {
         sendJson(res, error.status || 400, { error: error.message });
         return;
       }
-      await handleAdminAction(body, res);
+      await handleAdminAction(req, body, res);
       return;
     }
     sendJson(res, 404, { error: '接口不存在' });
@@ -4457,11 +5603,13 @@ const server = http.createServer((req, res) => {
 
 mkdirSync(DATA_DIR, { recursive: true });
 await loadHistory();
+loadChatExtras();
 await loadPrivateHistory();
 await loadModeration();
 await loadUsers();
 await loadVipWallets();
 await loadSessions();
+loadAdminSessions();
 await refreshNameList();
 await refreshBlockedTerms();
 claimAllVipRewards();
@@ -4525,3 +5673,8 @@ setInterval(() => {
     console.warn('⚠️ 清理超时通话失败：', error.message);
   }
 }, 10_000).unref();
+
+// 定时检查待办提醒 / 到期提醒（只推给在线且未完成的待办本人）
+setInterval(() => {
+  checkTodoReminders();
+}, 45_000).unref();

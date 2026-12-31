@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3eee3">
+    <meta name="description" content="班级互动中心：接龙报名、班级课表、匿名建议箱。">
+    <title>班级互动 · 53 公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/class.css">
+    <script src="/class.js" defer></script>
+  </head>
+  <body data-page="class">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="paper-bg" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/class" aria-label="班级互动首页">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>班级互动</span>
+          </span>
+        </a>
+
+        <nav class="topnav" aria-label="网站导航">
+          <a href="/apps">应用中心</a>
+          <a href="/">聊天室</a>
+          <a href="/todo">五三待办</a>
+          <a href="/poll">五三投票</a>
+          <a href="/ai">小 AI</a>
+        </nav>
+
+        <div class="account-area">
+          <span class="user-chip" id="userChip" hidden>
+            <span class="account-avatar" id="userAvatar" aria-hidden="true">?</span>
+            <span class="user-name" id="userName"></span>
+          </span>
+          <span class="admin-chip" id="adminChip" hidden>管理员</span>
+          <a class="login-link" id="loginLink" href="/" hidden>去登录</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section class="page-head" aria-labelledby="pageTitle">
+        <div>
+          <p class="kicker">CLASS HUB</p>
+          <h1 id="pageTitle">班级互动中心</h1>
+          <p class="lede">接龙报名、班级课表、匿名建议箱，都收在这一页。</p>
+        </div>
+        <div class="stamp" id="headStamp" hidden aria-live="polite">
+          <span class="stamp-num" id="stampNum">0</span>
+          <span class="stamp-text" id="stampText">个接龙进行中</span>
+        </div>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="班级互动功能">
+        <button
+          class="tab is-active"
+          type="button"
+          role="tab"
+          id="tab-chains"
+          aria-controls="panel-chains"
+          aria-selected="true"
+          data-tab="chains"
+        >
+          <span class="tab-emoji" aria-hidden="true">📋</span>
+          <span class="tab-label">接龙报名</span>
+        </button>
+        <button
+          class="tab"
+          type="button"
+          role="tab"
+          id="tab-timetable"
+          aria-controls="panel-timetable"
+          aria-selected="false"
+          data-tab="timetable"
+          tabindex="-1"
+        >
+          <span class="tab-emoji" aria-hidden="true">🗓️</span>
+          <span class="tab-label">班级课表</span>
+        </button>
+        <button
+          class="tab"
+          type="button"
+          role="tab"
+          id="tab-suggestions"
+          aria-controls="panel-suggestions"
+          aria-selected="false"
+          data-tab="suggestions"
+          tabindex="-1"
+        >
+          <span class="tab-emoji" aria-hidden="true">💌</span>
+          <span class="tab-label">匿名建议箱</span>
+        </button>
+      </div>
+
+      <!-- ===================== 接龙报名 ===================== -->
+      <section class="panel" id="panel-chains" role="tabpanel" aria-labelledby="tab-chains">
+        <div class="panel-grid">
+          <div class="side">
+            <section class="card compose" id="chainComposeCard" aria-labelledby="chainComposeTitle" hidden>
+              <span class="tape" aria-hidden="true"></span>
+              <p class="section-kicker">NEW CHAIN</p>
+              <h2 id="chainComposeTitle">发起接龙</h2>
+
+              <form id="chainForm" novalidate>
+                <label class="field-label" for="chainTitle">接龙标题</label>
+                <input
+                  id="chainTitle"
+                  type="text"
+                  maxlength="60"
+                  autocomplete="off"
+                  placeholder="比如：周五秋游报名"
+                >
+
+                <label class="field-label" for="chainNote">说明（可不填）</label>
+                <textarea
+                  id="chainNote"
+                  rows="3"
+                  maxlength="500"
+                  placeholder="集合时间、地点、要带什么…"
+                ></textarea>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label class="field-label" for="chainCapacity">名额（可不填）</label>
+                    <input
+                      id="chainCapacity"
+                      type="number"
+                      min="1"
+                      max="200"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder="不限"
+                    >
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="chainCloseAt">截止时间（可不填）</label>
+                    <input id="chainCloseAt" type="datetime-local">
+                  </div>
+                </div>
+
+                <p class="form-error" id="chainError" role="alert" hidden></p>
+                <button class="primary-btn" id="chainSubmitBtn" type="submit">发起接龙</button>
+              </form>
+
+              <p class="privacy-note">全班同学登录后都能看到并报名；满员、到点或被关闭后自动停止报名。</p>
+            </section>
+
+            <section class="card login-prompt" id="chainLoginCard" hidden>
+              <span class="tape" aria-hidden="true"></span>
+              <p class="section-kicker">SIGN IN</p>
+              <h2>登录后就能发起接龙</h2>
+              <p>发起接龙、报名、取消报名都要先登录。登录以后回到这一页就行。</p>
+              <a class="primary-btn" href="/">去聊天室登录</a>
+            </section>
+          </div>
+
+          <div class="main-col">
+            <div class="list-head">
+              <div>
+                <p class="section-kicker">CHAINS</p>
+                <h2>正在进行的接龙</h2>
+              </div>
+              <button class="text-btn" id="chainRefreshBtn" type="button">刷新</button>
+            </div>
+
+            <p class="loading" id="chainLoading">正在看有哪些接龙…</p>
+
+            <div class="state" id="chainEmpty" hidden>
+              <p class="state-title">还没有接龙</p>
+              <p>第一个接龙等你来发起。</p>
+            </div>
+
+            <div class="state" id="chainErrorState" hidden>
+              <p class="state-title">列表没打开</p>
+              <p id="chainErrorText">可能是网络不太稳。</p>
+              <button class="secondary-btn state-btn" id="chainRetryBtn" type="button">再试一次</button>
+            </div>
+
+            <div class="chain-list" id="chainList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== 班级课表 ===================== -->
+      <section class="panel" id="panel-timetable" role="tabpanel" aria-labelledby="tab-timetable" hidden>
+        <div class="card tt-card">
+          <div class="tt-head">
+            <div>
+              <p class="section-kicker">TIMETABLE</p>
+              <h2>一周课表</h2>
+              <p class="tt-meta" id="ttMeta">正在读取课表…</p>
+            </div>
+            <div class="tt-actions">
+              <button class="btn secondary" id="ttEditBtn" type="button">管理员编辑课表</button>
+              <button class="btn primary" id="ttSaveBtn" type="button" hidden>保存课表</button>
+              <button class="text-btn" id="ttCancelBtn" type="button" hidden>取消编辑</button>
+            </div>
+          </div>
+
+          <p class="tt-today" id="ttToday" hidden></p>
+          <p class="tt-hint" id="ttHint" role="status" hidden></p>
+          <p class="form-error" id="ttError" role="alert" hidden></p>
+
+          <div class="tt-wrap" id="ttWrap" tabindex="0" role="group" aria-label="班级课表，窄屏可左右滑动">
+            <table class="tt" id="ttTable"></table>
+          </div>
+
+          <p class="tt-swipe-tip">窄屏可以左右滑动看完整周课表；周六周日有课时会自动多出两列。</p>
+        </div>
+      </section>
+
+      <!-- ===================== 匿名建议箱 ===================== -->
+      <section class="panel" id="panel-suggestions" role="tabpanel" aria-labelledby="tab-suggestions" hidden>
+        <div class="anon-banner">
+          <span class="anon-icon" aria-hidden="true">🔒</span>
+          <div>
+            <strong>完全匿名，不保存提交者身份。</strong>
+            <p>
+              数据库里不会记录你的名字、账号，也不记录任何能反推出是谁的信息；提交后只返回一个编号。
+              普通同学只能看到公开墙上「已列入计划」「已完成」的建议和管理员回复。
+            </p>
+          </div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="side">
+            <section class="card compose" id="suggComposeCard" aria-labelledby="suggComposeTitle" hidden>
+              <span class="tape tape-blue" aria-hidden="true"></span>
+              <p class="section-kicker">SAY IT ANON</p>
+              <h2 id="suggComposeTitle">写一条建议</h2>
+
+              <form id="suggestionForm" novalidate>
+                <label class="field-label" for="suggCategory">类别</label>
+                <select id="suggCategory">
+                  <option value="study">📚 学习</option>
+                  <option value="activity">🎉 活动</option>
+                  <option value="food">🍱 餐饮</option>
+                  <option value="facility">🛠️ 设施</option>
+                  <option value="other" selected>💬 其他</option>
+                </select>
+
+                <label class="field-label" for="suggContent">想说的建议</label>
+                <textarea
+                  id="suggContent"
+                  rows="4"
+                  maxlength="500"
+                  placeholder="比如：希望周五多一节自习课，可以留给我们写作业。"
+                ></textarea>
+                <div class="counter-row">
+                  <span class="field-hint">5–500 字，别写能认出你自己的事。</span>
+                  <span class="counter" id="suggCounter">0 / 500</span>
+                </div>
+
+                <p class="form-error" id="suggError" role="alert" hidden></p>
+                <button class="primary-btn" id="suggSubmitBtn" type="submit">匿名提交</button>
+              </form>
+
+              <p class="privacy-note">🔒 不会记录你的名字。提交后只拿到一个编号，没有「我的建议」这种列表。</p>
+            </section>
+
+            <section class="card login-prompt" id="suggLoginCard" hidden>
+              <span class="tape tape-blue" aria-hidden="true"></span>
+              <p class="section-kicker">SIGN IN</p>
+              <h2>登录后才能提交建议</h2>
+              <p>登录只是为了防止刷屏，建议内容本身不会和你的账号产生任何关联。</p>
+              <a class="primary-btn" href="/">去聊天室登录</a>
+            </section>
+          </div>
+
+          <div class="main-col">
+            <div class="list-head">
+              <div>
+                <p class="section-kicker">PUBLIC WALL</p>
+                <h2>公开墙 · 被采纳的建议</h2>
+              </div>
+            </div>
+
+            <p class="loading" id="suggWallLoading">正在打开公开墙…</p>
+
+            <div class="state" id="suggWallEmpty" hidden>
+              <p class="state-title">公开墙还是空的</p>
+              <p>被列入计划或完成的建议会出现在这里，连同管理员的回复。</p>
+            </div>
+
+            <div class="sugg-list" id="suggWallList"></div>
+
+            <section class="admin-panel" id="suggAdminPanel" aria-labelledby="suggAdminTitle" hidden>
+              <div class="list-head">
+                <div>
+                  <p class="section-kicker">ADMIN DESK</p>
+                  <h2 id="suggAdminTitle">管理员 · 全部建议</h2>
+                </div>
+              </div>
+
+              <div class="filters" id="suggFilters" role="group" aria-label="按状态筛选建议">
+                <button class="filter-btn is-active" type="button" data-filter="all" aria-pressed="true">
+                  全部 <span data-count="total">0</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="new" aria-pressed="false">
+                  待处理 <span data-count="new">0</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="planned" aria-pressed="false">
+                  已列入计划 <span data-count="planned">0</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="done" aria-pressed="false">
+                  已完成 <span data-count="done">0</span>
+                </button>
+                <button class="filter-btn" type="button" data-filter="hidden" aria-pressed="false">
+                  已隐藏 <span data-count="hidden">0</span>
+                </button>
+              </div>
+
+              <div class="state" id="suggAdminEmpty" hidden>
+                <p class="state-title">这个筛选下没有建议</p>
+                <p>换个筛选看看，或者等同学们来投稿。</p>
+              </div>
+
+              <div class="sugg-list" id="suggAdminList"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

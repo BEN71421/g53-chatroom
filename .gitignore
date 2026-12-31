@@ -2,3 +2,4 @@ node_modules/
 data/
 doc/pas.txt
 .DS_Store
+*.tmp.txt

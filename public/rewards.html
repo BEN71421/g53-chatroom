@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3eee3">
+    <meta name="description" content="五三币奖励中心：每日签到、完成任务领五三币，还能兑换徽章、聊天主题和小装扮。">
+    <title>五三奖励 · 53 公司</title>
+    <link rel="icon" href="/branding/53-logo-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/rewards.css">
+    <script src="/rewards.js" defer></script>
+  </head>
+  <body data-page="rewards">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="paper-bg" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/rewards" aria-label="五三奖励中心首页">
+          <img class="brand-mark" src="/branding/53-logo-icon.svg" alt="" width="38" height="38">
+          <span class="brand-text">
+            <strong>53 公司</strong>
+            <span>五三奖励</span>
+          </span>
+        </a>
+
+        <nav class="topnav" aria-label="网站导航">
+          <a href="/apps">应用中心</a>
+          <a href="/">聊天室</a>
+          <a href="/todo">五三待办</a>
+          <a href="/ai">小 AI</a>
+          <a href="/rank">荣誉榜</a>
+        </nav>
+
+        <div class="account-area">
+          <span class="user-chip" id="userChip" hidden>
+            <span class="account-avatar" id="userAvatar" aria-hidden="true">?</span>
+            <span class="user-name" id="userName"></span>
+          </span>
+          <a class="login-link" id="loginLink" href="/" hidden>去登录</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section class="page-head" aria-labelledby="pageTitle">
+        <div>
+          <p class="today" id="todayLine">今天</p>
+          <h1 id="pageTitle">五三币奖励中心</h1>
+          <p class="lede">签到、做任务、攒五三币，再换点喜欢的小东西。</p>
+        </div>
+      </section>
+
+      <!-- 加载 / 未登录 / 出错 -->
+      <section class="gate-paper" id="gateCard" aria-live="polite">
+        <p class="loading" id="loadingState">正在打开奖励中心…</p>
+
+        <div class="state" id="signedOutState" hidden>
+          <p class="state-title">先登录一下</p>
+          <p>五三币和任务进度都是跟着账号走的。登录以后就能看到自己的余额、今日任务和背包。</p>
+          <a class="primary-btn state-btn" href="/">去聊天室登录</a>
+        </div>
+
+        <div class="state" id="errorState" hidden>
+          <p class="state-title">奖励中心没打开</p>
+          <p id="errorText">可能是网络不太稳。</p>
+          <button class="secondary-btn state-btn" id="retryBtn" type="button">再试一次</button>
+        </div>
+      </section>
+
+      <div class="board" id="rewardsApp" hidden>
+        <!-- 1) 余额卡 -->
+        <section class="card balance-card" id="balanceCard" aria-labelledby="balanceTitle">
+          <span class="tape tape-aqua" aria-hidden="true"></span>
+          <div class="balance-main">
+            <div class="balance-copy">
+              <p class="section-kicker" id="balanceTitle">我的五三币</p>
+              <p class="balance-figure">
+                <span class="coin-medal" aria-hidden="true">53</span>
+                <strong class="coin-number" id="coinBalance">0</strong>
+                <span class="coin-unit">五三币</span>
+                <span class="balance-delta" id="balanceDelta" hidden aria-hidden="true"></span>
+              </p>
+              <p class="balance-meta">
+                <span class="tier-chip" id="tierChip">普通同学</span>
+                <span class="balance-day" id="balanceDay">今天</span>
+              </p>
+            </div>
+
+            <div class="balance-side">
+              <div
+                class="daily-meter"
+                id="dailyMeter"
+                role="progressbar"
+                aria-label="今日已赚五三币进度"
+                aria-valuemin="0"
+                aria-valuemax="55"
+                aria-valuenow="0"
+              >
+                <p class="daily-meter-label">
+                  今日已赚 <strong id="dailyEarned">0</strong>
+                  <span class="daily-sep">/</span>
+                  每日上限 <strong id="dailyCap">55</strong>
+                </p>
+                <div class="meter" aria-hidden="true"><span class="meter-fill" id="dailyMeterFill"></span></div>
+                <p class="daily-meter-tip" id="dailyMeterTip">每天北京时间 0 点重置</p>
+              </div>
+              <button class="text-btn refresh-btn" id="refreshBtn" type="button">刷新余额</button>
+            </div>
+          </div>
+          <p class="balance-rule">所有五三币来自签到、完成任务或管理员发放；兑换后立即扣除，不可退款。</p>
+        </section>
+
+        <!-- 2) 今日任务 -->
+        <section class="card" id="tasksCard" aria-labelledby="tasksTitle">
+          <div class="card-head">
+            <div>
+              <p class="section-kicker">每日任务</p>
+              <h2 class="card-title" id="tasksTitle">今天能做点什么</h2>
+            </div>
+            <span class="card-chip" id="taskProgressChip">已领 0 / 5</span>
+          </div>
+          <ul class="task-list" id="taskList"></ul>
+          <p class="card-foot" id="tasksFoot">每天北京时间 0 点重置 · 每个任务每天只能领一次 · 全部做完一天最多 55 五三币</p>
+        </section>
+
+        <!-- 3) 兑换商店 -->
+        <section class="card" id="shopCard" aria-labelledby="shopTitle">
+          <div class="card-head">
+            <div>
+              <p class="section-kicker">兑换商店</p>
+              <h2 class="card-title" id="shopTitle">五三币能换点什么</h2>
+            </div>
+            <span class="card-chip card-chip-soft">价格公开 · 服务端扣币</span>
+          </div>
+          <ul class="shop-grid" id="shopGrid"></ul>
+          <p class="card-foot">徽章、主题、装扮买了就永久拥有，可以随时在「我的背包」里佩戴或取消；置顶卡会得到一张 7 天有效的兑换码，交给管理员在后台兑换展示。兑换后不可退款。</p>
+        </section>
+
+        <!-- 4) 我的背包 + 5) 五三币流水 -->
+        <div class="two-col">
+          <section class="card" id="backpackCard" aria-labelledby="backpackTitle">
+            <div class="card-head">
+              <div>
+                <p class="section-kicker">我的背包</p>
+                <h2 class="card-title" id="backpackTitle">已经换到的东西</h2>
+              </div>
+            </div>
+            <div class="backpack-empty" id="backpackEmpty" hidden>
+              <p>背包还是空的。</p>
+              <p class="backpack-empty-tip">先去上面的商店换一枚徽章，或者买张主题试试看。</p>
+            </div>
+            <ul class="backpack-list" id="backpackList"></ul>
+            <div class="coupon-block" id="couponBlock" hidden>
+              <h3 class="coupon-title">我的兑换券</h3>
+              <ul class="coupon-list" id="couponList"></ul>
+              <p class="coupon-note">把兑换码交给管理员，在管理后台兑换后，会在聊天室公告顶栏展示你的一句话。券从购买时算起 7 天内有效，过期作废。</p>
+            </div>
+          </section>
+
+          <section class="card" id="ledgerCard" aria-labelledby="ledgerTitle">
+            <div class="card-head">
+              <div>
+                <p class="section-kicker">五三币流水</p>
+                <h2 class="card-title" id="ledgerTitle">每一枚币从哪来、到哪去</h2>
+              </div>
+            </div>
+            <p class="inline-error" id="ledgerError" hidden>
+              流水没加载出来。
+              <button class="text-btn" id="ledgerRetryBtn" type="button">再试一次</button>
+            </p>
+            <div class="ledger-empty" id="ledgerEmpty" hidden>
+              <p>还没有流水。</p>
+              <p class="ledger-empty-tip">先去领今天的签到，马上就有第一条 +10。</p>
+            </div>
+            <ul class="ledger-list" id="ledgerList"></ul>
+            <div class="ledger-foot">
+              <span class="ledger-count" id="ledgerCount"></span>
+              <button class="secondary-btn ledger-more" id="ledgerMoreBtn" type="button" hidden>展开更多</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- 确认弹窗 -->
+    <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+      <div class="dialog-card">
+        <div class="dialog-head">
+          <div>
+            <p class="section-kicker" id="confirmKicker">确认兑换</p>
+            <h2 id="confirmTitle">兑换这件物品？</h2>
+          </div>
+          <button class="icon-close" id="confirmCloseBtn" type="button" aria-label="关闭">×</button>
+        </div>
+        <p class="confirm-text" id="confirmText"></p>
+        <p class="form-error" id="confirmError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="secondary-btn" id="confirmCancelBtn" type="button">再想想</button>
+          <button class="primary-btn" id="confirmOkBtn" type="button">确认兑换</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

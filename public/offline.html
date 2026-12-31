@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f3eee3" />
+    <meta name="robots" content="noindex" />
+    <title>网络暂时走丢了 · G5-3 聊天室</title>
+    <style>
+      /* 离线页面：不引用任何外部资源，样式和图标全部内联，保证断网时也能完整显示。 */
+      :root {
+        --paper: #f3eee3;
+        --paper-light: #fffdf7;
+        --paper-deep: #e9e1d2;
+        --ink: #1c2541;
+        --muted: #5e6985;
+        --faint: #67738e;
+        --cobalt: #2f5fff;
+        --cobalt-dark: #1b3db5;
+        --cobalt-soft: #eef2ff;
+        --coral: #bf4c32;
+        --coral-soft: #fbece7;
+        --aqua: #8fe4d1;
+        --line: #ded6c6;
+        --line-strong: #cbc2b0;
+        --font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        height: 100%;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 32px 18px calc(32px + env(safe-area-inset-bottom, 0px));
+        color: var(--ink);
+        font-family: var(--font);
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(900px 520px at 8% -12%, rgba(47, 95, 255, 0.12), transparent 62%),
+          radial-gradient(760px 460px at 108% 112%, rgba(191, 76, 50, 0.12), transparent 60%),
+          radial-gradient(rgba(28, 37, 65, 0.06) 1px, transparent 1.2px);
+        background-size: auto, auto, 22px 22px;
+        background-attachment: fixed;
+      }
+
+      .card {
+        position: relative;
+        width: min(440px, 100%);
+        padding: 46px 30px 30px;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--paper-light);
+        box-shadow:
+          0 2px 0 rgba(17, 26, 61, 0.03),
+          0 34px 64px -38px rgba(17, 26, 61, 0.55);
+        text-align: center;
+        animation: card-in 0.34s ease both;
+      }
+
+      /* 和聊天室卡片同款的“纸胶带” */
+      .card::before {
+        content: "";
+        position: absolute;
+        top: -11px;
+        left: 50%;
+        width: 86px;
+        height: 22px;
+        background: rgba(143, 228, 209, 0.72);
+        box-shadow: 0 1px 1px rgba(17, 26, 61, 0.06);
+        transform: translateX(-50%) rotate(-1.5deg);
+        pointer-events: none;
+      }
+
+      .mark {
+        position: relative;
+        width: 86px;
+        height: 86px;
+        margin: 0 auto 16px;
+        transform: rotate(-3deg);
+        filter: drop-shadow(0 14px 18px rgba(21, 46, 166, 0.3));
+      }
+
+      .mark > svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .mark-badge {
+        position: absolute;
+        right: -10px;
+        bottom: -10px;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: var(--paper-light);
+        color: var(--coral);
+        box-shadow: 0 8px 14px -10px rgba(17, 26, 61, 0.55);
+        transform: rotate(3deg);
+      }
+
+      .mark-badge svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .kicker {
+        margin: 0 0 8px;
+        color: var(--faint);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+      }
+
+      h1 {
+        margin: 0 0 14px;
+        font-size: clamp(26px, 6vw, 34px);
+        font-weight: 800;
+        line-height: 1.25;
+        letter-spacing: 0.01em;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0 0 14px;
+        padding: 4px 15px 4px 12px;
+        border-radius: 999px;
+        background: var(--coral-soft);
+        color: var(--coral);
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .pill::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 0 4px rgba(191, 76, 50, 0.14);
+      }
+
+      .desc {
+        margin: 0 auto 22px;
+        max-width: 19em;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.85;
+      }
+
+      .retry {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 168px;
+        padding: 12px 30px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--cobalt);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        box-shadow: 0 14px 26px -14px rgba(47, 95, 255, 0.75);
+        transition: background 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+      }
+
+      .retry:hover {
+        background: var(--cobalt-dark);
+        box-shadow: 0 16px 28px -14px rgba(27, 61, 181, 0.8);
+        transform: translateY(-1px);
+      }
+
+      .retry:active {
+        transform: scale(0.97);
+      }
+
+      .retry:focus-visible {
+        outline: 3px solid rgba(47, 95, 255, 0.4);
+        outline-offset: 3px;
+      }
+
+      .retry svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .status {
+        min-height: 1.7em;
+        margin: 12px 0 0;
+        color: var(--cobalt-dark);
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .tip {
+        margin: 14px 0 0;
+        padding-top: 16px;
+        border-top: 1px dashed var(--line);
+        color: var(--faint);
+        font-size: 12.5px;
+        line-height: 1.7;
+      }
+
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 420px) {
+        .card {
+          padding: 40px 20px 24px;
+          border-radius: 18px;
+        }
+
+        .mark {
+          width: 76px;
+          height: 76px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card {
+          animation: none;
+        }
+
+        .retry {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="mark" aria-hidden="true">
+        <!-- 53 公司图标（和 /branding/53-logo-icon.svg 同一套路径，内联在这里，断网也能显示） -->
+        <svg viewBox="0 0 160 160" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="offlineBadge" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#3D70FF" />
+              <stop offset="1" stop-color="#152EA6" />
+            </linearGradient>
+          </defs>
+          <rect width="160" height="160" rx="42" fill="url(#offlineBadge)" />
+          <path
+            d="M64 42 L34 42 L34 72 C40 70 46 68 52 68 C66 68 74 78 74 92 C74 106 66 117 52 117 C44 117 37 113 33 107"
+            fill="none"
+            stroke="#FFFFFF"
+            stroke-width="13"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M96 43 L110 43 C119 43 125 49 125 58 C125 67 119 73 109 74 L100 74 C120 75 131 84 131 97 C131 108 122 116 109 116 L92 116"
+            fill="none"
+            stroke="#86EAD7"
+            stroke-width="13"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="mark-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 2l20 20" />
+            <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
+            <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
+            <path d="M10.71 5.05A16 16 0 0 1 22.58 9" />
+            <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+            <path d="M12 20h.01" />
+          </svg>
+        </span>
+      </div>
+
+      <p class="kicker">G5-3 聊天室 · 53 公司</p>
+      <h1>网络暂时走丢了</h1>
+      <p class="pill">你正在离线</p>
+      <p class="desc">已打开过的页面仍可浏览；<br />恢复网络后会自动刷新。</p>
+
+      <button class="retry" id="retryBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+        重新连接
+      </button>
+
+      <p class="status" id="offlineStatus" role="status" aria-live="polite"></p>
+      <p class="tip">也可以先看看 Wi-Fi 或流量有没有打开。<br />已经打开过的聊天室页面，切回去还能继续看。</p>
+    </main>
+
+    <script>
+      (function () {
+        var button = document.getElementById('retryBtn');
+        var status = document.getElementById('offlineStatus');
+        if (button) {
+          button.addEventListener('click', function () {
+            if (status) status.textContent = '正在重新连接…';
+            window.location.reload();
+          });
+        }
+        // 网络一恢复就自动刷新，用户不用自己点。
+        window.addEventListener('online', function () {
+          if (status) status.textContent = '网络恢复了，正在刷新…';
+          window.location.reload();
+        });
+      })();
+    </script>
+  </body>
+</html>

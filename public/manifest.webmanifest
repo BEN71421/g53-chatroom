@@ -1,0 +1,81 @@
+{
+  "id": "/",
+  "name": "G5-3 聊天室 · 53 公司",
+  "short_name": "五三聊天室",
+  "description": "G5-3 班的班级聊天室：和同学聊天、收发离线通知，还能用待办、投票、小 AI 和 53 应用中心。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f3eee3",
+  "theme_color": "#f3eee3",
+  "categories": ["social", "education", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "聊天室",
+      "short_name": "聊天室",
+      "description": "回到 G5-3 班级聊天室，看看大家的新消息",
+      "url": "/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "五三待办",
+      "short_name": "待办",
+      "description": "查看和添加今天的学习待办",
+      "url": "/todo",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "五三投票",
+      "short_name": "投票",
+      "description": "发起或参与班级投票",
+      "url": "/poll",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "小 AI",
+      "short_name": "小 AI",
+      "description": "找小 AI 帮忙解答问题",
+      "url": "/ai",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "应用中心",
+      "short_name": "应用",
+      "description": "打开 53 应用中心",
+      "url": "/apps",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "奖励",
+      "short_name": "奖励",
+      "description": "查看五三币、VIP 会员和班级奖励",
+      "url": "/rewards",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

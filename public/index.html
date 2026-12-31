@@ -8,6 +8,13 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/paper.css">
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="五三聊天室" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="stylesheet" href="/pwa.css" />
   </head>
   <body data-page="chat">
     <div class="backdrop" aria-hidden="true">
@@ -29,6 +36,8 @@
         <nav class="topnav" aria-label="网站导航">
           <a class="company-apps-link" href="/apps" title="打开 53 应用中心" data-i18n-title="打开 53 应用中心">应用中心</a>
           <a href="/todo">五三待办</a>
+          <a href="/class">班级互动</a>
+          <a href="/rewards">奖励</a>
           <a href="/ai">小 AI</a>
           <a href="/admin">管理后台</a>
         </nav>
@@ -286,6 +295,17 @@
             <span class="vip-chip-coins"><span aria-hidden="true">🪙</span> <span id="vipChipCoins">0</span></span>
           </button>
           <button
+            class="icon-btn search-btn"
+            id="chatSearchBtn"
+            type="button"
+            title="搜索聊天记录"
+            aria-label="搜索聊天记录"
+            aria-controls="chatSearch"
+            aria-expanded="false"
+          >
+            <span aria-hidden="true">🔍</span>
+          </button>
+          <button
             class="icon-btn settings-btn"
             id="chatSettingsBtn"
             type="button"
@@ -301,12 +321,44 @@
           </div>
         </header>
 
+        <!-- 搜索聊天记录：点 header 的 🔍 展开 -->
+        <section class="search-panel" id="chatSearch" hidden aria-label="搜索聊天记录">
+          <div class="search-bar">
+            <span class="search-bar-icon" aria-hidden="true">🔍</span>
+            <input
+              id="chatSearchInput"
+              type="search"
+              maxlength="60"
+              autocomplete="off"
+              placeholder="搜索聊天记录：关键词或同学名字"
+              aria-label="搜索聊天记录"
+              data-i18n-placeholder="搜索聊天记录：关键词或同学名字"
+              data-i18n-aria-label="搜索聊天记录"
+            />
+            <button class="icon-btn search-close" id="chatSearchClose" type="button" aria-label="关闭搜索" title="关闭搜索">
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+          <div class="search-results" id="chatSearchResults" role="region" aria-label="搜索结果" aria-live="polite"></div>
+        </section>
+
         <div class="demo-banner" id="demoBanner" hidden data-i18n="🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。">
           🧪 本地预览模式：只在同一个浏览器里互聊（多开几个标签页试试）。要让全班用，请运行 server.js 并部署上线。
         </div>
         <div class="mute-banner" id="muteBanner" hidden data-i18n="🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。">
           🔇 你已被管理员禁言，暂时不能发言。如有疑问请联系老师。
         </div>
+        <!-- 置顶公告：管理员在后台设置，init 里带 text / by -->
+        <div class="pinned-notice" id="pinnedNotice" hidden role="status" aria-live="polite">
+          <span class="pinned-icon" aria-hidden="true">📌</span>
+          <span class="pinned-text" id="pinnedNoticeText"></span>
+          <span class="pinned-by" id="pinnedNoticeBy"></span>
+          <button class="pinned-close" id="pinnedNoticeClose" type="button" aria-label="收起置顶公告" title="收起置顶公告">
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+        <!-- @全体成员：管理员发 @全体成员 消息时短暂出现的横幅，点一下可收起 -->
+        <button class="at-all-banner" id="atAllBanner" type="button" hidden></button>
 
         <section class="messages" id="messages" aria-live="polite" aria-label="聊天消息" data-i18n-aria-label="聊天消息">
           <div class="empty-state" id="emptyState">
@@ -320,6 +372,13 @@
         <button class="new-msg-btn" id="newMsgBtn" type="button" hidden>↓ 有新消息</button>
 
         <footer class="composer">
+          <div class="reply-preview" id="replyPreview" hidden>
+            <span class="reply-preview-icon" aria-hidden="true">↩</span>
+            <span class="reply-preview-text" id="replyPreviewText"></span>
+            <button class="reply-preview-cancel" id="replyPreviewCancel" type="button" aria-label="取消回复" title="取消回复">
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
           <div class="emoji-panel" id="emojiPanel" hidden aria-label="选择表情" data-i18n-aria-label="选择表情"></div>
           <div class="mention-panel" id="mentionPicker" hidden aria-label="选择私聊对象"></div>
           <div class="composer-box">
@@ -673,5 +732,6 @@
 
     <script src="/i18n.js" defer></script>
     <script src="/app.js" defer></script>
+    <script src="/pwa.js" defer></script>
   </body>
 </html>

@@ -87,6 +87,19 @@ const els = {
   chatSub: $('chatSub'),
   demoBanner: $('demoBanner'),
   muteBanner: $('muteBanner'),
+  pinnedNotice: $('pinnedNotice'),
+  pinnedNoticeText: $('pinnedNoticeText'),
+  pinnedNoticeBy: $('pinnedNoticeBy'),
+  pinnedNoticeClose: $('pinnedNoticeClose'),
+  replyPreview: $('replyPreview'),
+  replyPreviewText: $('replyPreviewText'),
+  replyPreviewCancel: $('replyPreviewCancel'),
+  chatSearchBtn: $('chatSearchBtn'),
+  chatSearch: $('chatSearch'),
+  chatSearchInput: $('chatSearchInput'),
+  chatSearchClose: $('chatSearchClose'),
+  chatSearchResults: $('chatSearchResults'),
+  atAllBanner: $('atAllBanner'),
   messages: $('messages'),
   messageList: $('messageList'),
   emptyState: $('emptyState'),
@@ -241,6 +254,26 @@ let seenIds = new Set();
 let recallButtons = new Map(); // msgId -> { btn, time }
 let unread = 0;
 let toastTimer = null;
+// ---------- 聊天增强：置顶公告 / 回复 / 回应 / 搜索 / 已读 ----------
+const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '👏', '🔥'];
+const READ_REPORT_MIN_GAP_MS = 15000;
+let pinnedNotice = { text: '', by: '', at: 0 };
+let pinnedNoticeDismissedText = ''; // 本次页面里手动收起的公告文本（sessionStorage 不可用时的兜底）
+let replyTarget = null; // 正在回复的消息：{ id, name, text }
+let messageCache = new Map(); // 公开消息 id -> 消息对象（回复 / 已读 / 回应都要用）
+let reactionsByMessage = new Map(); // 消息 id -> [{ emoji, count, names }]
+let myReactions = new Set(); // "messageId|emoji"
+let reactionPicker = null; // 打开中的 emoji 选择器：{ el, messageId }
+let reactionPickerFor = '';
+let reactionBusy = new Set();
+let reads = new Map(); // 归一化名字 -> { name, at }
+let readReportTimer = null;
+let readReportBusy = false;
+let lastReadReportAt = 0;
+let searchTimer = null;
+let searchRequestSeq = 0;
+let atAllTimer = null;
+let documentTitleBase = '';
 let currentOnlineNames = [];
 let mentionState = null;
 let members = []; // 班级名单里的所有人：{ name, registered }
@@ -469,9 +502,17 @@ function isSendShortcut(event) {
 }
 
 function updateUnreadLabel() {
-  if (!els.newMsgBtn || unread <= 0) return;
-  els.newMsgBtn.textContent =
-    unread === 1 ? t('↓ 1 条新消息', { count: unread }) : t('↓ {count} 条新消息', { count: unread });
+  if (els.newMsgBtn && unread > 0) {
+    els.newMsgBtn.textContent =
+      unread === 1 ? t('↓ 1 条新消息', { count: unread }) : t('↓ {count} 条新消息', { count: unread });
+  }
+  updateDocumentTitle();
+}
+
+// 有未读时在标签页标题前面加 (N)，清零后恢复原标题
+function updateDocumentTitle() {
+  const base = documentTitleBase || t('G5-3 聊天室');
+  document.title = unread > 0 ? `(${unread}) ${base}` : base;
 }
 
 function updateAuthHeading() {
@@ -506,6 +547,7 @@ function updateSettingsTriggers() {
 
 function applyStaticTranslations() {
   document.title = t('G5-3 聊天室');
+  documentTitleBase = document.title;
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.getAttribute('data-i18n'));
   });
@@ -1447,6 +1489,7 @@ function scrollToBottom(smooth) {
 function hideNewMsgButton() {
   unread = 0;
   els.newMsgBtn.hidden = true;
+  updateUnreadLabel();
 }
 
 // ---------- 收到新消息的提示音（清泉叮咚） ----------
@@ -1489,6 +1532,11 @@ function appendMessage(msg, animate) {
   seenIds.add(msg.id);
   const near = isNearBottom();
   const mine = isOwnMessage(msg);
+  messageCache.set(msg.id, msg);
+  if (Array.isArray(msg.reactions)) {
+    if (msg.reactions.length) reactionsByMessage.set(msg.id, msg.reactions);
+    else reactionsByMessage.delete(msg.id);
+  }
 
   const row = document.createElement('div');
   row.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' new' : '');
@@ -1514,26 +1562,53 @@ function appendMessage(msg, animate) {
   timeEl.className = 'msg-time';
   timeEl.textContent = formatTime(msg.time);
   meta.append(nameEl, timeEl);
+  body.appendChild(meta);
+
+  // 回复引用：在气泡上方显示一条小引用（历史消息与实时消息走同一条路径）
+  if (msg.replyTo && !IS_LOCAL) body.appendChild(buildQuoteBlock(msg));
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   if (msg.kind === 'voice' && msg.voice) fillVoiceBubble(bubble, msg);
   else bubble.textContent = msg.text; // 用 textContent，天然防止 HTML 注入
+  body.appendChild(bubble);
 
-  body.append(meta, bubble);
-  if (mine && Date.now() - msg.time < RECALL_LIMIT_MS) {
+  // 表情回应区（仅服务器模式）
+  if (!IS_LOCAL) renderMessageReactions(body, msg.id);
+
+  // 悬停 / 触摸时出现的操作：回复（所有人）+ 撤回（自己的 2 分钟内消息）
+  if (!IS_LOCAL || (mine && Date.now() - msg.time < RECALL_LIMIT_MS)) {
     const actions = document.createElement('div');
     actions.className = 'msg-actions';
-    const recallBtn = document.createElement('button');
-    recallBtn.type = 'button';
-    recallBtn.className = 'recall-btn';
-    recallBtn.textContent = t('↩ 撤回');
-    recallBtn.title = t('撤回这条消息');
-    recallBtn.addEventListener('click', () => recallMessage(msg.id));
-    actions.appendChild(recallBtn);
+    if (!IS_LOCAL) {
+      const replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'reply-btn';
+      replyBtn.textContent = t('↩ 回复');
+      replyBtn.title = t('回复这条消息');
+      replyBtn.setAttribute('aria-label', t('回复 {name} 的这条消息', { name: msg.name }));
+      replyBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        beginReplyTo(msg);
+      });
+      actions.appendChild(replyBtn);
+    }
+    if (mine && Date.now() - msg.time < RECALL_LIMIT_MS) {
+      const recallBtn = document.createElement('button');
+      recallBtn.type = 'button';
+      recallBtn.className = 'recall-btn';
+      recallBtn.textContent = t('↩ 撤回');
+      recallBtn.title = t('撤回这条消息');
+      recallBtn.addEventListener('click', () => recallMessage(msg.id));
+      actions.appendChild(recallBtn);
+      recallButtons.set(msg.id, { btn: recallBtn, time: msg.time });
+    }
     body.appendChild(actions);
-    recallButtons.set(msg.id, { btn: recallBtn, time: msg.time });
   }
+
+  // 自己的消息下方显示「已读 N」（N > 0 才显示）
+  if (!IS_LOCAL && mine) updateReadBadge(body, msg.time);
+
   row.append(avatar, body);
   els.messageList.appendChild(row);
   renderEmpty();
@@ -1549,7 +1624,10 @@ function appendMessage(msg, animate) {
     }
   }
   // 只有实时收到别人发的公开消息才响；自己发的和历史记录不响
-  if (animate && !mine) playNotifySound();
+  if (animate && !mine) {
+    playNotifySound();
+    scheduleReadReport(1500, true);
+  }
 }
 
 function appendPrivateMessage(msg, animate) {
@@ -1644,11 +1722,17 @@ function appendPrivateMessage(msg, animate) {
 function removeMessage(id) {
   if (!id) return;
   if (voiceAudioId === id) stopVoicePlayback();
+  if (reactionPickerFor === id) closeReactionPicker();
   for (const row of [...els.messageList.children]) {
     if (row.dataset && row.dataset.id === id) row.remove();
   }
   seenIds.delete(id);
   recallButtons.delete(id);
+  messageCache.delete(id);
+  reactionsByMessage.delete(id);
+  for (const key of [...myReactions]) {
+    if (key.startsWith(`${id}|`)) myReactions.delete(key);
+  }
   renderEmpty();
 }
 
@@ -1737,6 +1821,13 @@ function connect() {
   setConnected(false, 'connecting');
   seenIds = new Set();
   recallButtons.clear();
+  messageCache = new Map();
+  reactionsByMessage = new Map();
+  myReactions = new Set();
+  reads = new Map();
+  closeReactionPicker();
+  clearReplyTarget();
+  hideAtAllBanner();
   els.messageList.innerHTML = '';
   renderEmpty();
   hideNewMsgButton();
@@ -1766,7 +1857,23 @@ function connect() {
     }
     stopVoicePlayback();
     seenIds = new Set();
+    messageCache = new Map();
+    closeReactionPicker();
+    hideAtAllBanner();
     els.messageList.innerHTML = '';
+    // 聊天增强：置顶公告 / 已读进度 / 表情回应
+    setPinnedNotice(data.pinnedNotice || { text: '', by: '', at: 0 });
+    loadReads(data.reads);
+    reactionsByMessage = new Map();
+    if (data.reactions && typeof data.reactions === 'object') {
+      for (const [id, list] of Object.entries(data.reactions)) {
+        const clean = cleanReactionList(list);
+        if (clean.length) reactionsByMessage.set(String(id), clean);
+      }
+    }
+    myReactions = new Set(
+      (Array.isArray(data.myReactions) ? data.myReactions : []).map((key) => String(key)),
+    );
     myPrivateMessages = [];
     (data.privateMessages || []).forEach(addMyPrivateMessage);
     const combined = [
@@ -1787,11 +1894,121 @@ function connect() {
     syncPushSubscriptionToAccount();
     scrollToBottom(false);
     els.input.focus();
+    scheduleReadReport(1200, false);
   });
 
   source.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
     appendMessage(msg, true);
+  });
+
+  // 表情回应：reactions 是该消息的最新全量
+  source.addEventListener('reaction', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || !data.messageId) return;
+    if (data.by && me.name && normalizeNameKey(data.by) === normalizeNameKey(me.name)) {
+      const key = `${data.messageId}|${data.emoji}`;
+      if (data.added) myReactions.add(key);
+      else myReactions.delete(key);
+    }
+    applyReactions(data.messageId, data.reactions);
+  });
+
+  // 已读进度：某个同学读到了 at 这个时间
+  source.addEventListener('read', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || !data.name) return;
+    setReadEntry(data.name, data.at);
+    refreshReadCounts();
+  });
+
+  // 置顶公告：管理员设置 / 取消置顶
+  source.addEventListener('pinnedNotice', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    const text = String(data.text || '');
+    setPinnedNotice({
+      text,
+      by: text && text === pinnedNotice.text ? pinnedNotice.by : '',
+      at: Date.now(),
+    });
+  });
+
+  // @全体成员：管理员发出的公开消息（消息本身会另走 message 事件）
+  source.addEventListener('atAll', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    if (me.name && data.from && normalizeNameKey(data.from) === normalizeNameKey(me.name)) return;
+    const text = `📢 ${data.from || t('管理员')} @全体成员：${String(data.text || '')}`;
+    showAtAllBanner(text);
+    toast(text);
+    playNotifySound();
+  });
+
+  // 待办提醒（只推给本人）
+  source.addEventListener('todoReminder', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data) return;
+    const text = String(data.text || '').trim();
+    if (text) toast(text);
+    try {
+      if (text && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+        const notice = new Notification('五三待办提醒', {
+          body: text,
+          icon: '/branding/53-logo-icon.png',
+          tag: `todo-${data.id || ''}`,
+        });
+        notice.onclick = () => {
+          try {
+            window.focus();
+          } catch {
+            // ignore
+          }
+        };
+      }
+    } catch {
+      // 浏览器不支持系统通知时忽略（不会主动申请权限）
+    }
+  });
+
+  // 班级共享任务：新建时如果指派给我或者没指派，就提示一下
+  source.addEventListener('sharedTodo', (event) => {
+    let data = null;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (!data || data.action !== 'created' || !data.task) return;
+    const task = data.task;
+    const assignee = String(task.assignee || '').trim();
+    if (assignee && me.name && normalizeNameKey(assignee) !== normalizeNameKey(me.name)) return;
+    toast(t('📋 新班级任务：{title}', { title: String(task.title || '') }));
   });
 
   source.addEventListener('privateMessage', (event) => {
@@ -1879,6 +2096,10 @@ function connect() {
       else if (row.classList && row.classList.contains('sys-msg')) row.remove();
     }
     recallButtons.clear();
+    closeReactionPicker();
+    messageCache.clear();
+    reactionsByMessage.clear();
+    myReactions.clear();
     hideNewMsgButton();
     addNotice(localizeMessage(data.notice || t('管理员清空了聊天记录')));
     renderEmpty();
@@ -2421,6 +2642,549 @@ async function removeAvatar() {
   }
 }
 
+// ============================================================
+// 聊天增强（前端）：置顶公告 / 回复引用 / 表情回应 / 搜索 / 已读 / @全体成员
+// 这些功能都依赖服务端接口，IS_LOCAL（单文件本地预览）时全部优雅跳过。
+// ============================================================
+
+// ---------- 置顶公告 ----------
+function hashPinnedText(text) {
+  const value = String(text ?? '');
+  let hash = 5381;
+  for (let i = 0; i < value.length; i += 1) hash = ((hash << 5) + hash + value.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
+function pinnedDismissKey(text) {
+  return `g5-3-pinned-dismissed:${hashPinnedText(text)}`;
+}
+
+function isPinnedNoticeDismissed(text) {
+  if (!text) return false;
+  if (pinnedNoticeDismissedText && pinnedNoticeDismissedText === text) return true;
+  try {
+    return sessionStorage.getItem(pinnedDismissKey(text)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function renderPinnedNotice() {
+  const box = els.pinnedNotice;
+  if (!box) return;
+  const text = String((pinnedNotice && pinnedNotice.text) || '').trim();
+  const by = String((pinnedNotice && pinnedNotice.by) || '').trim();
+  if (!text || isPinnedNoticeDismissed(text)) {
+    box.hidden = true;
+    return;
+  }
+  if (els.pinnedNoticeText) els.pinnedNoticeText.textContent = text; // 只用 textContent，公告内容不会变成 HTML
+  if (els.pinnedNoticeBy) els.pinnedNoticeBy.textContent = `— ${by || t('管理员')}`;
+  box.hidden = false;
+}
+
+function setPinnedNotice(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  pinnedNotice = {
+    text: String(source.text || ''),
+    by: String(source.by || ''),
+    at: Number(source.at) || 0,
+  };
+  renderPinnedNotice();
+}
+
+function dismissPinnedNotice() {
+  const text = String((pinnedNotice && pinnedNotice.text) || '').trim();
+  if (text) {
+    pinnedNoticeDismissedText = text;
+    try {
+      sessionStorage.setItem(pinnedDismissKey(text), '1');
+    } catch {
+      // 浏览器禁用 sessionStorage 时只用内存里的标记
+    }
+  }
+  renderPinnedNotice();
+}
+
+// ---------- 回复引用 ----------
+function replySummaryOf(msg) {
+  const raw = String((msg && msg.text) ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (raw.length <= 120) return raw;
+  return `${raw.slice(0, 120)}…`;
+}
+
+function buildQuoteBlock(msg) {
+  const quote = document.createElement('div');
+  quote.className = 'msg-quote';
+  const label = document.createElement('span');
+  label.className = 'msg-quote-label';
+  label.textContent = `↪ 回复 @${msg.replyName || t('同学')}`;
+  const text = document.createElement('span');
+  text.className = 'msg-quote-text';
+  text.textContent = `：${msg.replyText || ''}`;
+  quote.append(label, text);
+  return quote;
+}
+
+function renderReplyPreview() {
+  if (!els.replyPreview) return;
+  if (!replyTarget) {
+    els.replyPreview.hidden = true;
+    if (els.replyPreviewText) els.replyPreviewText.textContent = '';
+    return;
+  }
+  if (els.replyPreviewText) {
+    els.replyPreviewText.textContent = t('回复 @{name}：{text}', {
+      name: replyTarget.name,
+      text: replyTarget.text || '…',
+    });
+  }
+  els.replyPreview.hidden = false;
+}
+
+function setReplyTarget(target) {
+  replyTarget =
+    target && target.id
+      ? {
+          id: String(target.id),
+          name: String(target.name || t('同学')),
+          text: replySummaryOf({ text: target.text }),
+        }
+      : null;
+  renderReplyPreview();
+  if (replyTarget && els.input && !els.input.disabled) els.input.focus();
+}
+
+function clearReplyTarget() {
+  if (!replyTarget && (!els.replyPreview || els.replyPreview.hidden)) return;
+  replyTarget = null;
+  renderReplyPreview();
+}
+
+function beginReplyTo(msg) {
+  if (!msg || !msg.id) return;
+  if (IS_LOCAL) {
+    toast(t('本地预览模式暂不支持回复引用'));
+    return;
+  }
+  setReplyTarget({ id: msg.id, name: msg.name || t('同学'), text: msg.text || '' });
+}
+
+// ---------- 表情回应 ----------
+function directChildByClass(parent, className) {
+  if (!parent) return null;
+  for (const child of parent.children) {
+    if (child.classList && child.classList.contains(className)) return child;
+  }
+  return null;
+}
+
+function cleanReactionList(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((item) => item && item.emoji && Number(item.count) > 0)
+    .map((item) => ({
+      emoji: String(item.emoji),
+      count: Number(item.count) || 0,
+      names: Array.isArray(item.names) ? item.names.map((name) => String(name)).filter(Boolean) : [],
+    }));
+}
+
+function reactionsForMessage(messageId) {
+  const list = reactionsByMessage.get(messageId);
+  return Array.isArray(list) ? list : [];
+}
+
+function isMyReaction(messageId, emoji) {
+  return myReactions.has(`${messageId}|${emoji}`);
+}
+
+function reactionNamesTitle(item) {
+  const names = Array.isArray(item.names) ? item.names.filter(Boolean) : [];
+  const label = names.slice(0, 8).join('、');
+  if (!label) return t('{emoji} 回应', { emoji: item.emoji });
+  return item.count > names.length ? `${label} 等 ${item.count} 人` : label;
+}
+
+function findMessageRow(id) {
+  if (!id) return null;
+  for (const row of els.messageList.children) {
+    if (row.dataset && row.dataset.id === id) return row;
+  }
+  return null;
+}
+
+function closeReactionPicker() {
+  if (reactionPicker && reactionPicker.el && reactionPicker.el.parentNode) {
+    reactionPicker.el.parentNode.removeChild(reactionPicker.el);
+  }
+  reactionPicker = null;
+  reactionPickerFor = '';
+  for (const btn of els.messageList.querySelectorAll('.msg-react-add')) {
+    btn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleReactionPicker(messageId, body) {
+  if (reactionPickerFor === messageId) {
+    closeReactionPicker();
+    return;
+  }
+  closeReactionPicker();
+  const zone = directChildByClass(body, 'msg-reactions');
+  if (!zone) return;
+  const picker = document.createElement('div');
+  picker.className = 'reaction-picker';
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', t('选择表情回应'));
+  for (const emoji of REACTION_EMOJIS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'reaction-picker-btn' + (isMyReaction(messageId, emoji) ? ' is-mine' : '');
+    btn.textContent = emoji;
+    btn.title = t('回应 {emoji}', { emoji });
+    btn.setAttribute('aria-label', t('回应 {emoji}', { emoji }));
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeReactionPicker();
+      toggleReaction(messageId, emoji);
+    });
+    picker.appendChild(btn);
+  }
+  picker.addEventListener('click', (event) => event.stopPropagation());
+  zone.appendChild(picker);
+  reactionPicker = { el: picker, messageId };
+  reactionPickerFor = messageId;
+  const addBtn = zone.querySelector('.msg-react-add');
+  if (addBtn) addBtn.setAttribute('aria-expanded', 'true');
+}
+
+// 在消息气泡下方渲染 / 刷新回应区（.msg-reactions）
+function renderMessageReactions(body, messageId) {
+  if (!body || !messageId) return;
+  if (reactionPickerFor === messageId) closeReactionPicker();
+  let zone = directChildByClass(body, 'msg-reactions');
+  if (!zone) {
+    zone = document.createElement('div');
+    zone.className = 'msg-reactions';
+    const actions = directChildByClass(body, 'msg-actions');
+    if (actions) body.insertBefore(zone, actions);
+    else body.appendChild(zone);
+  }
+  zone.textContent = '';
+  for (const item of reactionsForMessage(messageId)) {
+    const mine = isMyReaction(messageId, item.emoji);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'reaction-chip' + (mine ? ' is-mine' : '');
+    chip.dataset.emoji = item.emoji;
+    chip.title = reactionNamesTitle(item);
+    chip.setAttribute('aria-pressed', String(mine));
+    const emojiEl = document.createElement('span');
+    emojiEl.className = 'reaction-emoji';
+    emojiEl.textContent = item.emoji;
+    const countEl = document.createElement('span');
+    countEl.className = 'reaction-count';
+    countEl.textContent = String(item.count);
+    chip.append(emojiEl, countEl);
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleReaction(messageId, item.emoji);
+    });
+    zone.appendChild(chip);
+  }
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'msg-react-add';
+  addBtn.textContent = '＋';
+  addBtn.title = t('添加表情回应');
+  addBtn.setAttribute('aria-label', t('添加表情回应'));
+  addBtn.setAttribute('aria-haspopup', 'true');
+  addBtn.setAttribute('aria-expanded', String(reactionPickerFor === messageId));
+  addBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggleReactionPicker(messageId, body);
+  });
+  zone.appendChild(addBtn);
+}
+
+function applyReactions(messageId, list) {
+  if (!messageId) return;
+  const clean = cleanReactionList(list);
+  if (clean.length) reactionsByMessage.set(messageId, clean);
+  else reactionsByMessage.delete(messageId);
+  const cached = messageCache.get(messageId);
+  if (cached) cached.reactions = clean;
+  const row = findMessageRow(messageId);
+  if (row) renderMessageReactions(row.querySelector('.msg-body'), messageId);
+}
+
+async function toggleReaction(messageId, emoji) {
+  if (IS_LOCAL || !messageId || !emoji) return;
+  const key = `${messageId}|${emoji}`;
+  if (reactionBusy.has(key)) return;
+  reactionBusy.add(key);
+  try {
+    const response = await fetch(`/api/messages/${encodeURIComponent(messageId)}/react`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emoji }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('回应没有成功，请稍后再试')));
+    if (data.reacted) myReactions.add(key);
+    else myReactions.delete(key);
+    if (Array.isArray(data.reactions)) applyReactions(messageId, data.reactions);
+  } catch (error) {
+    toast(localizeMessage(error.message || t('回应没有成功，请稍后再试')));
+  } finally {
+    reactionBusy.delete(key);
+  }
+}
+
+// ---------- 已读进度（近似） ----------
+function loadReads(list) {
+  reads = new Map();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || !item.name) continue;
+    const key = normalizeNameKey(item.name);
+    const time = Number(item.at) || 0;
+    if (!key || !time) continue;
+    const existing = reads.get(key);
+    if (existing && existing.at >= time) continue;
+    reads.set(key, { name: String(item.name), at: time });
+  }
+  refreshReadCounts();
+}
+
+function setReadEntry(name, at) {
+  const key = normalizeNameKey(name);
+  const time = Number(at) || 0;
+  if (!key || !time) return;
+  const existing = reads.get(key);
+  if (existing && existing.at >= time) return;
+  reads.set(key, { name: String(name), at: time });
+}
+
+// N = 除自己以外，已读时间 >= 这条消息时间的同学数
+function readCountFor(time) {
+  const stamp = Number(time) || 0;
+  if (!stamp || !me.name) return 0;
+  const selfKey = normalizeNameKey(me.name);
+  let count = 0;
+  for (const [key, entry] of reads) {
+    if (key === selfKey) continue;
+    if (entry && entry.at >= stamp) count += 1;
+  }
+  return count;
+}
+
+function updateReadBadge(body, time) {
+  if (!body) return;
+  const count = readCountFor(time);
+  let badge = directChildByClass(body, 'msg-read');
+  if (count <= 0) {
+    if (badge) badge.remove();
+    return;
+  }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'msg-read is-read';
+    body.appendChild(badge);
+  }
+  badge.textContent = t('已读 {count}', { count });
+}
+
+function refreshReadCounts() {
+  for (const row of els.messageList.children) {
+    if (!row.classList || !row.classList.contains('msg')) continue;
+    if (row.classList.contains('private') || !row.classList.contains('mine')) continue;
+    const id = row.dataset && row.dataset.id;
+    const msg = id ? messageCache.get(id) : null;
+    if (!msg) continue;
+    updateReadBadge(row.querySelector('.msg-body'), msg.time);
+  }
+}
+
+function readReportAllowed() {
+  if (IS_LOCAL || !connected || !me.name) return false;
+  if (document.visibilityState !== 'visible') return false;
+  if (typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
+  return true;
+}
+
+async function postReadNow(force) {
+  if (!readReportAllowed() || readReportBusy) return;
+  const now = Date.now();
+  if (!force && now - lastReadReportAt < READ_REPORT_MIN_GAP_MS) return;
+  readReportBusy = true;
+  lastReadReportAt = now;
+  try {
+    await fetch('/api/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    // 已读进度只是锦上添花，网络抖动时静默忽略
+  } finally {
+    readReportBusy = false;
+  }
+}
+
+function scheduleReadReport(delay, force) {
+  if (IS_LOCAL || !connected || !me.name) return;
+  if (readReportTimer) clearTimeout(readReportTimer);
+  readReportTimer = setTimeout(() => {
+    readReportTimer = null;
+    postReadNow(Boolean(force));
+  }, Math.max(0, Number(delay) || 0));
+}
+
+// ---------- 搜索聊天记录 ----------
+function setSearchPanelOpen(open) {
+  if (!els.chatSearch) return;
+  const next = Boolean(open) && !IS_LOCAL;
+  els.chatSearch.hidden = !next;
+  if (els.chatSearchBtn) {
+    els.chatSearchBtn.setAttribute('aria-expanded', String(next));
+    els.chatSearchBtn.classList.toggle('is-active', next);
+  }
+  if (next) {
+    setTimeout(() => {
+      if (els.chatSearchInput) els.chatSearchInput.focus();
+    }, 30);
+    if (els.chatSearchInput && els.chatSearchInput.value.trim()) scheduleSearch();
+  }
+}
+
+function scheduleSearch() {
+  if (!els.chatSearchInput) return;
+  clearTimeout(searchTimer);
+  const query = els.chatSearchInput.value.trim();
+  if (!query) {
+    searchRequestSeq += 1;
+    renderSearchResults([], '', '');
+    return;
+  }
+  searchTimer = setTimeout(() => {
+    searchTimer = null;
+    runSearch(query);
+  }, 300);
+}
+
+async function runSearch(rawQuery) {
+  const query = String(rawQuery ?? '').trim();
+  if (!query || IS_LOCAL) return;
+  const seq = ++searchRequestSeq;
+  try {
+    const response = await fetch(`/api/messages/search?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== searchRequestSeq) return;
+    if (!response.ok) throw new Error(localizeMessage(data.error || t('搜索失败，请稍后再试')));
+    renderSearchResults(Array.isArray(data.results) ? data.results : [], query, '');
+  } catch (error) {
+    if (seq !== searchRequestSeq) return;
+    renderSearchResults([], query, localizeMessage(error.message || t('搜索失败，请稍后再试')));
+  }
+}
+
+// 结果全部用 createElement + textContent 构建，用户文本不会进入 innerHTML
+function renderSearchResults(results, query, errorText) {
+  const box = els.chatSearchResults;
+  if (!box) return;
+  box.textContent = '';
+  if (errorText) {
+    const failed = document.createElement('p');
+    failed.className = 'search-empty';
+    failed.textContent = errorText;
+    box.appendChild(failed);
+    return;
+  }
+  if (!query) {
+    const hint = document.createElement('p');
+    hint.className = 'search-empty';
+    hint.textContent = t('输入关键词，搜索最近 300 条公开聊天记录');
+    box.appendChild(hint);
+    return;
+  }
+  if (!results.length) {
+    const empty = document.createElement('p');
+    empty.className = 'search-empty';
+    empty.textContent = t('没有找到和「{query}」有关的消息', { query });
+    box.appendChild(empty);
+    return;
+  }
+  for (const item of results) {
+    if (!item || !item.id) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-result';
+    btn.dataset.id = String(item.id);
+    const time = document.createElement('span');
+    time.className = 'search-result-time';
+    time.textContent = formatTime(item.time);
+    const name = document.createElement('span');
+    name.className = 'search-result-name';
+    name.textContent = String(item.name || '');
+    const text = document.createElement('span');
+    text.className = 'search-result-text';
+    text.textContent = String(item.text || '');
+    btn.append(time, name, text);
+    box.appendChild(btn);
+  }
+}
+
+function jumpToSearchResult(id) {
+  if (!id) return;
+  const row = findMessageRow(id);
+  if (!row) {
+    toast(t('这条消息不在当前加载的记录里'));
+    return;
+  }
+  try {
+    row.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  } catch {
+    row.scrollIntoView();
+  }
+  row.classList.remove('search-flash');
+  void row.offsetWidth; // 强制回流，让高亮动画能重新播放
+  row.classList.add('search-flash');
+  setTimeout(() => row.classList.remove('search-flash'), 1800);
+}
+
+// ---------- @全体成员 横幅 ----------
+function showAtAllBanner(text) {
+  if (!els.atAllBanner) return;
+  els.atAllBanner.textContent = text;
+  els.atAllBanner.hidden = false;
+  clearTimeout(atAllTimer);
+  atAllTimer = setTimeout(() => {
+    if (els.atAllBanner) els.atAllBanner.hidden = true;
+  }, 10000);
+}
+
+function hideAtAllBanner() {
+  clearTimeout(atAllTimer);
+  if (els.atAllBanner) els.atAllBanner.hidden = true;
+}
+
+// 离开聊天 / 退出登录时把聊天增强的本地状态清干净
+function resetChatExtras() {
+  clearReplyTarget();
+  closeReactionPicker();
+  setSearchPanelOpen(false);
+  hideAtAllBanner();
+  pinnedNotice = { text: '', by: '', at: 0 };
+  renderPinnedNotice();
+  reads = new Map();
+  messageCache = new Map();
+  reactionsByMessage = new Map();
+  myReactions = new Set();
+  reactionBusy = new Set();
+}
+
 // ---------- 发送消息 ----------
 async function sendMessage() {
   if (!connected || sending || muted) return;
@@ -2452,18 +3216,33 @@ async function sendMessage() {
   sending = true;
   updateSendButton();
   try {
+    const payload = { cid: me.cid, text };
+    // 回复引用只针对公开消息；私聊（@同学）时服务端会忽略 replyTo
+    if (replyTarget && replyTarget.id) payload.replyTo = replyTarget.id;
     const response = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cid: me.cid, text }),
+      body: JSON.stringify(payload),
     });
     const data = await response.json().catch(() => ({}));
+    // 202 + aiPending：小 AI 在群里接下了这个问题，不算失败
+    if (response.status === 202 && data && data.aiPending) {
+      els.input.value = '';
+      autoGrow();
+      els.input.focus();
+      els.emojiPanel.hidden = true;
+      hideMentionPicker();
+      clearReplyTarget();
+      toast(t('🤖 小 AI 正在思考，马上回复…'));
+      return;
+    }
     if (!response.ok) throw new Error(localizeMessage(data.error || t('消息没发出去，再试一次吧')));
     els.input.value = '';
     autoGrow();
     els.input.focus();
     els.emojiPanel.hidden = true;
     hideMentionPicker();
+    clearReplyTarget();
   } catch (error) {
     const message = localizeMessage(error.message || t('发送失败，请检查网络'));
     if (message.includes('禁言') || /\bmuted\b/i.test(message)) setMuted(true);
@@ -2629,6 +3408,7 @@ function showLanding() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  resetChatExtras();
   renderLandingAccount();
   renderLandingVipSummary();
   updateSettingsTriggers();
@@ -2759,6 +3539,7 @@ function goHome() {
   hideMentionPicker();
   closePrivateChat();
   closeSidebar();
+  resetChatExtras();
   els.blockedModal.hidden = true;
   els.emojiPanel.hidden = true;
   landingLoggedIn = true;
@@ -2813,6 +3594,7 @@ function leaveChat() {
   updateAvatarControls();
   hideMentionPicker();
   closePrivateChat();
+  resetChatExtras();
   members = [];
   myPrivateMessages = [];
   renderMembers();
@@ -3998,6 +4780,29 @@ function bindEvents() {
   });
   els.privateChatSendBtn.addEventListener('click', sendPrivateChatMessage);
 
+  // 聊天增强：置顶公告收起 / 取消回复 / 搜索聊天记录 / @全体成员横幅
+  els.pinnedNoticeClose?.addEventListener('click', dismissPinnedNotice);
+  els.replyPreviewCancel?.addEventListener('click', clearReplyTarget);
+  els.chatSearchBtn?.addEventListener('click', () => {
+    setSearchPanelOpen(Boolean(els.chatSearch && els.chatSearch.hidden));
+  });
+  els.chatSearchClose?.addEventListener('click', () => setSearchPanelOpen(false));
+  els.chatSearchInput?.addEventListener('input', scheduleSearch);
+  els.chatSearchInput?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      runSearch(els.chatSearchInput.value);
+    }
+  });
+  els.chatSearchResults?.addEventListener('click', (event) => {
+    const target = event.target;
+    const button = target && typeof target.closest === 'function' ? target.closest('.search-result') : null;
+    if (button && button.dataset.id) jumpToSearchResult(button.dataset.id);
+  });
+  els.atAllBanner?.addEventListener('click', hideAtAllBanner);
+
   els.emojiBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     els.emojiPanel.hidden = !els.emojiPanel.hidden;
@@ -4013,6 +4818,9 @@ function bindEvents() {
       !els.input.contains(event.target)
     ) {
       hideMentionPicker();
+    }
+    if (reactionPicker && reactionPicker.el && !reactionPicker.el.contains(event.target)) {
+      closeReactionPicker();
     }
   });
 
@@ -4038,6 +4846,14 @@ function bindEvents() {
         stopVoiceRecording(false);
         return;
       }
+      if (reactionPicker) {
+        closeReactionPicker();
+        return;
+      }
+      if (els.chatSearch && !els.chatSearch.hidden) {
+        setSearchPanelOpen(false);
+        return;
+      }
       if (!els.vipModal.hidden) {
         closeVipModal();
         return;
@@ -4055,7 +4871,16 @@ function bindEvents() {
         els.nameModal.hidden = true;
         els.nameError.hidden = true;
       }
+      if (replyTarget) clearReplyTarget();
     }
+  });
+
+  // 回到页面 / 窗口重新聚焦时上报已读（15 秒内只报一次）
+  window.addEventListener('focus', () => {
+    postReadNow(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') postReadNow(false);
   });
 
   window.addEventListener('storage', (event) => {
@@ -4130,6 +4955,10 @@ async function init() {
     els.membersHead.hidden = true;
     els.memberList.innerHTML = '';
     els.privateChatPanel.hidden = true;
+    // 单文件预览版没有服务端：搜索聊天记录这类增强入口直接隐藏
+    if (els.chatSearchBtn) els.chatSearchBtn.hidden = true;
+    if (els.chatSearch) els.chatSearch.hidden = true;
+    if (els.pinnedNotice) els.pinnedNotice.hidden = true;
     els.input.placeholder = t('说点什么吧…');
     updateSettingsTriggers();
     hideMentionPicker();
