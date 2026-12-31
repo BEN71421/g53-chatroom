@@ -53,6 +53,10 @@ const els = {
   signupConfirm: $('signupConfirm'),
   signupError: $('signupError'),
   signupSubmit: $('signupSubmit'),
+  signupCodeField: $('signupCodeField'),
+  signupCode: $('signupCode'),
+  signupPolicyNote: $('signupPolicyNote'),
+  signupSuccess: $('signupSuccess'),
   toLoginBtn: $('toLoginBtn'),
   authLoginForm: $('authLoginForm'),
   loginName: $('loginName'),
@@ -279,6 +283,7 @@ let callState = {
 };
 let callRingContext = null;
 let pushRegistration = null;
+let signupInfo = { mode: 'open', requiresCode: false, requiresApproval: false };
 
 // 同一浏览器多个标签页共享登录 Cookie：账号变化时通知其他标签页重新核对身份
 try {
@@ -2629,6 +2634,41 @@ function showLanding() {
   updateSettingsTriggers();
 }
 
+async function refreshSignupInfo() {
+  if (IS_LOCAL) {
+    signupInfo = { mode: 'open', requiresCode: false, requiresApproval: false };
+    applySignupInfoUI();
+    return;
+  }
+  try {
+    const response = await fetch('/api/signup-info', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data && data.ok) {
+      signupInfo = {
+        mode: ['open', 'code', 'approval'].includes(data.mode) ? data.mode : 'open',
+        requiresCode: Boolean(data.requiresCode),
+        requiresApproval: Boolean(data.requiresApproval),
+      };
+    } else {
+      signupInfo = { mode: 'open', requiresCode: false, requiresApproval: false };
+    }
+  } catch {
+    signupInfo = { mode: 'open', requiresCode: false, requiresApproval: false };
+  }
+  applySignupInfoUI();
+}
+
+function applySignupInfoUI() {
+  if (!els.signupCodeField || !els.signupPolicyNote) return;
+  els.signupCodeField.hidden = !signupInfo.requiresCode;
+  els.signupPolicyNote.hidden = signupInfo.mode === 'open';
+  els.signupPolicyNote.textContent = signupInfo.requiresApproval
+    ? '提交注册申请后，需要管理员确认是你本人才能登录；请记住你设置的密码。'
+    : signupInfo.requiresCode
+      ? '注册需要填写管理员或老师告诉你的注册口令。'
+      : '';
+}
+
 function showAuth(mode) {
   const isSignup = mode === 'signup';
   authMode = isSignup ? 'signup' : 'login';
@@ -2640,10 +2680,13 @@ function showAuth(mode) {
   els.signupForm.hidden = !isSignup;
   els.authLoginForm.hidden = isSignup;
   els.signupError.hidden = true;
+  if (els.signupSuccess) els.signupSuccess.hidden = true;
   els.loginError.hidden = true;
   if (isSignup) {
     els.signupPassword.value = '';
     els.signupConfirm.value = '';
+    if (els.signupCode) els.signupCode.value = '';
+    refreshSignupInfo();
     setTimeout(() => els.signupName.focus(), 50);
   } else {
     els.loginPassword.value = '';
@@ -2864,7 +2907,9 @@ async function handleSignupSubmit(event) {
   const name = els.signupName.value.replace(/\s+/g, ' ').trim();
   const password = els.signupPassword.value;
   const confirmPassword = els.signupConfirm.value;
+  const signupCode = els.signupCode ? els.signupCode.value.trim() : '';
   els.signupError.hidden = true;
+  if (els.signupSuccess) els.signupSuccess.hidden = true;
   if (!name) {
     els.signupError.textContent = t('请输入你的真实英文名（首字母要大写，例如 Karl）');
     els.signupError.hidden = false;
@@ -2880,16 +2925,37 @@ async function handleSignupSubmit(event) {
     els.signupError.hidden = false;
     return;
   }
+  if (signupInfo.requiresCode && !signupCode) {
+    els.signupError.textContent = t('请输入注册口令');
+    els.signupError.hidden = false;
+    return;
+  }
+  const signupPayload = { name, password, confirmPassword, role: authRole };
+  if (signupInfo.requiresCode || signupCode) signupPayload.signupCode = signupCode;
   const data = await submitAuth(
     '/api/auth/signup',
-    { name, password, confirmPassword, role: authRole },
+    signupPayload,
     els.signupError,
     els.signupSubmit,
   );
   if (!data) return;
+  if (data.pending) {
+    els.signupName.value = '';
+    els.signupPassword.value = '';
+    els.signupConfirm.value = '';
+    if (els.signupCode) els.signupCode.value = '';
+    const pendingMessage = data.message || t('注册申请已提交，等管理员批准后就能登录啦。');
+    if (els.signupSuccess) {
+      els.signupSuccess.textContent = pendingMessage;
+      els.signupSuccess.hidden = false;
+    }
+    toast(pendingMessage);
+    return;
+  }
   els.signupName.value = '';
   els.signupPassword.value = '';
   els.signupConfirm.value = '';
+  if (els.signupCode) els.signupCode.value = '';
   if (data.admin) {
     notifyAuthChanged(data.name || name || '');
     window.location.href = '/admin';
@@ -4035,7 +4101,10 @@ async function init() {
   updateMeUI();
   renderOnline([]);
   renderEmpty();
-  if (!IS_LOCAL) ensurePushRegistered();
+  if (!IS_LOCAL) {
+    ensurePushRegistered();
+    refreshSignupInfo();
+  }
 
   // 撤回按钮只在发出后 2 分钟内显示
   setInterval(() => {

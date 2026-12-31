@@ -4350,3 +4350,30 @@ html[data-reduce-motion="true"] *::after {
     animation: none;
   }
 }
+
+/* ---------- 注册保护提示 ---------- */
+.signup-code-field {
+  margin-top: 2px;
+}
+
+.signup-policy-note {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(47, 95, 255, 0.07);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.signup-success {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(25, 169, 116, 0.28);
+  border-radius: 10px;
+  background: rgba(25, 169, 116, 0.1);
+  color: #0b6b4a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.65;
+}

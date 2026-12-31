@@ -155,6 +155,12 @@
           <input id="signupPassword" type="password" maxlength="64" autocomplete="new-password" placeholder="设置密码（至少 6 位）" aria-label="设置密码" data-i18n-placeholder="设置密码（至少 6 位）" data-i18n-aria-label="设置密码">
           <label class="field-label" for="signupConfirm" data-i18n="确认密码">确认密码</label>
           <input id="signupConfirm" type="password" maxlength="64" autocomplete="new-password" placeholder="再输入一次密码" aria-label="确认密码" data-i18n-placeholder="再输入一次密码" data-i18n-aria-label="确认密码">
+          <div class="signup-code-field" id="signupCodeField" hidden>
+            <label class="field-label" for="signupCode">注册口令</label>
+            <input id="signupCode" type="text" maxlength="40" autocomplete="off" placeholder="请向管理员或老师要注册口令" aria-label="注册口令">
+          </div>
+          <p class="signup-policy-note" id="signupPolicyNote" hidden></p>
+          <p class="signup-success" id="signupSuccess" role="status" hidden></p>
           <p class="form-error" id="signupError" hidden></p>
           <button class="primary-btn" id="signupSubmit" type="submit">Sign up →</button>
           <p class="auth-switch"><span data-i18n="已经有账号了？">已经有账号了？</span> <button class="link-inline" id="toLoginBtn" type="button">Log in</button></p>

@@ -78,6 +78,61 @@
         <div class="stat-card"><span class="stat-label">已封禁</span><strong id="statBanned">0</strong></div>
       </section>
 
+      <section class="panel" id="signupPolicyPanel">
+        <div class="panel-head">
+          <div>
+            <h2>注册保护</h2>
+            <p>防止还没注册的名单被随便的人拿去注册。保存后立即生效。</p>
+          </div>
+          <span class="signup-policy-badge" id="signupPolicyBadge">开放注册</span>
+        </div>
+        <form id="signupPolicyForm" class="signup-policy-form" novalidate>
+          <div class="signup-mode-list" role="radiogroup" aria-label="注册方式">
+            <label class="signup-mode-option">
+              <input type="radio" name="signupMode" value="open">
+              <span>
+                <strong>开放注册</strong>
+                <small>名单里的人填英文名和密码就能直接注册（原来的方式）。</small>
+              </span>
+            </label>
+            <label class="signup-mode-option">
+              <input type="radio" name="signupMode" value="code">
+              <span>
+                <strong>需要注册口令</strong>
+                <small>注册时必须填对管理员设置的注册口令，没有口令不能注册。</small>
+              </span>
+            </label>
+            <label class="signup-mode-option">
+              <input type="radio" name="signupMode" value="approval">
+              <span>
+                <strong>需要管理员审批（推荐）</strong>
+                <small>注册后会出现在下面「注册申请审核」，管理员点通过后才能登录。</small>
+              </span>
+            </label>
+          </div>
+          <div class="signup-code-row" id="signupCodeRow" hidden>
+            <label for="signupCodeInput">注册口令</label>
+            <input id="signupCodeInput" type="text" maxlength="40" autocomplete="off" placeholder="例如：五三班2026">
+            <button class="mini-btn" id="generateSignupCodeBtn" type="button">随机生成</button>
+          </div>
+          <p class="signup-policy-note" id="signupPolicyNote"></p>
+          <div class="signup-policy-actions">
+            <button class="mini-btn" id="signupPolicySaveBtn" type="submit">保存注册设置</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" id="signupApplicationsPanel">
+        <div class="panel-head">
+          <div>
+            <h2>注册申请审核</h2>
+            <p>这些同学已经填好英文名和密码，正在等你确认是不是本人。通过后才能登录。</p>
+          </div>
+          <span class="signup-pending-count" id="signupPendingCount">0 个待审核</span>
+        </div>
+        <ul class="vip-admin-list" id="signupApplicationsList"></ul>
+      </section>
+
       <section class="panel">
         <div class="panel-head">
           <div>

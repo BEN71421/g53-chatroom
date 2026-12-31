@@ -245,6 +245,16 @@ db.exec(`
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS signup_applications (
+    id TEXT PRIMARY KEY,
+    name_key TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT ''
+  );
   CREATE TABLE IF NOT EXISTS ai_conversations (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
@@ -281,6 +291,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_poll_votes_poll ON poll_votes(poll_id);
   CREATE INDEX IF NOT EXISTS idx_voice_clips_scope ON voice_clips(scope);
   CREATE INDEX IF NOT EXISTS idx_push_subscriptions_name ON push_subscriptions(name_key);
+  CREATE INDEX IF NOT EXISTS idx_signup_applications_created ON signup_applications(created_at);
 `);
 try {
   const vipApplicationColumns = db.prepare('PRAGMA table_info(vip_applications)').all();
@@ -319,6 +330,52 @@ function runInTransaction(work) {
     }
     throw error;
   }
+}
+
+// ---------- 注册保护（开放注册 / 注册口令 / 管理员审批） ----------
+const signupCodeFailures = new Map(); // ip -> { count, resetAt }
+const signupApplyLog = new Map(); // ip -> [申请时间戳]
+
+function getSignupPolicy() {
+  try {
+    const parsed = JSON.parse(getSetting('signup_policy') || 'null');
+    if (parsed && ['open', 'code', 'approval'].includes(parsed.mode)) {
+      return { mode: parsed.mode, code: String(parsed.code || '').trim() };
+    }
+  } catch {
+    // ignore malformed settings
+  }
+  return { mode: 'open', code: '' };
+}
+
+function listSignupApplications() {
+  try {
+    return db
+      .prepare('SELECT id, name, name_key, created_at, ip, user_agent FROM signup_applications ORDER BY created_at ASC')
+      .all()
+      .map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        createdAt: Number(row.created_at) || 0,
+        ip: String(row.ip || ''),
+        userAgent: String(row.user_agent || ''),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function signupCodeBlocked(ip, now = Date.now()) {
+  const entry = signupCodeFailures.get(ip);
+  if (!entry || entry.resetAt <= now) return false;
+  return entry.count >= 10;
+}
+
+function noteSignupCodeFailure(ip, now = Date.now()) {
+  let entry = signupCodeFailures.get(ip);
+  if (!entry || entry.resetAt <= now) entry = { count: 0, resetAt: now + 5 * 60 * 1000 };
+  entry.count += 1;
+  signupCodeFailures.set(ip, entry);
 }
 
 // ---------- 数据 ----------
@@ -2087,6 +2144,8 @@ function buildAdminState() {
       cost: Number(item.cost) || VIP_TIERS[item.tier]?.unlockCost || 0,
       createdAt: item.created_at,
     })),
+    signupPolicy: getSignupPolicy(),
+    signupApplications: listSignupApplications(),
     users: Object.values(users)
       .map((user) => {
         const key = normalizeNameKey(user.name);
@@ -2111,6 +2170,79 @@ function buildAdminState() {
 async function handleAdminAction(body, res) {
   const action = String(body.action || '');
   const uid = cleanCid(body.uid);
+
+  if (action === 'setSignupPolicy') {
+    const mode = String(body.mode || '').trim();
+    if (!['open', 'code', 'approval'].includes(mode)) {
+      sendJson(res, 400, { error: '注册方式不正确' });
+      return;
+    }
+    const code = String(body.code ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    if (mode === 'code') {
+      if (!code) {
+        sendJson(res, 400, { error: '使用注册口令时，请填写一个注册口令' });
+        return;
+      }
+      if (code.length < 3) {
+        sendJson(res, 400, { error: '注册口令至少需要 3 个字' });
+        return;
+      }
+      if (code.length > 40) {
+        sendJson(res, 400, { error: '注册口令最多 40 个字' });
+        return;
+      }
+    }
+    setSetting('signup_policy', JSON.stringify({ mode, code: mode === 'code' ? code : '' }));
+    sendJson(res, 200, { ok: true, state: buildAdminState() });
+    return;
+  }
+
+  if (action === 'approveSignup') {
+    const id = String(body.id || '');
+    let row = null;
+    try {
+      row = db.prepare('SELECT * FROM signup_applications WHERE id = ?').get(id);
+    } catch {
+      row = null;
+    }
+    if (!row) {
+      sendJson(res, 404, { error: '找不到这个注册申请，可能已经处理过了' });
+      return;
+    }
+    const key = String(row.name_key);
+    if (users[key]) {
+      db.prepare('DELETE FROM signup_applications WHERE id = ?').run(id);
+      sendJson(res, 409, { error: '这个英文名已经注册过了，申请已自动失效' });
+      return;
+    }
+    users[key] = {
+      name: String(row.name),
+      salt: String(row.salt),
+      hash: String(row.hash),
+      createdAt: Date.now(),
+    };
+    persistUsers();
+    ensureVipWallet(key);
+    db.prepare('DELETE FROM signup_applications WHERE id = ?').run(id);
+    sendJson(res, 200, { ok: true, state: buildAdminState() });
+    return;
+  }
+
+  if (action === 'rejectSignup') {
+    const id = String(body.id || '');
+    let result;
+    try {
+      result = db.prepare('DELETE FROM signup_applications WHERE id = ?').run(id);
+    } catch {
+      result = null;
+    }
+    if (!result || !result.changes) {
+      sendJson(res, 404, { error: '找不到这个注册申请，可能已经处理过了' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, state: buildAdminState() });
+    return;
+  }
 
   if (action === 'setUserWallet') {
     const name = String(body.name || '').replace(/\s+/g, ' ').trim();
@@ -3133,6 +3265,17 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/api/signup-info') {
+    const signupPolicy = getSignupPolicy();
+    sendJson(res, 200, {
+      ok: true,
+      mode: signupPolicy.mode,
+      requiresCode: signupPolicy.mode === 'code',
+      requiresApproval: signupPolicy.mode === 'approval',
+    });
+    return;
+  }
+
   if (req.method === 'POST' && pathname === '/api/auth/signup') {
     let body;
     try {
@@ -3176,6 +3319,78 @@ async function handleRequest(req, res) {
 
     const salt = randomBytes(16).toString('hex');
     const hash = hashStudentPassword(password, salt);
+    const signupPolicy = getSignupPolicy();
+    const signupIp = getClientIp(req);
+    if (signupPolicy.mode === 'code') {
+      if (signupCodeBlocked(signupIp)) {
+        sendJson(res, 429, { error: '注册口令试错太多次了，请 5 分钟后再试' });
+        return;
+      }
+      const suppliedCode = String(body.signupCode ?? '').trim();
+      if (!suppliedCode || suppliedCode !== signupPolicy.code) {
+        noteSignupCodeFailure(signupIp);
+        sendJson(res, 400, { error: '注册口令不正确，请向管理员或老师确认后再试' });
+        return;
+      }
+      signupCodeFailures.delete(signupIp);
+    }
+    if (signupPolicy.mode === 'approval') {
+      const now = Date.now();
+      const recent = (signupApplyLog.get(signupIp) || []).filter((ts) => now - ts < 10 * 60 * 1000);
+      if (recent.length >= 10) {
+        sendJson(res, 429, { error: '提交注册申请太频繁了，请过一会儿再试' });
+        return;
+      }
+      let pending = null;
+      try {
+        pending = db.prepare('SELECT id FROM signup_applications WHERE name_key = ?').get(key);
+      } catch {
+        pending = null;
+      }
+      if (pending) {
+        sendJson(res, 409, { error: '这个英文名的注册申请已经在等管理员审核了，请耐心等待，不要重复提交。' });
+        return;
+      }
+      let totalPending = 0;
+      try {
+        totalPending = Number(db.prepare('SELECT COUNT(*) AS n FROM signup_applications').get()?.n) || 0;
+      } catch {
+        totalPending = 0;
+      }
+      if (totalPending >= 200) {
+        sendJson(res, 429, { error: '现在等待审核的注册申请太多了，请让管理员先处理一些再试。' });
+        return;
+      }
+      const applicationId = randomUUID();
+      try {
+        db.prepare(
+          `INSERT INTO signup_applications (id, name_key, name, salt, hash, created_at, ip, user_agent)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          applicationId,
+          key,
+          canonical,
+          salt,
+          hash,
+          now,
+          signupIp,
+          String(req.headers['user-agent'] || '').slice(0, 300),
+        );
+      } catch (error) {
+        console.error('保存注册申请失败：', error.message);
+        sendJson(res, 500, { error: '注册申请没有提交成功，请稍后再试' });
+        return;
+      }
+      recent.push(now);
+      signupApplyLog.set(signupIp, recent);
+      sendJson(res, 202, {
+        ok: true,
+        pending: true,
+        name: canonical,
+        message: '注册申请已提交，管理员确认是你本人后就能登录啦。',
+      });
+      return;
+    }
     users[key] = { name: canonical, salt, hash, createdAt: Date.now() };
     await persistUsers();
     ensureVipWallet(key);
@@ -3220,6 +3435,20 @@ async function handleRequest(req, res) {
     const user = canonical ? users[normalizeNameKey(canonical)] : null;
     const password = typeof body.password === 'string' ? body.password : '';
     if (!user || !verifyStudentPassword(password, user)) {
+      if (!user && canonical) {
+        let pendingRow = null;
+        try {
+          pendingRow = db
+            .prepare('SELECT salt, hash FROM signup_applications WHERE name_key = ?')
+            .get(normalizeNameKey(canonical));
+        } catch {
+          pendingRow = null;
+        }
+        if (pendingRow && verifyStudentPassword(password, { salt: pendingRow.salt, hash: pendingRow.hash })) {
+          sendJson(res, 403, { error: '你的注册申请还在等待管理员批准，通过后再登录。' });
+          return;
+        }
+      }
       attempts.count += 1;
       sendJson(res, 401, { error: '英文名或密码不正确，请检查后再试一次' });
       return;

@@ -34,6 +34,15 @@ const els = {
   statMessages: $('statMessages'),
   statMuted: $('statMuted'),
   statBanned: $('statBanned'),
+  signupPolicyBadge: $('signupPolicyBadge'),
+  signupPolicyForm: $('signupPolicyForm'),
+  signupCodeRow: $('signupCodeRow'),
+  signupCodeInput: $('signupCodeInput'),
+  generateSignupCodeBtn: $('generateSignupCodeBtn'),
+  signupPolicyNote: $('signupPolicyNote'),
+  signupPolicySaveBtn: $('signupPolicySaveBtn'),
+  signupApplicationsList: $('signupApplicationsList'),
+  signupPendingCount: $('signupPendingCount'),
   onlineBody: $('onlineBody'),
   mutedList: $('mutedList'),
   bannedList: $('bannedList'),
@@ -51,8 +60,11 @@ let lastStateJson = '';
 const userOptionKeys = { reset: null, wallet: null, todo: null };
 let walletFormDirty = false;
 let walletFormSyncedName = '';
+let signupPolicyDirty = false;
 
 const CONFIRM_TEXTS = {
+  approveSignup: (name) => `确定通过「${name}」的注册申请吗？通过后 TA 就能用自己设置的密码登录了。`,
+  rejectSignup: (name) => `确定拒绝「${name}」的注册申请吗？TA 填的密码会被丢弃，需要重新申请。`,
   approveVip: (name) => `确定批准「${name}」的 VIP 申请并扣除解锁费用吗？`,
   rejectVip: (name) => `确定拒绝「${name}」的 VIP 申请吗？不会扣币。`,
   mute: (name) => `确定要禁言「${name}」吗？禁言后 TA 将不能发言。`,
@@ -122,6 +134,7 @@ function showLogin() {
   userOptionKeys.todo = null;
   walletFormDirty = false;
   walletFormSyncedName = '';
+  signupPolicyDirty = false;
   els.dashboard.hidden = true;
   els.loginView.hidden = false;
   els.logoutBtn.hidden = true;
@@ -200,6 +213,8 @@ function render() {
   renderMuted();
   renderBanned();
   renderMessages();
+  renderSignupPolicy();
+  renderSignupApplications();
   renderVipApplications();
   renderResetUsers();
   renderWalletUsers();
@@ -218,7 +233,7 @@ function captureUiState() {
       }
     : null;
   const scroll = new Map();
-  [els.adminMessages, els.vipApplicationsList, els.mutedList, els.bannedList, els.todoAdminList]
+  [els.adminMessages, els.vipApplicationsList, els.signupApplicationsList, els.mutedList, els.bannedList, els.todoAdminList]
     .forEach((node) => {
       if (node) scroll.set(node, node.scrollTop);
     });
@@ -339,6 +354,126 @@ function renderTodoUser() {
     li.appendChild(copy);
     els.todoAdminList.appendChild(li);
   }
+}
+
+function signupModeLabel(mode) {
+  return mode === 'approval' ? '需要管理员审批' : mode === 'code' ? '需要注册口令' : '开放注册';
+}
+
+function selectedSignupMode() {
+  const checked = document.querySelector('input[name="signupMode"]:checked');
+  return checked ? checked.value : 'open';
+}
+
+function updateSignupPolicyUI() {
+  if (!els.signupPolicyBadge) return;
+  const mode = selectedSignupMode();
+  els.signupPolicyBadge.textContent = signupModeLabel(mode);
+  if (els.signupCodeRow) els.signupCodeRow.hidden = mode !== 'code';
+  if (els.signupPolicyNote) {
+    els.signupPolicyNote.textContent =
+      mode === 'open'
+        ? '现在：名单里的人只要知道英文名就能直接注册。想防止别人拿没注册的名字来注册，请选「需要管理员审批」或「需要注册口令」。'
+        : mode === 'code'
+          ? '现在：注册时必须填对注册口令，不知道口令的人不能注册。口令可以自己改，也可以点「随机生成」。'
+          : '现在：新注册的同学会出现在下面的「注册申请审核」里，管理员点通过后才能登录。推荐用这个。';
+  }
+}
+
+function renderSignupPolicy() {
+  if (!els.signupPolicyForm) return;
+  const policy = (state && state.signupPolicy) || { mode: 'open', code: '' };
+  if (!signupPolicyDirty) {
+    document.querySelectorAll('input[name="signupMode"]').forEach((radio) => {
+      radio.checked = radio.value === policy.mode;
+    });
+    if (els.signupCodeInput) els.signupCodeInput.value = policy.code || '';
+  }
+  updateSignupPolicyUI();
+}
+
+function renderSignupApplications() {
+  if (!els.signupApplicationsList) return;
+  const applications = state.signupApplications || [];
+  if (els.signupPendingCount) els.signupPendingCount.textContent = `${applications.length} 个待审核`;
+  els.signupApplicationsList.innerHTML = '';
+  if (!applications.length) {
+    els.signupApplicationsList.appendChild(el('li', 'vip-admin-empty', '目前没有等待审核的注册申请'));
+    return;
+  }
+  for (const application of applications) {
+    const li = el('li', 'vip-admin-item');
+    const copy = el('div', 'vip-admin-copy');
+    copy.append(
+      el('strong', 'vip-admin-name', application.name),
+      el('span', 'vip-admin-detail', '申请注册账号'),
+      el('span', 'muted-text', `申请于 ${formatTime(application.createdAt)}${application.ip ? ` · 来自 ${application.ip}` : ''}`),
+    );
+    const actions = el('div', 'row-actions');
+    const approve = el('button', 'mini-btn', '通过');
+    approve.type = 'button';
+    approve.dataset.action = 'approveSignup';
+    approve.dataset.id = application.id;
+    approve.dataset.name = application.name;
+    approve.setAttribute('aria-label', `通过 ${application.name} 的注册申请`);
+    const reject = el('button', 'mini-btn danger', '拒绝');
+    reject.type = 'button';
+    reject.dataset.action = 'rejectSignup';
+    reject.dataset.id = application.id;
+    reject.dataset.name = application.name;
+    reject.setAttribute('aria-label', `拒绝 ${application.name} 的注册申请`);
+    actions.append(approve, reject);
+    li.append(copy, actions);
+    els.signupApplicationsList.appendChild(li);
+  }
+}
+
+async function saveSignupPolicy(event) {
+  event.preventDefault();
+  if (!els.signupPolicyForm || !els.signupPolicySaveBtn) return;
+  const mode = selectedSignupMode();
+  const code = els.signupCodeInput.value.trim();
+  if (mode === 'code' && code.length < 3) {
+    toast('注册口令至少需要 3 个字');
+    els.signupCodeInput.focus();
+    return;
+  }
+  const labels = { open: '开放注册', code: '需要注册口令', approval: '需要管理员审批' };
+  if (!window.confirm(`确定把注册方式改为「${labels[mode]}」吗？保存后立即生效。`)) return;
+  els.signupPolicySaveBtn.disabled = true;
+  try {
+    const data = await api('/api/admin/action', {
+      method: 'POST',
+      body: { action: 'setSignupPolicy', mode, code },
+    });
+    signupPolicyDirty = false;
+    if (data.state) {
+      state = data.state;
+      render();
+    }
+    toast('注册设置已保存');
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      toast('登录已过期，请重新登录');
+    } else {
+      toast(error.message || '保存注册设置失败');
+    }
+  } finally {
+    els.signupPolicySaveBtn.disabled = false;
+  }
+}
+
+function generateSignupCode() {
+  if (!els.signupCodeInput) return;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const values = new Uint32Array(8);
+  crypto.getRandomValues(values);
+  let code = '';
+  for (let i = 0; i < values.length; i += 1) code += chars[values[i] % chars.length];
+  els.signupCodeInput.value = code;
+  signupPolicyDirty = true;
+  updateSignupPolicyUI();
 }
 
 function renderVipApplications() {
@@ -577,6 +712,19 @@ function bindEvents() {
   });
   els.reloadVipBtn.addEventListener('click', () => loadState(true));
   els.reloadOnlineBtn.addEventListener('click', () => loadState(true));
+  els.signupPolicyForm?.addEventListener('submit', saveSignupPolicy);
+  els.signupPolicyForm?.addEventListener('change', (event) => {
+    if (event.target && event.target.matches && event.target.matches('input[name="signupMode"]')) {
+      signupPolicyDirty = true;
+      updateSignupPolicyUI();
+    }
+  });
+  els.signupCodeInput?.addEventListener('input', () => {
+    signupPolicyDirty = true;
+    updateSignupPolicyUI();
+  });
+  els.generateSignupCodeBtn?.addEventListener('click', generateSignupCode);
+  els.signupApplicationsList?.addEventListener('click', handleDelegatedClick);
   els.clearBtn.addEventListener('click', () => doAction('clearMessages'));
   els.resetUserForm.addEventListener('submit', async (event) => {
     event.preventDefault();
