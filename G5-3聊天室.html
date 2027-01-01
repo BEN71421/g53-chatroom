@@ -6858,6 +6858,344 @@ body[data-page="chat"] .vip-auto-note {
   color: var(--faint);
 }
 
+/* ---------- VIP 会员中心 · 每日任务栏 ---------- */
+
+body[data-page="chat"] .vip-tasks {
+  margin-top: 14px;
+  padding: 13px 14px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.38), transparent 48%),
+    var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
+body[data-page="chat"] .vip-tasks-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+body[data-page="chat"] .vip-tasks-kicker {
+  margin: 0 0 2px;
+  color: var(--coral);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+body[data-page="chat"] .vip-tasks-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+body[data-page="chat"] .vip-tasks-earned {
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper-light);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="chat"] .vip-tasks-tip {
+  margin: 6px 0 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+body[data-page="chat"] .vip-task-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 1px 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+body[data-page="chat"] .vip-task-retry {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-light);
+  color: var(--cobalt);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+body[data-page="chat"] .vip-task-retry:hover {
+  border-color: var(--cobalt);
+}
+
+body[data-page="chat"] .vip-task-list {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+body[data-page="chat"] .vip-task {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+body[data-page="chat"] .vip-task:last-child {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+body[data-page="chat"] .vip-task.is-claimed {
+  opacity: 0.78;
+}
+
+body[data-page="chat"] .vip-task-icon {
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: linear-gradient(160deg, var(--paper-light), var(--paper));
+  font-size: 16px;
+  line-height: 1;
+}
+
+body[data-page="chat"] .vip-task-main {
+  min-width: 0;
+}
+
+body[data-page="chat"] .vip-task-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+body[data-page="chat"] .vip-task-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+body[data-page="chat"] .vip-task-reward {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(209, 154, 58, 0.2);
+  color: var(--ny-gold-700, #7a560d);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+body[data-page="chat"] .vip-task-desc {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+body[data-page="chat"] .vip-task-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  margin-top: 6px;
+}
+
+body[data-page="chat"] .vip-task-meter {
+  flex: 1 1 auto;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-deep);
+}
+
+body[data-page="chat"] .vip-task-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cobalt), var(--coral));
+  transition: width 0.25s ease;
+}
+
+body[data-page="chat"] .vip-task.is-ready .vip-task-meter-fill {
+  background: linear-gradient(90deg, #1e8e5a, #52c08a);
+}
+
+body[data-page="chat"] .vip-task-progress {
+  flex: none;
+  color: var(--faint);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="chat"] .vip-task.is-ready .vip-task-progress {
+  color: #186a45;
+}
+
+body[data-page="chat"] .vip-task-action {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1px;
+}
+
+body[data-page="chat"] .vip-task-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+}
+
+body[data-page="chat"] .vip-task-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt));
+  outline-offset: 2px;
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim {
+  border: 0;
+  background: var(--cobalt);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--cobalt-dark);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--cobalt-dark);
+  transform: translateY(1px);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+body[data-page="chat"] .vip-task-btn.is-go {
+  border: 1px solid var(--line-strong);
+  background: var(--paper-light);
+  color: var(--ink);
+}
+
+body[data-page="chat"] .vip-task-btn.is-go:hover {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}
+
+body[data-page="chat"] .vip-task-btn.is-waiting {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--faint);
+  cursor: default;
+}
+
+body[data-page="chat"] .vip-task-btn.is-claimed {
+  border: 1px solid transparent;
+  background: #e7f4ec;
+  color: #186a45;
+  cursor: default;
+}
+
+body[data-page="chat"] .vip-tasks-note {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  color: var(--faint);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+body[data-page="chat"] .vip-tasks-link {
+  color: var(--cobalt);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body[data-page="chat"] .vip-tasks-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  body[data-page="chat"] .vip-tasks {
+    padding: 12px 10px 10px;
+  }
+
+  body[data-page="chat"] .vip-task {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  body[data-page="chat"] .vip-task-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+
+  body[data-page="chat"] .vip-task-action {
+    grid-column: 2;
+    justify-content: flex-start;
+    margin-top: 5px;
+    padding-top: 0;
+  }
+
+  body[data-page="chat"] .vip-task-btn {
+    min-width: 0;
+    padding: 6px 12px;
+  }
+
+  body[data-page="chat"] .vip-tasks-earned {
+    font-size: 10.5px;
+  }
+}
+
 /* VIP 气泡改成纸张里更克制的金 / 红便签 */
 body[data-page="chat"] .msg[data-vip="gold"] .bubble,
 body[data-page="chat"] .msg[data-vip="gold"].mine .bubble {
@@ -9819,6 +10157,25 @@ html.ny-on[data-reduce-motion="true"] .ny-firework {
                 <span id="vipDaily">…</span>
                 <span id="vipNext">…</span>
               </div>
+              <section class="vip-tasks" id="vipTasks" aria-labelledby="vipTasksTitle">
+                <header class="vip-tasks-head">
+                  <div>
+                    <p class="vip-tasks-kicker" data-i18n="每日任务">每日任务</p>
+                    <h3 class="vip-tasks-title" id="vipTasksTitle" data-i18n="做任务赚五三币">做任务赚五三币</h3>
+                  </div>
+                  <span class="vip-tasks-earned" id="vipTasksEarned" aria-live="polite">今日已赚 0 / 55 五三币</span>
+                </header>
+                <p class="vip-tasks-tip" data-i18n="完成下面的任务，回到这里点「领取」，五三币马上到账。">完成下面的任务，回到这里点「领取」，五三币马上到账。</p>
+                <div class="vip-task-state" id="vipTaskState" role="status">
+                  <span id="vipTaskStateText">正在加载今日任务…</span>
+                  <button class="vip-task-retry" id="vipTaskRetryBtn" type="button" hidden data-i18n="重试">重试</button>
+                </div>
+                <ul class="vip-task-list" id="vipTaskList" hidden></ul>
+                <p class="vip-tasks-note">
+                  <span data-i18n="每天北京时间 0 点重置 · 每个任务每天只能领一次">每天北京时间 0 点重置 · 每个任务每天只能领一次</span>
+                  <a class="vip-tasks-link" href="/rewards" data-i18n="去奖励中心看更多 →">去奖励中心看更多 →</a>
+                </p>
+              </section>
               <h3 class="vip-options-title" data-i18n="选择 VIP 等级">选择 VIP 等级</h3>
               <div class="vip-tier-options" id="vipTierOptions">
                 <button class="vip-tier-option vip-tier-option-white" type="button" data-vip-tier="white">
@@ -10401,6 +10758,44 @@ window.G53_EN = Object.freeze({
   '这项 VIP 申请正在后台等待审核：{tier}': 'This VIP application is already awaiting review: {tier}',
   'VIP 申请已通过：{tier}': 'VIP application approved: {tier}',
   'VIP 申请未通过：{tier}，可以稍后再试。': 'VIP application rejected: {tier}. You can try again later.',
+  '每日任务': 'Daily tasks',
+  '做任务赚五三币': 'Complete tasks, earn 53 Coins',
+  '今日已赚 0 / 55 五三币': 'Earned today: 0 / 55 53 Coins',
+  '完成下面的任务，回到这里点「领取」，五三币马上到账。':
+    'Finish the tasks below, then tap Claim here and the 53 Coins arrive right away.',
+  '正在加载今日任务…': 'Loading today’s tasks…',
+  '加载中…': 'Loading…',
+  '重试': 'Retry',
+  '任务加载失败，请稍后再试。': 'Could not load tasks. Please try again later.',
+  '今天没有可做的任务。': 'No tasks available today.',
+  '今日已赚 {earned} / {cap} 五三币': 'Earned today: {earned} / {cap} 53 Coins',
+  '可领 {ready} 个 · 已赚 {earned} / {cap} 五三币': '{ready} ready to claim · Earned {earned} / {cap} 53 Coins',
+  '每天北京时间 0 点重置 · 每个任务每天只能领一次':
+    'Resets daily at 00:00 Beijing time · each task can be claimed once per day',
+  '去奖励中心看更多 →': 'More in the Rewards Center →',
+  '已领取': 'Claimed',
+  '领取': 'Claim',
+  '领取中…': 'Claiming…',
+  '去完成': 'Go',
+  '未完成': 'Not done',
+  '进度': 'Progress',
+  '+{n} 五三币': '+{n} 53 Coins',
+  '领取「{name}」奖励': 'Claim reward: {name}',
+  '去完成「{name}」': 'Go complete: {name}',
+  '领取成功，+{n} 五三币': 'Claimed! +{n} 53 Coins',
+  '领取失败，请稍后再试。': 'Claim failed. Please try again later.',
+  '每日签到': 'Daily check-in',
+  '每天签到一次，10 五三币直接到手。': 'Check in once a day and get 10 53 Coins instantly.',
+  '完成 3 件待办': 'Finish 3 to-dos',
+  '在「五三待办」里今天做完 3 件待办（以勾选完成的时间为准）。':
+    'Complete 3 to-dos in 53 To-Do today (counted by when they were checked off).',
+  '发 5 条公开聊天消息': 'Send 5 public chat messages',
+  '今天在聊天室公开发 5 条消息（私聊不算）。':
+    'Send 5 public messages in the chatroom today (private chats do not count).',
+  '今天用过小 AI': 'Use Little AI today',
+  '今天和小 AI 聊过一次天就算完成。': 'Chat with Little AI once today to complete this task.',
+  '今天参与过投票': 'Vote in a poll today',
+  '今天在班级投票里投过一票就算完成。': 'Cast a vote in a class poll today to complete this task.',
 });
 
 </script>
@@ -10448,6 +10843,11 @@ const els = {
   vipCoins: $('vipCoins'),
   vipDaily: $('vipDaily'),
   vipNext: $('vipNext'),
+  vipTasksEarned: $('vipTasksEarned'),
+  vipTaskState: $('vipTaskState'),
+  vipTaskStateText: $('vipTaskStateText'),
+  vipTaskRetryBtn: $('vipTaskRetryBtn'),
+  vipTaskList: $('vipTaskList'),
   vipTierOptions: $('vipTierOptions'),
   authView: $('authView'),
   authBackBtn: $('authBackBtn'),
@@ -10608,6 +11008,13 @@ const VIP_LANDING_PERKS = Object.freeze({
   gold: '白钻全部权益 · 专属文字颜色',
   red: '金钻全部权益 · 更豪华装扮',
 });
+const VIP_TASK_EMOJI = Object.freeze({
+  checkin: '📅',
+  todo3: '✅',
+  chat5: '💬',
+  ai1: '🤖',
+  vote1: '🗳️',
+});
 
 const DEFAULT_SETTINGS = Object.freeze({
   language: 'zh',
@@ -10693,6 +11100,13 @@ let vipTiers = new Map(); // 其他同学的 VIP 等级：名字 -> white / gold
 let landingLoggedIn = false; // 从 VIP 窗口登录后停留在起始页查看余额
 let vipBusy = false;
 let vipCountdownTimer = null;
+let vipTasks = [];
+let vipTasksTotal = 0;
+let vipTasksState = 'idle';
+let vipTasksError = '';
+let vipTasksOwner = '';
+let vipTasksSeq = 0;
+let vipTaskClaiming = '';
 let myPrivateMessages = []; // 和我有关的私聊记录
 let privateChatPeer = '';
 let notifyAudio = null;
@@ -11027,6 +11441,7 @@ function refreshLocalizedUI() {
   }
   refreshVipDecorations();
   updateVipUI();
+  renderVipTasks();
   updateSettingsTriggers();
   renderSettingsUI();
 }
@@ -11419,6 +11834,244 @@ function renderVipModal() {
   updateVipCountdown();
 }
 
+// ---------- VIP 会员中心 · 每日任务栏（复用奖励中心的真实进度与领取接口） ----------
+
+function makeVipTaskEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function safeVipTaskHref(raw) {
+  const href = String(raw || '');
+  if (!href.startsWith('/') || href.startsWith('//')) return '';
+  return href;
+}
+
+function buildVipTaskAction(task) {
+  const title = t(String(task.title || task.task));
+  if (task.claimed) {
+    return makeVipTaskEl('span', 'vip-task-btn is-claimed', t('已领取'));
+  }
+  if (task.claimable) {
+    const button = makeVipTaskEl('button', 'vip-task-btn is-claim', t('领取'));
+    button.type = 'button';
+    button.dataset.vipTaskClaim = String(task.task);
+    button.setAttribute('aria-label', t('领取「{name}」奖励', { name: title }));
+    return button;
+  }
+  const href = safeVipTaskHref(task.href);
+  if (href) {
+    const link = makeVipTaskEl('a', 'vip-task-btn is-go', t('去完成'));
+    link.href = href;
+    link.setAttribute('aria-label', t('去完成「{name}」', { name: title }));
+    return link;
+  }
+  const waiting = makeVipTaskEl('button', 'vip-task-btn is-waiting', t('未完成'));
+  waiting.type = 'button';
+  waiting.disabled = true;
+  return waiting;
+}
+
+function buildVipTaskRow(task) {
+  const titleText = t(String(task.title || task.task));
+  const target = Math.max(1, Math.trunc(Number(task.target) || 1));
+  const done = Math.max(0, Math.min(target, Math.trunc(Number(task.progress) || 0)));
+  const reward = Math.max(0, Math.trunc(Number(task.reward) || 0));
+
+  const row = makeVipTaskEl('li', 'vip-task');
+  row.dataset.vipTask = String(task.task);
+  if (task.claimed) row.classList.add('is-claimed');
+  if (task.claimable) row.classList.add('is-ready');
+
+  const icon = makeVipTaskEl('span', 'vip-task-icon', VIP_TASK_EMOJI[task.task] || '🎯');
+  icon.setAttribute('aria-hidden', 'true');
+
+  const body = makeVipTaskEl('div', 'vip-task-main');
+  const head = makeVipTaskEl('div', 'vip-task-head');
+  head.append(
+    makeVipTaskEl('h4', 'vip-task-title', titleText),
+    makeVipTaskEl('span', 'vip-task-reward', t('+{n} 五三币', { n: reward })),
+  );
+  const desc = makeVipTaskEl('p', 'vip-task-desc', t(String(task.desc || '')));
+
+  const foot = makeVipTaskEl('div', 'vip-task-foot');
+  const meter = makeVipTaskEl('div', 'vip-task-meter');
+  meter.setAttribute('role', 'progressbar');
+  meter.setAttribute('aria-label', `${titleText} · ${t('进度')}`);
+  meter.setAttribute('aria-valuemin', '0');
+  meter.setAttribute('aria-valuemax', String(target));
+  meter.setAttribute('aria-valuenow', String(done));
+  const fill = makeVipTaskEl('span', 'vip-task-meter-fill');
+  fill.style.width = `${Math.round((done / target) * 100)}%`;
+  meter.appendChild(fill);
+  foot.append(meter, makeVipTaskEl('span', 'vip-task-progress', `${done}/${target}`));
+  body.append(head, desc, foot);
+
+  const action = makeVipTaskEl('div', 'vip-task-action');
+  action.appendChild(buildVipTaskAction(task));
+  row.append(icon, body, action);
+  return row;
+}
+
+function renderVipTasks() {
+  const list = els.vipTaskList;
+  const stateEl = els.vipTaskState;
+  if (!list || !stateEl) return;
+  const stateText = els.vipTaskStateText;
+  const retryBtn = els.vipTaskRetryBtn;
+  const earnedEl = els.vipTasksEarned;
+
+  if (vipTasksState === 'loading' || vipTasksState === 'idle') {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = t('正在加载今日任务…');
+    if (retryBtn) retryBtn.hidden = true;
+    if (earnedEl) earnedEl.textContent = t('加载中…');
+    return;
+  }
+
+  if (vipTasksState === 'error') {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = vipTasksError || t('任务加载失败，请稍后再试。');
+    if (retryBtn) retryBtn.hidden = false;
+    if (earnedEl) earnedEl.textContent = '—';
+    return;
+  }
+
+  const tasks = vipTasks.filter((task) => task && task.available !== false);
+  if (!tasks.length) {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = t('今天没有可做的任务。');
+    if (retryBtn) retryBtn.hidden = true;
+    if (earnedEl) earnedEl.textContent = t('今日已赚 {earned} / {cap} 五三币', { earned: 0, cap: 0 });
+    return;
+  }
+
+  const cap = vipTasksTotal > 0
+    ? vipTasksTotal
+    : tasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+  const earned = tasks.reduce(
+    (sum, task) => sum + (task.claimed ? Math.max(0, Math.trunc(Number(task.reward) || 0)) : 0),
+    0,
+  );
+  const ready = tasks.filter((task) => !task.claimed && task.claimable).length;
+  if (earnedEl) {
+    earnedEl.textContent = ready > 0
+      ? t('可领 {ready} 个 · 已赚 {earned} / {cap} 五三币', { ready, earned, cap })
+      : t('今日已赚 {earned} / {cap} 五三币', { earned, cap });
+  }
+  stateEl.hidden = true;
+  if (retryBtn) retryBtn.hidden = true;
+  list.hidden = false;
+  list.replaceChildren(...tasks.map((task) => buildVipTaskRow(task)));
+}
+
+async function loadVipTasks() {
+  if (!els.vipTaskList) return;
+  if (IS_LOCAL || !me.name) {
+    vipTasksSeq += 1;
+    vipTasks = [];
+    vipTasksTotal = 0;
+    vipTasksState = 'idle';
+    vipTasksError = '';
+    vipTaskClaiming = '';
+    renderVipTasks();
+    return;
+  }
+  const seq = ++vipTasksSeq;
+  const owner = me.name;
+  vipTasksOwner = owner;
+  vipTasks = [];
+  vipTasksTotal = 0;
+  vipTasksState = 'loading';
+  vipTasksError = '';
+  vipTaskClaiming = '';
+  renderVipTasks();
+  try {
+    const response = await fetch('/api/rewards/tasks', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    if (!response.ok || !data || !Array.isArray(data.tasks)) {
+      const error = new Error('vip-tasks-load-failed');
+      error.serverMessage = data && data.error ? String(data.error) : '';
+      throw error;
+    }
+    vipTasks = data.tasks.filter(
+      (task) => task && typeof task.task === 'string' && task.available !== false,
+    );
+    const total = Number(data.taskTotal);
+    vipTasksTotal = Number.isFinite(total) && total >= 0
+      ? Math.trunc(total)
+      : vipTasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+    vipTasksState = 'ready';
+    vipTasksError = '';
+    renderVipTasks();
+  } catch (error) {
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    vipTasks = [];
+    vipTasksTotal = 0;
+    vipTasksState = 'error';
+    vipTasksError = error && error.serverMessage
+      ? localizeMessage(error.serverMessage)
+      : t('任务加载失败，请稍后再试。');
+    renderVipTasks();
+  }
+}
+
+async function claimVipTask(taskId) {
+  const id = String(taskId || '').trim();
+  if (!id || vipTaskClaiming || !me.name || IS_LOCAL) return;
+  const owner = me.name;
+  const seq = vipTasksSeq;
+  vipTaskClaiming = id;
+  const button = Array.from(els.vipTaskList ? els.vipTaskList.querySelectorAll('[data-vip-task-claim]') : [])
+    .find((item) => item.dataset.vipTaskClaim === id);
+  if (button) {
+    button.disabled = true;
+    button.textContent = t('领取中…');
+    button.classList.add('is-busy');
+  }
+  try {
+    const response = await fetch('/api/rewards/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: id }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    if (!response.ok || !data || !data.summary) {
+      throw new Error(data && data.error ? String(data.error) : t('领取失败，请稍后再试。'));
+    }
+    const summary = data.summary;
+    vipTasks = (Array.isArray(summary.tasks) ? summary.tasks : []).filter(
+      (task) => task && typeof task.task === 'string' && task.available !== false,
+    );
+    const cap = Number(summary.dailyCap);
+    vipTasksTotal = Number.isFinite(cap) && cap >= 0
+      ? Math.trunc(cap)
+      : vipTasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+    vipTasksState = 'ready';
+    vipTasksError = '';
+    const coins = Number(summary.coins);
+    if (myVip && Number.isFinite(coins)) {
+      setMyVip({ ...myVip, coins: Math.max(0, Math.floor(coins)) });
+    }
+    renderVipTasks();
+    const gain = Number(data.gain);
+    toast(t('领取成功，+{n} 五三币', { n: Number.isFinite(gain) ? Math.max(0, Math.trunc(gain)) : 0 }));
+  } catch (error) {
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    toast(localizeMessage(error && error.message ? error.message : t('领取失败，请稍后再试。')));
+    await loadVipTasks();
+  } finally {
+    if (vipTaskClaiming === id) vipTaskClaiming = '';
+  }
+}
+
 function updateVipUI() {
   const hasProfile = Boolean(me.name) && Boolean(myVip);
   if (els.vipChip) {
@@ -11497,7 +12150,12 @@ function openVipModal() {
   if (!els.vipModal) return;
   els.vipModal.hidden = false;
   renderVipModal();
-  if (me.name && !IS_LOCAL) refreshMyVip();
+  if (me.name && !IS_LOCAL) {
+    refreshMyVip();
+    loadVipTasks();
+  } else {
+    loadVipTasks();
+  }
   clearInterval(vipCountdownTimer);
   vipCountdownTimer = setInterval(() => {
     if (els.vipModal.hidden || !myVip || !(myVip.dailyCoins > 0)) return;
@@ -15096,6 +15754,15 @@ function bindEvents() {
     const button = event.target.closest('[data-vip-tier]');
     if (button && !button.disabled) applyVipTier(button.dataset.vipTier);
   });
+  if (els.vipTaskList) {
+    els.vipTaskList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-vip-task-claim]');
+      if (button && !button.disabled) claimVipTask(button.dataset.vipTaskClaim);
+    });
+  }
+  if (els.vipTaskRetryBtn) {
+    els.vipTaskRetryBtn.addEventListener('click', () => loadVipTasks());
+  }
   els.enterChatBtn.addEventListener('click', () => {
     if (me.name) enterChat(me.name, me.avatar);
   });

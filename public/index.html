@@ -554,6 +554,25 @@
                 <span id="vipDaily">…</span>
                 <span id="vipNext">…</span>
               </div>
+              <section class="vip-tasks" id="vipTasks" aria-labelledby="vipTasksTitle">
+                <header class="vip-tasks-head">
+                  <div>
+                    <p class="vip-tasks-kicker" data-i18n="每日任务">每日任务</p>
+                    <h3 class="vip-tasks-title" id="vipTasksTitle" data-i18n="做任务赚五三币">做任务赚五三币</h3>
+                  </div>
+                  <span class="vip-tasks-earned" id="vipTasksEarned" aria-live="polite">今日已赚 0 / 55 五三币</span>
+                </header>
+                <p class="vip-tasks-tip" data-i18n="完成下面的任务，回到这里点「领取」，五三币马上到账。">完成下面的任务，回到这里点「领取」，五三币马上到账。</p>
+                <div class="vip-task-state" id="vipTaskState" role="status">
+                  <span id="vipTaskStateText">正在加载今日任务…</span>
+                  <button class="vip-task-retry" id="vipTaskRetryBtn" type="button" hidden data-i18n="重试">重试</button>
+                </div>
+                <ul class="vip-task-list" id="vipTaskList" hidden></ul>
+                <p class="vip-tasks-note">
+                  <span data-i18n="每天北京时间 0 点重置 · 每个任务每天只能领一次">每天北京时间 0 点重置 · 每个任务每天只能领一次</span>
+                  <a class="vip-tasks-link" href="/rewards" data-i18n="去奖励中心看更多 →">去奖励中心看更多 →</a>
+                </p>
+              </section>
               <h3 class="vip-options-title" data-i18n="选择 VIP 等级">选择 VIP 等级</h3>
               <div class="vip-tier-options" id="vipTierOptions">
                 <button class="vip-tier-option vip-tier-option-white" type="button" data-vip-tier="white">

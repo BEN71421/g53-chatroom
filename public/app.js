@@ -38,6 +38,11 @@ const els = {
   vipCoins: $('vipCoins'),
   vipDaily: $('vipDaily'),
   vipNext: $('vipNext'),
+  vipTasksEarned: $('vipTasksEarned'),
+  vipTaskState: $('vipTaskState'),
+  vipTaskStateText: $('vipTaskStateText'),
+  vipTaskRetryBtn: $('vipTaskRetryBtn'),
+  vipTaskList: $('vipTaskList'),
   vipTierOptions: $('vipTierOptions'),
   authView: $('authView'),
   authBackBtn: $('authBackBtn'),
@@ -198,6 +203,13 @@ const VIP_LANDING_PERKS = Object.freeze({
   gold: '白钻全部权益 · 专属文字颜色',
   red: '金钻全部权益 · 更豪华装扮',
 });
+const VIP_TASK_EMOJI = Object.freeze({
+  checkin: '📅',
+  todo3: '✅',
+  chat5: '💬',
+  ai1: '🤖',
+  vote1: '🗳️',
+});
 
 const DEFAULT_SETTINGS = Object.freeze({
   language: 'zh',
@@ -283,6 +295,13 @@ let vipTiers = new Map(); // 其他同学的 VIP 等级：名字 -> white / gold
 let landingLoggedIn = false; // 从 VIP 窗口登录后停留在起始页查看余额
 let vipBusy = false;
 let vipCountdownTimer = null;
+let vipTasks = [];
+let vipTasksTotal = 0;
+let vipTasksState = 'idle';
+let vipTasksError = '';
+let vipTasksOwner = '';
+let vipTasksSeq = 0;
+let vipTaskClaiming = '';
 let myPrivateMessages = []; // 和我有关的私聊记录
 let privateChatPeer = '';
 let notifyAudio = null;
@@ -617,6 +636,7 @@ function refreshLocalizedUI() {
   }
   refreshVipDecorations();
   updateVipUI();
+  renderVipTasks();
   updateSettingsTriggers();
   renderSettingsUI();
 }
@@ -1009,6 +1029,244 @@ function renderVipModal() {
   updateVipCountdown();
 }
 
+// ---------- VIP 会员中心 · 每日任务栏（复用奖励中心的真实进度与领取接口） ----------
+
+function makeVipTaskEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function safeVipTaskHref(raw) {
+  const href = String(raw || '');
+  if (!href.startsWith('/') || href.startsWith('//')) return '';
+  return href;
+}
+
+function buildVipTaskAction(task) {
+  const title = t(String(task.title || task.task));
+  if (task.claimed) {
+    return makeVipTaskEl('span', 'vip-task-btn is-claimed', t('已领取'));
+  }
+  if (task.claimable) {
+    const button = makeVipTaskEl('button', 'vip-task-btn is-claim', t('领取'));
+    button.type = 'button';
+    button.dataset.vipTaskClaim = String(task.task);
+    button.setAttribute('aria-label', t('领取「{name}」奖励', { name: title }));
+    return button;
+  }
+  const href = safeVipTaskHref(task.href);
+  if (href) {
+    const link = makeVipTaskEl('a', 'vip-task-btn is-go', t('去完成'));
+    link.href = href;
+    link.setAttribute('aria-label', t('去完成「{name}」', { name: title }));
+    return link;
+  }
+  const waiting = makeVipTaskEl('button', 'vip-task-btn is-waiting', t('未完成'));
+  waiting.type = 'button';
+  waiting.disabled = true;
+  return waiting;
+}
+
+function buildVipTaskRow(task) {
+  const titleText = t(String(task.title || task.task));
+  const target = Math.max(1, Math.trunc(Number(task.target) || 1));
+  const done = Math.max(0, Math.min(target, Math.trunc(Number(task.progress) || 0)));
+  const reward = Math.max(0, Math.trunc(Number(task.reward) || 0));
+
+  const row = makeVipTaskEl('li', 'vip-task');
+  row.dataset.vipTask = String(task.task);
+  if (task.claimed) row.classList.add('is-claimed');
+  if (task.claimable) row.classList.add('is-ready');
+
+  const icon = makeVipTaskEl('span', 'vip-task-icon', VIP_TASK_EMOJI[task.task] || '🎯');
+  icon.setAttribute('aria-hidden', 'true');
+
+  const body = makeVipTaskEl('div', 'vip-task-main');
+  const head = makeVipTaskEl('div', 'vip-task-head');
+  head.append(
+    makeVipTaskEl('h4', 'vip-task-title', titleText),
+    makeVipTaskEl('span', 'vip-task-reward', t('+{n} 五三币', { n: reward })),
+  );
+  const desc = makeVipTaskEl('p', 'vip-task-desc', t(String(task.desc || '')));
+
+  const foot = makeVipTaskEl('div', 'vip-task-foot');
+  const meter = makeVipTaskEl('div', 'vip-task-meter');
+  meter.setAttribute('role', 'progressbar');
+  meter.setAttribute('aria-label', `${titleText} · ${t('进度')}`);
+  meter.setAttribute('aria-valuemin', '0');
+  meter.setAttribute('aria-valuemax', String(target));
+  meter.setAttribute('aria-valuenow', String(done));
+  const fill = makeVipTaskEl('span', 'vip-task-meter-fill');
+  fill.style.width = `${Math.round((done / target) * 100)}%`;
+  meter.appendChild(fill);
+  foot.append(meter, makeVipTaskEl('span', 'vip-task-progress', `${done}/${target}`));
+  body.append(head, desc, foot);
+
+  const action = makeVipTaskEl('div', 'vip-task-action');
+  action.appendChild(buildVipTaskAction(task));
+  row.append(icon, body, action);
+  return row;
+}
+
+function renderVipTasks() {
+  const list = els.vipTaskList;
+  const stateEl = els.vipTaskState;
+  if (!list || !stateEl) return;
+  const stateText = els.vipTaskStateText;
+  const retryBtn = els.vipTaskRetryBtn;
+  const earnedEl = els.vipTasksEarned;
+
+  if (vipTasksState === 'loading' || vipTasksState === 'idle') {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = t('正在加载今日任务…');
+    if (retryBtn) retryBtn.hidden = true;
+    if (earnedEl) earnedEl.textContent = t('加载中…');
+    return;
+  }
+
+  if (vipTasksState === 'error') {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = vipTasksError || t('任务加载失败，请稍后再试。');
+    if (retryBtn) retryBtn.hidden = false;
+    if (earnedEl) earnedEl.textContent = '—';
+    return;
+  }
+
+  const tasks = vipTasks.filter((task) => task && task.available !== false);
+  if (!tasks.length) {
+    stateEl.hidden = false;
+    list.hidden = true;
+    if (stateText) stateText.textContent = t('今天没有可做的任务。');
+    if (retryBtn) retryBtn.hidden = true;
+    if (earnedEl) earnedEl.textContent = t('今日已赚 {earned} / {cap} 五三币', { earned: 0, cap: 0 });
+    return;
+  }
+
+  const cap = vipTasksTotal > 0
+    ? vipTasksTotal
+    : tasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+  const earned = tasks.reduce(
+    (sum, task) => sum + (task.claimed ? Math.max(0, Math.trunc(Number(task.reward) || 0)) : 0),
+    0,
+  );
+  const ready = tasks.filter((task) => !task.claimed && task.claimable).length;
+  if (earnedEl) {
+    earnedEl.textContent = ready > 0
+      ? t('可领 {ready} 个 · 已赚 {earned} / {cap} 五三币', { ready, earned, cap })
+      : t('今日已赚 {earned} / {cap} 五三币', { earned, cap });
+  }
+  stateEl.hidden = true;
+  if (retryBtn) retryBtn.hidden = true;
+  list.hidden = false;
+  list.replaceChildren(...tasks.map((task) => buildVipTaskRow(task)));
+}
+
+async function loadVipTasks() {
+  if (!els.vipTaskList) return;
+  if (IS_LOCAL || !me.name) {
+    vipTasksSeq += 1;
+    vipTasks = [];
+    vipTasksTotal = 0;
+    vipTasksState = 'idle';
+    vipTasksError = '';
+    vipTaskClaiming = '';
+    renderVipTasks();
+    return;
+  }
+  const seq = ++vipTasksSeq;
+  const owner = me.name;
+  vipTasksOwner = owner;
+  vipTasks = [];
+  vipTasksTotal = 0;
+  vipTasksState = 'loading';
+  vipTasksError = '';
+  vipTaskClaiming = '';
+  renderVipTasks();
+  try {
+    const response = await fetch('/api/rewards/tasks', { cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    if (!response.ok || !data || !Array.isArray(data.tasks)) {
+      const error = new Error('vip-tasks-load-failed');
+      error.serverMessage = data && data.error ? String(data.error) : '';
+      throw error;
+    }
+    vipTasks = data.tasks.filter(
+      (task) => task && typeof task.task === 'string' && task.available !== false,
+    );
+    const total = Number(data.taskTotal);
+    vipTasksTotal = Number.isFinite(total) && total >= 0
+      ? Math.trunc(total)
+      : vipTasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+    vipTasksState = 'ready';
+    vipTasksError = '';
+    renderVipTasks();
+  } catch (error) {
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    vipTasks = [];
+    vipTasksTotal = 0;
+    vipTasksState = 'error';
+    vipTasksError = error && error.serverMessage
+      ? localizeMessage(error.serverMessage)
+      : t('任务加载失败，请稍后再试。');
+    renderVipTasks();
+  }
+}
+
+async function claimVipTask(taskId) {
+  const id = String(taskId || '').trim();
+  if (!id || vipTaskClaiming || !me.name || IS_LOCAL) return;
+  const owner = me.name;
+  const seq = vipTasksSeq;
+  vipTaskClaiming = id;
+  const button = Array.from(els.vipTaskList ? els.vipTaskList.querySelectorAll('[data-vip-task-claim]') : [])
+    .find((item) => item.dataset.vipTaskClaim === id);
+  if (button) {
+    button.disabled = true;
+    button.textContent = t('领取中…');
+    button.classList.add('is-busy');
+  }
+  try {
+    const response = await fetch('/api/rewards/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: id }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    if (!response.ok || !data || !data.summary) {
+      throw new Error(data && data.error ? String(data.error) : t('领取失败，请稍后再试。'));
+    }
+    const summary = data.summary;
+    vipTasks = (Array.isArray(summary.tasks) ? summary.tasks : []).filter(
+      (task) => task && typeof task.task === 'string' && task.available !== false,
+    );
+    const cap = Number(summary.dailyCap);
+    vipTasksTotal = Number.isFinite(cap) && cap >= 0
+      ? Math.trunc(cap)
+      : vipTasks.reduce((sum, task) => sum + Math.max(0, Math.trunc(Number(task.reward) || 0)), 0);
+    vipTasksState = 'ready';
+    vipTasksError = '';
+    const coins = Number(summary.coins);
+    if (myVip && Number.isFinite(coins)) {
+      setMyVip({ ...myVip, coins: Math.max(0, Math.floor(coins)) });
+    }
+    renderVipTasks();
+    const gain = Number(data.gain);
+    toast(t('领取成功，+{n} 五三币', { n: Number.isFinite(gain) ? Math.max(0, Math.trunc(gain)) : 0 }));
+  } catch (error) {
+    if (seq !== vipTasksSeq || me.name !== owner) return;
+    toast(localizeMessage(error && error.message ? error.message : t('领取失败，请稍后再试。')));
+    await loadVipTasks();
+  } finally {
+    if (vipTaskClaiming === id) vipTaskClaiming = '';
+  }
+}
+
 function updateVipUI() {
   const hasProfile = Boolean(me.name) && Boolean(myVip);
   if (els.vipChip) {
@@ -1087,7 +1345,12 @@ function openVipModal() {
   if (!els.vipModal) return;
   els.vipModal.hidden = false;
   renderVipModal();
-  if (me.name && !IS_LOCAL) refreshMyVip();
+  if (me.name && !IS_LOCAL) {
+    refreshMyVip();
+    loadVipTasks();
+  } else {
+    loadVipTasks();
+  }
   clearInterval(vipCountdownTimer);
   vipCountdownTimer = setInterval(() => {
     if (els.vipModal.hidden || !myVip || !(myVip.dailyCoins > 0)) return;
@@ -4686,6 +4949,15 @@ function bindEvents() {
     const button = event.target.closest('[data-vip-tier]');
     if (button && !button.disabled) applyVipTier(button.dataset.vipTier);
   });
+  if (els.vipTaskList) {
+    els.vipTaskList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-vip-task-claim]');
+      if (button && !button.disabled) claimVipTask(button.dataset.vipTaskClaim);
+    });
+  }
+  if (els.vipTaskRetryBtn) {
+    els.vipTaskRetryBtn.addEventListener('click', () => loadVipTasks());
+  }
   els.enterChatBtn.addEventListener('click', () => {
     if (me.name) enterChat(me.name, me.avatar);
   });

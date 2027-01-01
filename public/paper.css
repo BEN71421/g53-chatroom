@@ -1909,6 +1909,344 @@ body[data-page="chat"] .vip-auto-note {
   color: var(--faint);
 }
 
+/* ---------- VIP 会员中心 · 每日任务栏 ---------- */
+
+body[data-page="chat"] .vip-tasks {
+  margin-top: 14px;
+  padding: 13px 14px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.38), transparent 48%),
+    var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+}
+
+body[data-page="chat"] .vip-tasks-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+body[data-page="chat"] .vip-tasks-kicker {
+  margin: 0 0 2px;
+  color: var(--coral);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+body[data-page="chat"] .vip-tasks-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+body[data-page="chat"] .vip-tasks-earned {
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper-light);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="chat"] .vip-tasks-tip {
+  margin: 6px 0 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+body[data-page="chat"] .vip-task-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 1px 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+body[data-page="chat"] .vip-task-retry {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-light);
+  color: var(--cobalt);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+body[data-page="chat"] .vip-task-retry:hover {
+  border-color: var(--cobalt);
+}
+
+body[data-page="chat"] .vip-task-list {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+body[data-page="chat"] .vip-task {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+body[data-page="chat"] .vip-task:last-child {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+body[data-page="chat"] .vip-task.is-claimed {
+  opacity: 0.78;
+}
+
+body[data-page="chat"] .vip-task-icon {
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: linear-gradient(160deg, var(--paper-light), var(--paper));
+  font-size: 16px;
+  line-height: 1;
+}
+
+body[data-page="chat"] .vip-task-main {
+  min-width: 0;
+}
+
+body[data-page="chat"] .vip-task-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+body[data-page="chat"] .vip-task-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+body[data-page="chat"] .vip-task-reward {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(209, 154, 58, 0.2);
+  color: var(--ny-gold-700, #7a560d);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+body[data-page="chat"] .vip-task-desc {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+body[data-page="chat"] .vip-task-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  margin-top: 6px;
+}
+
+body[data-page="chat"] .vip-task-meter {
+  flex: 1 1 auto;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-deep);
+}
+
+body[data-page="chat"] .vip-task-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cobalt), var(--coral));
+  transition: width 0.25s ease;
+}
+
+body[data-page="chat"] .vip-task.is-ready .vip-task-meter-fill {
+  background: linear-gradient(90deg, #1e8e5a, #52c08a);
+}
+
+body[data-page="chat"] .vip-task-progress {
+  flex: none;
+  color: var(--faint);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-page="chat"] .vip-task.is-ready .vip-task-progress {
+  color: #186a45;
+}
+
+body[data-page="chat"] .vip-task-action {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 1px;
+}
+
+body[data-page="chat"] .vip-task-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+}
+
+body[data-page="chat"] .vip-task-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--cobalt));
+  outline-offset: 2px;
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim {
+  border: 0;
+  background: var(--cobalt);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--cobalt-dark);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--cobalt-dark);
+  transform: translateY(1px);
+}
+
+body[data-page="chat"] .vip-task-btn.is-claim:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+body[data-page="chat"] .vip-task-btn.is-go {
+  border: 1px solid var(--line-strong);
+  background: var(--paper-light);
+  color: var(--ink);
+}
+
+body[data-page="chat"] .vip-task-btn.is-go:hover {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}
+
+body[data-page="chat"] .vip-task-btn.is-waiting {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--faint);
+  cursor: default;
+}
+
+body[data-page="chat"] .vip-task-btn.is-claimed {
+  border: 1px solid transparent;
+  background: #e7f4ec;
+  color: #186a45;
+  cursor: default;
+}
+
+body[data-page="chat"] .vip-tasks-note {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  color: var(--faint);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+body[data-page="chat"] .vip-tasks-link {
+  color: var(--cobalt);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body[data-page="chat"] .vip-tasks-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  body[data-page="chat"] .vip-tasks {
+    padding: 12px 10px 10px;
+  }
+
+  body[data-page="chat"] .vip-task {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  body[data-page="chat"] .vip-task-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
+  }
+
+  body[data-page="chat"] .vip-task-action {
+    grid-column: 2;
+    justify-content: flex-start;
+    margin-top: 5px;
+    padding-top: 0;
+  }
+
+  body[data-page="chat"] .vip-task-btn {
+    min-width: 0;
+    padding: 6px 12px;
+  }
+
+  body[data-page="chat"] .vip-tasks-earned {
+    font-size: 10.5px;
+  }
+}
+
 /* VIP 气泡改成纸张里更克制的金 / 红便签 */
 body[data-page="chat"] .msg[data-vip="gold"] .bubble,
 body[data-page="chat"] .msg[data-vip="gold"].mine .bubble {

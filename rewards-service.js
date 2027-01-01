@@ -29,7 +29,7 @@ export const REWARD_TASKS = Object.freeze([
   Object.freeze({
     task: 'checkin',
     title: '每日签到',
-    desc: '每天来奖励中心点一下，10 五三币直接到手。',
+    desc: '每天签到一次，10 五三币直接到手。',
     reward: 10,
     target: 1,
     href: '',
